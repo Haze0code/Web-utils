@@ -184,7 +184,7 @@ export const modules = [
   {
     id: 'capture',
     name: 'Captures',
-    description: 'Page entière ou élément, avec annotations',
+    description: 'Page entière, élément ou vidéo, avec annotations',
     icon: 'capture',
     status: 'ready',
     load: () => import('../modules/capture/ui.js'),

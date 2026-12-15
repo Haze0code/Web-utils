@@ -1,7 +1,7 @@
 {
   "name": "web-utils",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.8.0",
   "description": "Extension Chrome : boîte à outils web (scraping, requêtes, API, trafic, cookies, sécurité, SEO, performance, accessibilité, design…).",
   "type": "module",
   "scripts": {
