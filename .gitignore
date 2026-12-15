@@ -8,3 +8,4 @@ tests/harness/tmp/
 # Copy of a third-party page, kept local for the tests
 tests/fixtures/accorarena-programmation.html
 .claude/settings.local.json
+.claude/
