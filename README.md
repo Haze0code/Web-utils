@@ -1,4 +1,4 @@
-# Haze's Web-utils
+# Web-utils
 
 A Chrome extension that brings 40 web tools together in a side panel: analyze a page, extract its data, follow its
 requests, edit its images, download its videos.
