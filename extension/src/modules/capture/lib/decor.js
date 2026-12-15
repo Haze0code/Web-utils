@@ -1,10 +1,10 @@
-// Habillage d'une capture : fond, marge, cadre de navigateur ou de téléphone, coins arrondis, ombre. Et export en PDF.
-export const BACKGROUNDS = [['none', 'Aucun'], ['#ffffff', 'Blanc'], ['#f1f1f1', 'Gris clair'], ['#0a0a0a', 'Noir'], ['soft', 'Dégradé clair'], ['dark', 'Dégradé sombre'], ['auto', 'Couleur de l\'image']];
-export const FRAMES = [['none', 'Aucun'], ['browser', 'Navigateur'], ['phone', 'Téléphone']];
+// Dressing up a capture: background, margin, browser or phone frame, rounded corners, shadow. And PDF export.
+export const BACKGROUNDS = [['none', 'None'], ['#ffffff', 'White'], ['#f1f1f1', 'Light gray'], ['#0a0a0a', 'Black'], ['soft', 'Light gradient'], ['dark', 'Dark gradient'], ['auto', 'Image color']];
+export const FRAMES = [['none', 'None'], ['browser', 'Browser'], ['phone', 'Phone']];
 export const DECOR = { bg: 'none', pad: 6, frame: 'none', radius: 0, shadow: true };
 export const isPlain = (o) => o.bg === 'none' && o.frame === 'none' && !o.radius;
 
-/** Dimensions de l'ensemble. Tout est proportionnel à la largeur de la capture. */
+/** Dimensions of the whole. Everything is proportional to the width of the capture. */
 export function layout(w, h, o) {
   const u = w / 100;
   const phone = o.frame === 'phone', bar = o.frame === 'browser' ? Math.round(Math.max(22, Math.min(u * 4, 72))) : 0;
@@ -80,8 +80,8 @@ export function compose(src, o, { url = '' } = {}) {
 }
 
 /**
- * PDF d'une ou plusieurs images JPG : [{ jpeg: Uint8Array, w, h }], une par page, à la taille de l'image.
- * maxH découpe visuellement une page très longue : le PDF limite une page à 14 400 points.
+ * PDF of one or more JPG images: [{ jpeg: Uint8Array, w, h }], one per page, at the image size.
+ * maxH visually splits a very long page: PDF limits a page to 14,400 points.
  */
 export function makePdf(images, title = '') {
   const enc = new TextEncoder(), parts = [], offsets = [];

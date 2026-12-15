@@ -1,20 +1,20 @@
-// Analyse du stockage : repère les jetons et données personnelles laissés lisibles par JavaScript.
+// Storage analysis: spots tokens and personal data left readable by JavaScript.
 const SECRET_KEY = /token|jwt|auth|session|secret|password|passwd|api[-_]?key|bearer|refresh|credential/i;
 const JWT = /eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*/;
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 
 export function inspectEntry(e) {
   const out = [];
-  if (JWT.test(e.value)) out.push({ sev: 'warn', text: 'Contient un JWT : lisible par tout script de la page (exposé en cas de XSS).' });
-  else if (SECRET_KEY.test(e.key)) out.push({ sev: 'warn', text: 'Le nom évoque un secret ou un jeton.' });
-  if (EMAIL.test(e.value)) out.push({ sev: 'info', text: 'Contient une adresse e-mail.' });
-  if (e.size > 1_000_000) out.push({ sev: 'info', text: 'Entrée de plus de 1 Mo.' });
+  if (JWT.test(e.value)) out.push({ sev: 'warn', text: 'Contains a JWT: readable by any script on the page (exposed in case of XSS).' });
+  else if (SECRET_KEY.test(e.key)) out.push({ sev: 'warn', text: 'The name suggests a secret or a token.' });
+  if (EMAIL.test(e.value)) out.push({ sev: 'info', text: 'Contains an email address.' });
+  if (e.size > 1_000_000) out.push({ sev: 'info', text: 'Entry over 1 MB.' });
   return out;
 }
 
-/** Formate une valeur JSON si possible. */
+/** Formats a JSON value if possible. */
 export function pretty(v) {
-  try { const o = JSON.parse(v); if (o && typeof o === 'object') return JSON.stringify(o, null, 2); } catch { /* texte brut */ }
+  try { const o = JSON.parse(v); if (o && typeof o === 'object') return JSON.stringify(o, null, 2); } catch { /* raw text */ }
   return v;
 }
 

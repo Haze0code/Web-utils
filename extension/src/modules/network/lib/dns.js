@@ -1,4 +1,4 @@
-// Analyse DNS d'un domaine : enregistrements, sécurité e-mail, IP (PTR, ASN via Team Cymru en DNS).
+// DNS analysis of a domain: records, email security, IPs (PTR, ASN through Team Cymru over DNS).
 import { query } from './doh.js';
 
 export const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'SOA', 'CAA'];
@@ -18,7 +18,7 @@ export async function lookupAll(domain, opts) {
   const errors = [];
   for (const [t, r] of results) {
     if (r.error) errors.push(r.error);
-    // Seuls les enregistrements du nom demandé comptent (une CNAME peut renvoyer la cible en plus).
+    // Only the records of the requested name count (a CNAME may return the target as well).
     records[t] = r.answers.filter((a) => a.type === t);
     if (r.ad) ad = true;
     if (r.rcode && r.rcode !== 'NOERROR') rcode = r.rcode;
@@ -35,7 +35,7 @@ export function analyseEmail(txt = [], dmarcTxt = [], mx = []) {
     present: !!spfRaw,
     raw: spfRaw,
     includes: [...spfRaw.matchAll(/\binclude:(\S+)/gi)].map((m) => m[1]),
-    policy: !spfRaw ? '' : !all ? 'sans « all »' : { '-': 'strict (-all)', '~': 'souple (~all)', '?': 'neutre (?all)', '+': 'permissif (+all)', '': 'permissif (+all)' }[all[1]],
+    policy: !spfRaw ? '' : !all ? 'without "all"' : { '-': 'strict (-all)', '~': 'soft (~all)', '?': 'neutral (?all)', '+': 'permissive (+all)', '': 'permissive (+all)' }[all[1]],
     risky: !!all && (all[1] === '+' || all[1] === ''),
   };
   const dRaw = dmarcTxt.map((r) => r.value).find((v) => /^v=DMARC1\b/i.test(v)) || '';
@@ -58,7 +58,7 @@ function expandV6(ip) {
   return [...h, ...Array(Math.max(fill, 0)).fill('0'), ...t].map((x) => x.padStart(4, '0'));
 }
 
-/** Nom de zone inverse (PTR) ; `suffix` : 'in-addr.arpa' / 'ip6.arpa'. */
+/** Reverse zone name (PTR); `suffix`: 'in-addr.arpa' / 'ip6.arpa'. */
 export function reverseName(ip) {
   if (ip.includes(':')) return expandV6(ip).join('').split('').reverse().join('.') + '.ip6.arpa';
   return ip.split('.').reverse().join('.') + '.in-addr.arpa';
@@ -69,7 +69,7 @@ export async function reverseDns(ip, opts) {
   return r.answers.filter((a) => a.type === 'PTR').map((a) => a.value);
 }
 
-/** ASN, préfixe et pays d'une IP via les enregistrements TXT de Team Cymru (aucun service supplémentaire). */
+/** ASN, prefix and country of an IP through Team Cymru's TXT records (no extra service). */
 export async function asnLookup(ip, opts) {
   const zone = ip.includes(':') ? expandV6(ip).join('').split('').reverse().join('.') + '.origin6.asn.cymru.com' : ip.split('.').reverse().join('.') + '.origin.asn.cymru.com';
   const r = await query(zone, 'TXT', opts);
@@ -83,14 +83,14 @@ export async function asnLookup(ip, opts) {
     const l = (n.answers.find((a) => a.type === 'TXT') || {}).value;
     if (l) out.name = l.split('|').slice(4).join('|').trim();
   } catch {
-    /* le nom de l'AS est facultatif */
+    /* the AS name is optional */
   }
   return out;
 }
 
 /**
- * Vérifie quels noms répondent (A/AAAA/CNAME), `concurrency` requêtes à la fois.
- * Renvoie Map(nom -> { alive, ips: [], cname }). `onProgress(done, total)` est appelé au fil de l'eau.
+ * Checks which names answer (A/AAAA/CNAME), `concurrency` requests at a time.
+ * Returns Map(name -> { alive, ips: [], cname }). `onProgress(done, total)` is called along the way.
  */
 export async function resolveMany(names, opts, { concurrency = 6, onProgress, signal } = {}) {
   const out = new Map();

@@ -1,13 +1,13 @@
-// Téléchargement d'un flux : lit les morceaux dans l'ordre (plusieurs d'avance), les découpe et écrit un seul fichier.
+// Downloading a stream: reads the segments in order (several ahead), splits them and writes a single file.
 import { Unsupported, readerFor } from './demux.js';
 import { Mp4Writer } from './mp4.js';
 
 export const CHUNK = 4 * 1024 * 1024;
-export const LOCKED = 'Vidéo protégée par un verrou numérique (DRM) ou chiffrée : elle ne peut pas être téléchargée.';
+export const LOCKED = 'Video protected by a digital lock (DRM) or encrypted: it cannot be downloaded.';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const aborted = () => Object.assign(new Error('Arrêté'), { name: 'AbortError' });
+const aborted = () => Object.assign(new Error('Stopped'), { name: 'AbortError' });
 
-/** Morceaux d'une piste, dans l'ordre, avec quelques lectures d'avance. fetcher(url, [début, fin] | null) -> { bytes, total }. */
+/** Segments of a track, in order, with a few reads ahead. fetcher(url, [start, end] | null) -> { bytes, total }. */
 export class Feed {
   constructor(segments, fetcher, { ahead = 4, tries = 3, wait = 800, signal = null } = {}) {
     Object.assign(this, { list: [...segments], fetcher, ahead, tries, wait, signal, at: 0, ready: new Map(), missing: 0 });
@@ -17,7 +17,7 @@ export class Feed {
     if (!this.whole) return;
     const s = this.whole, r = await this.read(s.url, [0, CHUNK - 1]);
     const got = r.bytes.length, total = r.total || got;
-    // Le serveur a tout envoyé d'un coup, ou limite la taille des tranches : on suit son pas.
+    // The server sent everything at once, or limits the size of the ranges: follow its pace.
     const step = got >= total ? total : Math.min(got, CHUNK);
     this.list = [];
     for (let o = 0; step && o < total; o += step) this.list.push({ ...s, range: [o, Math.min(total, o + step) - 1], start: s.start + (s.dur * o) / total, dur: (s.dur * Math.min(step, total - o)) / total });
@@ -37,7 +37,7 @@ export class Feed {
   fill() {
     for (let i = this.at; i < Math.min(this.list.length, this.at + this.ahead); i++) if (!this.ready.has(i)) {
       const p = this.read(this.list[i].url, this.list[i].range).then((r) => r.bytes);
-      p.catch(() => {}); // l'erreur est traitée quand vient le tour de ce morceau
+      p.catch(() => {}); // the error is handled when this segment's turn comes
       this.ready.set(i, p);
     }
   }
@@ -46,7 +46,7 @@ export class Feed {
     const i = this.at, seg = this.list[i];
     let bytes = null;
     try { bytes = await this.ready.get(i); } catch (e) {
-      // Un morceau absent laisse un petit trou ; s'il en manque trop, la vidéo n'aurait plus de sens.
+      // A missing segment leaves a small gap; if too many are missing, the video would no longer make sense.
       if (e.name === 'AbortError' || i === 0 || this.whole || ++this.missing > Math.max(2, this.list.length * 0.02)) throw e;
     }
     this.ready.delete(i);
@@ -55,14 +55,14 @@ export class Feed {
   }
 }
 
-/** Image et son d'un flux vers un MP4. tracks : [{ kind, segments }] (une piste peut contenir les deux). */
+/** Image and sound of a stream to an MP4. tracks: [{ kind, segments }] (a track may contain both). */
 export async function streamToMp4({ tracks, audioOnly = false, fetcher, sink, signal = null, onProgress = () => {}, title = '', feedOptions = {} }) {
   const writer = new Mp4Writer(sink), inits = new Map(), offsets = new Map();
   let base = null, bytes = 0;
   const feeds = tracks.map((t) => ({ t, feed: new Feed(t.segments, fetcher, { signal, ...feedOptions }), reader: null, init: '', group: null, queue: [], jump: 0 }));
   await Promise.all(feeds.map((f) => f.feed.open()));
   const total = feeds.reduce((n, f) => n + f.feed.list.length, 0);
-  if (!total) throw new Error('Ce flux est vide.');
+  if (!total) throw new Error('This stream is empty.');
   await writer.start();
   let done = 0;
   const drain = async (f, group, seg = null) => {
@@ -70,7 +70,7 @@ export async function streamToMp4({ tracks, audioOnly = false, fetcher, sink, si
     for (const q of f.queue) {
       if (audioOnly && q.id !== 'audio') continue;
       if (q.c) { writer.config(q.id, q.c); continue; }
-      // Saut d'horloge que le flux n'a pas annoncé : on recolle à la place prévue du morceau.
+      // Clock jump the stream did not announce: put back at the segment's expected place.
       if (seg && !seg.whole && base != null) { const gap = base + seg.start - (q.s.pts / f.scales[q.id] + off + f.jump); if (Math.abs(gap) > 30 + seg.dur) f.jump += gap; }
       await writer.sample(q.id, q.s, off + f.jump);
     }
@@ -79,7 +79,7 @@ export async function streamToMp4({ tracks, audioOnly = false, fetcher, sink, si
 
   while (feeds.some((f) => !f.feed.done)) {
     if (signal && signal.aborted) throw aborted();
-    // La piste la plus en retard d'abord : image et son restent côte à côte dans le fichier.
+    // The track furthest behind first: image and sound stay side by side in the file.
     const f = feeds.reduce((a, b) => (b.feed.time < a.feed.time ? b : a));
     for (const x of feeds) x.feed.fill();
     const { bytes: chunk, seg, last } = await f.feed.next();
@@ -87,7 +87,7 @@ export async function streamToMp4({ tracks, audioOnly = false, fetcher, sink, si
     if (!chunk) { onProgress({ done, total, bytes, time: seg.start + seg.dur }); continue; }
     bytes += chunk.length;
     const opts = {
-      // Deux pistes séparées : on ne garde de chacune que ce qu'elle doit fournir.
+      // Two separate tracks: keep from each only what it must provide.
       only: audioOnly ? 'audio' : tracks.length > 1 ? f.t.kind : null, audioOnly: audioOnly || (tracks.length > 1 && f.t.kind === 'audio'),
       onConfig: (id, c) => { f.queue.push({ id, c }); }, onSample: (id, s) => { f.queue.push({ id, s }); },
     };
@@ -100,12 +100,12 @@ export async function streamToMp4({ tracks, audioOnly = false, fetcher, sink, si
       f.reader.push(chunk);
       if (last) f.reader.flush(); else if (!seg.whole) f.reader.end();
     } catch (e) {
-      if (e instanceof Unsupported) throw e.message === 'chiffré' ? new Error(LOCKED) : e;
+      if (e instanceof Unsupported) throw e.message === 'encrypted' ? new Error(LOCKED) : e;
       throw e;
     }
     f.group = seg.group;
 
-    // Temps : au premier morceau de chaque séquence, on relie l'horloge du flux à celle du fichier.
+    // Times: at the first segment of each sequence, the stream's clock is tied to the file's.
     const scale = {};
     let first = Infinity;
     for (const q of f.queue) { if (q.c) (f.scales ||= {})[q.id] = q.c.scale; Object.assign(scale, f.scales); if (q.s && scale[q.id]) first = Math.min(first, q.s.pts / scale[q.id]); }
@@ -121,7 +121,7 @@ export async function streamToMp4({ tracks, audioOnly = false, fetcher, sink, si
   return { ...r, missing: feeds.reduce((n, f) => n + f.feed.missing, 0) };
 }
 
-/** Morceaux collés tels quels : fichier direct, ou format que l'on ne sait pas ranger dans un MP4. */
+/** Segments joined as is: direct file, or format we cannot store in an MP4. */
 export async function streamToRaw({ segments, fetcher, sink, signal = null, onProgress = () => {}, feedOptions = {} }) {
   const feed = new Feed(segments, fetcher, { signal, ...feedOptions });
   await feed.open();
@@ -136,7 +136,7 @@ export async function streamToRaw({ segments, fetcher, sink, signal = null, onPr
   return { size: bytes, missing: feed.missing };
 }
 
-/** Fichier temporaire sur le disque (espace privé de l'extension) : une vidéo de plusieurs Go ne tient pas en mémoire. */
+/** Temporary file on disk (the extension's private space): a video of several GB does not fit in memory. */
 export async function diskSink(name) {
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('videos', { create: true });
   const handle = await dir.getFileHandle(name, { create: true }), w = await handle.createWritable();
@@ -150,7 +150,7 @@ export async function diskSink(name) {
     async discard() { await w.abort().catch(() => {}); await dir.removeEntry(name).catch(() => {}); },
   };
 }
-/** Efface les fichiers temporaires laissés par une session précédente. */
+/** Deletes the temporary files left by a previous session. */
 export async function cleanDisk(keep = () => false) {
-  try { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('videos'); for await (const n of dir.keys()) if (!keep(n)) await dir.removeEntry(n).catch(() => {}); } catch { /* rien à effacer */ }
+  try { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('videos'); for await (const n of dir.keys()) if (!keep(n)) await dir.removeEntry(n).catch(() => {}); } catch { /* nothing to delete */ }
 }

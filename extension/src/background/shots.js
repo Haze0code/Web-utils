@@ -1,4 +1,4 @@
-// Captures d'écran de page entière ou d'une zone, via le débogueur partagé.
+// Full-page or area screenshots, through the shared debugger.
 const MAX_HEIGHT = 16000;
 
 export async function captureShot(hub, { tabId, clip = null, full = true }) {

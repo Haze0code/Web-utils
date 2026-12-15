@@ -1,40 +1,40 @@
-// Base d'empreintes des technologies. Écrite pour ce projet (pas de copie d'une base tierce).
+// Technology fingerprint database. Written for this project (not copied from a third-party database).
 //
-// Chaque entrée : { n: nom, c: catégorie, site?, implies?: [noms] } + signaux (tous facultatifs) :
-//   headers: { 'nom-en-tête': /regex/ }   en-têtes de la réponse de la page
-//   cookies: { 'nom': /regex/ }           cookies lisibles par la page (non HttpOnly)
-//   meta:    { 'nom': /regex/ }           <meta name|property="nom" content="…">
-//   js:      { 'chemin.global': /regex/ | true }   variables globales de la page (valeur texte ou simple présence)
-//   src:     [/regex/]                    URL des scripts, feuilles de style et iframes
-//   html:    [/regex/]                    code HTML de la page
-//   dom:     ['sélecteur' | ['sélecteur', 'attribut', /regex/?]]
-// Convention : le PREMIER groupe capturant d'une regex est la version. Utiliser (?: ) pour tout le reste.
+// Each entry: { n: name, c: category, site?, implies?: [names] } + signals (all optional):
+//   headers: { 'header-name': /regex/ }   headers of the page's response
+//   cookies: { 'name': /regex/ }          cookies readable by the page (not HttpOnly)
+//   meta:    { 'name': /regex/ }          <meta name|property="name" content="…">
+//   js:      { 'global.path': /regex/ | true }   global variables of the page (text value or mere presence)
+//   src:     [/regex/]                    URL of scripts, stylesheets and iframes
+//   html:    [/regex/]                    HTML code of the page
+//   dom:     ['selector' | ['selector', 'attribute', /regex/?]]
+// Convention: the FIRST capturing group of a regex is the version. Use (?: ) for everything else.
 export const CATEGORIES = {
-  cms: 'CMS et créateurs de site',
+  cms: 'CMS and site builders',
   ecommerce: 'E-commerce',
-  jsfw: 'Frameworks JavaScript',
-  lib: 'Bibliothèques JavaScript',
-  ui: 'Interface et CSS',
-  analytics: 'Statistiques et suivi',
-  ads: 'Publicité',
-  tagmgr: 'Gestionnaires de balises',
-  consent: 'Consentement et cookies',
-  monitoring: 'Surveillance des erreurs',
-  widget: 'Services intégrés',
-  payment: 'Paiement',
-  font: 'Polices',
-  server: 'Serveur web',
-  lang: 'Langages et frameworks serveur',
-  cdn: 'CDN et hébergement',
-  security: 'Sécurité',
-  other: 'Autres',
+  jsfw: 'JavaScript frameworks',
+  lib: 'JavaScript libraries',
+  ui: 'UI and CSS',
+  analytics: 'Analytics and tracking',
+  ads: 'Advertising',
+  tagmgr: 'Tag managers',
+  consent: 'Consent and cookies',
+  monitoring: 'Error monitoring',
+  widget: 'Embedded services',
+  payment: 'Payment',
+  font: 'Fonts',
+  server: 'Web server',
+  lang: 'Server languages and frameworks',
+  cdn: 'CDN and hosting',
+  security: 'Security',
+  other: 'Others',
 };
 export const CATEGORY_ORDER = Object.keys(CATEGORIES);
-/** Catégories comptées comme traceurs dans le résumé. */
+/** Categories counted as trackers in the summary. */
 export const TRACKER_CATEGORIES = new Set(['analytics', 'ads']);
 
 export const TECHS = [
-  // ---------- CMS et créateurs de site ----------
+  // ---------- CMS and site builders ----------
   { n: 'WordPress', c: 'cms', site: 'https://wordpress.org', meta: { generator: /^WordPress(?: ([\d.]+))?/i }, html: [/\/wp-(?:content|includes)\//i], src: [/\/wp-(?:content|includes)\//i], implies: ['PHP', 'MySQL'] },
   { n: 'Drupal', c: 'cms', site: 'https://www.drupal.org', meta: { generator: /^Drupal(?: ([\d.]+))?/i }, js: { 'Drupal.settings': true }, headers: { 'x-generator': /^Drupal(?: ([\d.]+))?/i }, html: [/\/sites\/(?:default|all)\/files\//i], implies: ['PHP'] },
   { n: 'Joomla', c: 'cms', site: 'https://www.joomla.org', meta: { generator: /^Joomla!?(?: ([\d.]+))?/i }, html: [/\/media\/jui\/|\/media\/system\/js\//i], implies: ['PHP'] },
@@ -62,7 +62,7 @@ export const TECHS = [
   { n: 'Stripe', c: 'payment', site: 'https://stripe.com', src: [/js\.stripe\.com/i], js: { Stripe: true } },
   { n: 'PayPal', c: 'payment', site: 'https://www.paypal.com', src: [/paypal\.com\/sdk\/js|paypalobjects\.com/i], js: { 'paypal.version': /([\d.]+)/ } },
 
-  // ---------- Frameworks et bibliothèques JavaScript ----------
+  // ---------- JavaScript frameworks and libraries ----------
   { n: 'React', c: 'jsfw', site: 'https://react.dev', dom: ['[data-reactroot]'], js: { 'React.version': /^([\d.]+)/ }, src: [/\/react(?:-dom)?(?:@([\d.]+))?(?:\/umd)?(?:\/|\.)(?:production|development)?(?:\.min)?\.js/i] },
   { n: 'Next.js', c: 'jsfw', site: 'https://nextjs.org', js: { '__NEXT_DATA__': true, 'next.version': /^([\d.]+)/ }, src: [/\/_next\/static\//i], headers: { 'x-powered-by': /^Next\.js(?: ([\d.]+))?/i }, implies: ['React', 'Node.js'] },
   { n: 'Remix', c: 'jsfw', site: 'https://remix.run', js: { '__remixContext': true }, implies: ['React'] },
@@ -91,7 +91,7 @@ export const TECHS = [
   { n: 'Google Maps', c: 'widget', site: 'https://developers.google.com/maps', src: [/maps\.(?:googleapis|google)\.com\/maps\/api\/js|maps\.google\.com\/maps\?/i], js: { 'google.maps.version': /^([\d.]+)/ } },
   { n: 'core-js', c: 'lib', site: 'https://github.com/zloirock/core-js', js: { '__core-js_shared__': true, '_babelPolyfill': true } },
 
-  // ---------- Interface et CSS ----------
+  // ---------- Interface and CSS ----------
   { n: 'Bootstrap', c: 'ui', site: 'https://getbootstrap.com', js: { 'bootstrap.Tooltip.VERSION': /^([\d.]+)/ }, src: [/bootstrap(?:@|\/|[.-])?v?(\d+\.[\d.]+)?(?:\/dist)?(?:\/(?:js|css))?\/?bootstrap(?:\.bundle)?(?:\.min)?\.(?:js|css)/i, /bootstrapcdn\.com|bootstrap(?:\.bundle)?(?:\.min)?\.(?:js|css)(?:\?|$)/i] },
   { n: 'Tailwind CSS', c: 'ui', site: 'https://tailwindcss.com', src: [/cdn\.tailwindcss\.com/i], html: [/\/\*! tailwindcss v?([\d.]+)/i] },
   { n: 'Font Awesome', c: 'font', site: 'https://fontawesome.com', src: [/(?:font-?awesome|fontawesome)(?:[/@-]([\d]+\.[\d.]+))?|kit\.fontawesome\.com/i] },
@@ -102,7 +102,7 @@ export const TECHS = [
   { n: 'Google Fonts', c: 'font', site: 'https://fonts.google.com', src: [/fonts\.(?:googleapis|gstatic)\.com/i] },
   { n: 'Adobe Fonts', c: 'font', site: 'https://fonts.adobe.com', src: [/use\.typekit\.net|use\.typekit\.com/i] },
 
-  // ---------- Statistiques et suivi ----------
+  // ---------- Analytics and tracking ----------
   { n: 'Google Analytics', c: 'analytics', site: 'https://analytics.google.com', src: [/google-analytics\.com\/(?:analytics|ga)\.js|googletagmanager\.com\/gtag\/js\?id=(?:UA|G)-/i], js: { 'GoogleAnalyticsObject': true, 'ga.getAll': true } },
   { n: 'Matomo', c: 'analytics', site: 'https://matomo.org', js: { 'Matomo': true, '_paq': true, 'Piwik': true }, src: [/matomo\.js|piwik\.js|\/matomo\.php/i] },
   { n: 'Plausible', c: 'analytics', site: 'https://plausible.io', src: [/plausible\.io\/js\//i], js: { plausible: true } },
@@ -126,12 +126,12 @@ export const TECHS = [
   { n: 'Taboola', c: 'ads', site: 'https://www.taboola.com', src: [/cdn\.taboola\.com/i], js: { '_taboola': true } },
   { n: 'Outbrain', c: 'ads', site: 'https://www.outbrain.com', src: [/outbrain\.com\/outbrain\.js/i] },
 
-  // ---------- Gestionnaires de balises ----------
+  // ---------- Tag managers ----------
   { n: 'Google Tag Manager', c: 'tagmgr', site: 'https://tagmanager.google.com', src: [/googletagmanager\.com\/gtm\.js/i], js: { 'google_tag_manager': true } },
   { n: 'Tealium', c: 'tagmgr', site: 'https://tealium.com', src: [/tags\.tiqcdn\.com/i], js: { utag: true } },
   { n: 'Adobe Launch', c: 'tagmgr', site: 'https://experienceleague.adobe.com', src: [/assets\.adobedtm\.com/i], js: { '_satellite': true } },
 
-  // ---------- Consentement ----------
+  // ---------- Consent ----------
   { n: 'Cookiebot', c: 'consent', site: 'https://www.cookiebot.com', src: [/consent\.cookiebot\.com/i], js: { Cookiebot: true } },
   { n: 'OneTrust', c: 'consent', site: 'https://www.onetrust.com', src: [/cdn\.cookielaw\.org|onetrust\.com/i], js: { OneTrust: true } },
   { n: 'Didomi', c: 'consent', site: 'https://www.didomi.io', src: [/sdk\.privacy-center\.org/i], js: { Didomi: true } },
@@ -139,13 +139,13 @@ export const TECHS = [
   { n: 'tarteaucitron.js', c: 'consent', site: 'https://tarteaucitron.io', js: { tarteaucitron: true }, src: [/tarteaucitron(?:\.min)?\.js/i] },
   { n: 'Complianz', c: 'consent', site: 'https://complianz.io', html: [/\/plugins\/complianz-gdpr/i], implies: ['WordPress'] },
 
-  // ---------- Surveillance ----------
+  // ---------- Monitoring ----------
   { n: 'Sentry', c: 'monitoring', site: 'https://sentry.io', src: [/browser\.sentry-cdn\.com|js\.sentry-cdn\.com/i], js: { 'Sentry.SDK_VERSION': /^([\d.]+)/, '__SENTRY__': true } },
   { n: 'Datadog RUM', c: 'monitoring', site: 'https://www.datadoghq.com', src: [/datadoghq-browser-agent\.com/i], js: { DD_RUM: true } },
   { n: 'New Relic', c: 'monitoring', site: 'https://newrelic.com', src: [/js-agent\.newrelic\.com|bam\.nr-data\.net/i], js: { NREUM: true, newrelic: true } },
   { n: 'LogRocket', c: 'monitoring', site: 'https://logrocket.com', src: [/cdn\.(?:logrocket|lr-ingest)\.(?:com|io)/i], js: { LogRocket: true } },
 
-  // ---------- Services intégrés ----------
+  // ---------- Embedded services ----------
   { n: 'Intercom', c: 'widget', site: 'https://www.intercom.com', src: [/widget\.intercom\.io|js\.intercomcdn\.com/i], js: { Intercom: true } },
   { n: 'Zendesk', c: 'widget', site: 'https://www.zendesk.com', src: [/static\.zdassets\.com/i], js: { zE: true } },
   { n: 'Crisp', c: 'widget', site: 'https://crisp.chat', src: [/client\.crisp\.chat/i], js: { '$crisp': true } },
@@ -156,10 +156,10 @@ export const TECHS = [
   { n: 'reCAPTCHA', c: 'security', site: 'https://www.google.com/recaptcha', src: [/google\.com\/recaptcha\/|gstatic\.com\/recaptcha\//i], js: { grecaptcha: true } },
   { n: 'hCaptcha', c: 'security', site: 'https://www.hcaptcha.com', src: [/hcaptcha\.com\/1\/api\.js/i], js: { hcaptcha: true } },
   { n: 'Cloudflare Turnstile', c: 'security', site: 'https://www.cloudflare.com/products/turnstile', src: [/challenges\.cloudflare\.com\/turnstile/i], js: { turnstile: true } },
-  { n: 'YouTube (intégré)', c: 'widget', site: 'https://www.youtube.com', src: [/youtube(?:-nocookie)?\.com\/(?:embed|iframe_api)/i] },
-  { n: 'Vimeo (intégré)', c: 'widget', site: 'https://vimeo.com', src: [/player\.vimeo\.com/i] },
+  { n: 'YouTube (embedded)', c: 'widget', site: 'https://www.youtube.com', src: [/youtube(?:-nocookie)?\.com\/(?:embed|iframe_api)/i] },
+  { n: 'Vimeo (embedded)', c: 'widget', site: 'https://vimeo.com', src: [/player\.vimeo\.com/i] },
 
-  // ---------- Serveur, langages ----------
+  // ---------- Server, languages ----------
   { n: 'Nginx', c: 'server', site: 'https://nginx.org', headers: { server: /^nginx(?:\/([\d.]+))?/i } },
   { n: 'Apache', c: 'server', site: 'https://httpd.apache.org', headers: { server: /^Apache(?![-\w])(?:\/([\d.]+))?/i } },
   { n: 'Microsoft IIS', c: 'server', site: 'https://www.iis.net', headers: { server: /^Microsoft-IIS(?:\/([\d.]+))?/i } },
@@ -179,7 +179,7 @@ export const TECHS = [
   { n: 'Java', c: 'lang', site: 'https://www.java.com', cookies: { JSESSIONID: /./ } },
   { n: 'MySQL', c: 'lang', site: 'https://www.mysql.com' },
 
-  // ---------- CDN et hébergement ----------
+  // ---------- CDN and hosting ----------
   { n: 'Cloudflare', c: 'cdn', site: 'https://www.cloudflare.com', headers: { server: /^cloudflare/i, 'cf-ray': /./ }, cookies: { __cf_bm: /./, cf_clearance: /./ } },
   { n: 'Amazon CloudFront', c: 'cdn', site: 'https://aws.amazon.com/cloudfront', headers: { via: /CloudFront/i, 'x-amz-cf-id': /./ } },
   { n: 'Fastly', c: 'cdn', site: 'https://www.fastly.com', headers: { 'x-served-by': /cache-/i, 'fastly-io-info': /./ } },

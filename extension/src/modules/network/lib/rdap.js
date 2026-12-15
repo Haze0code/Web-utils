@@ -1,4 +1,4 @@
-// Enregistrement d'un domaine via RDAP (successeur de WHOIS) : bureau d'enregistrement, dates, statuts.
+// Registration of a domain through RDAP (WHOIS successor): registrar, dates, statuses.
 const prop = (vcard, key) => ((vcard || [])[1] || []).find((x) => x[0] === key);
 
 export function parseRdap(j, now = Date.now()) {
@@ -28,8 +28,8 @@ export async function fetchRdap(domain, { fetchImpl = globalThis.fetch, timeoutM
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return parseRdap(await res.json(), now);
   } catch (e) {
-    if (ctrl.signal.aborted) throw new Error('RDAP : délai dépassé.');
-    throw new Error('RDAP indisponible (' + ((e && e.message) || 'erreur réseau') + ').');
+    if (ctrl.signal.aborted) throw new Error('RDAP: timed out.');
+    throw new Error('RDAP unavailable (' + ((e && e.message) || 'network error') + ').');
   } finally {
     clearTimeout(timer);
   }

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Web-utils",
   "version": "0.8.0",
-  "description": "Boîte à outils web : scraping, requêtes, API, trafic, cookies, sécurité, SEO, performance, accessibilité, design et plus.",
+  "description": "40 web tools in a side panel: scraping, APIs, traffic, security, SEO, performance, accessibility, images and videos.",
   "minimum_chrome_version": "125",
   "permissions": [
     "sidePanel",
@@ -47,7 +47,7 @@
       "suggested_key": {
         "default": "Alt+Shift+W"
       },
-      "description": "Ouvrir Web-utils"
+      "description": "Open Web-utils"
     }
   },
   "content_scripts": [

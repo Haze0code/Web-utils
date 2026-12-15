@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "banc-d-essai",
+      "name": "test-bench",
       "runtimeExecutable": "node",
       "runtimeArgs": ["tests/harness/server.mjs"],
       "port": 5173

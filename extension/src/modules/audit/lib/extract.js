@@ -1,9 +1,9 @@
-// Extraction depuis une page HTML analysée (Document) : identité, JSON-LD, contacts, réseaux sociaux, liens utiles, métadonnées.
+// Extraction from a parsed HTML page (Document): identity, JSON-LD, contacts, social networks, useful links, metadata.
 import { registrableDomain } from '../../traffic/lib/analysis.js';
 
 const BLOCKS = 'br,p,div,li,h1,h2,h3,h4,h5,h6,tr,td,th,section,article,footer,header,address,dt,dd,blockquote';
 
-/** Texte de la page avec retours à la ligne entre blocs ; scripts et styles exclus. Modifie le document fourni (copie conseillée). */
+/** Page text with line breaks between blocks; scripts and styles excluded. Modifies the given document (a copy is advised). */
 export function textOf(doc) {
   const body = doc.body;
   if (!body) return '';
@@ -12,7 +12,7 @@ export function textOf(doc) {
   return (body.textContent || '').replace(/[ \t ]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n');
 }
 
-// ---------- E-mails et téléphones ----------
+// ---------- Emails and phone numbers ----------
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
 const FILE_EXT = /\.(?:png|jpe?g|gif|webp|svg|css|js|woff2?|ico)$/i;
 
@@ -25,9 +25,9 @@ export function findEmails(text, hrefs = []) {
   };
   for (const h of hrefs) {
     const m = /^mailto:([^?]+)/i.exec(h);
-    if (m) decodeURIComponent(m[1]).split(',').forEach((e) => push(e.trim(), 'lien mailto'));
+    if (m) decodeURIComponent(m[1]).split(',').forEach((e) => push(e.trim(), 'mailto link'));
   }
-  for (const m of text.matchAll(EMAIL)) push(m[0], 'texte');
+  for (const m of text.matchAll(EMAIL)) push(m[0], 'text');
   return [...found].map(([email, via]) => ({ email, via }));
 }
 
@@ -43,16 +43,16 @@ export function findPhones(text, hrefs = []) {
     const key = d.startsWith('+33') ? '0' + d.slice(3).replace(/^0/, '') : d.replace(/^\+330/, '0');
     if (!found.has(key)) found.set(key, { phone: raw.replace(/\s+/g, ' ').trim(), via });
   };
-  for (const m of text.matchAll(PHONE_FR)) push(m[0], 'texte');
-  for (const m of text.matchAll(PHONE_INTL)) push(m[0], 'texte');
+  for (const m of text.matchAll(PHONE_FR)) push(m[0], 'text');
+  for (const m of text.matchAll(PHONE_INTL)) push(m[0], 'text');
   for (const h of hrefs) {
     const m = /^tel:(.+)$/i.exec(h);
-    if (m) push(decodeURIComponent(m[1]), 'lien tel');
+    if (m) push(decodeURIComponent(m[1]), 'tel link');
   }
   return [...found.values()];
 }
 
-// ---------- Réseaux sociaux ----------
+// ---------- Social networks ----------
 const SOCIAL_HOSTS = [
   ['linkedin.com', 'LinkedIn', /^\/(?:company|school|showcase)\//],
   ['twitter.com', 'X (Twitter)', /^\/(?!intent|share|home|i\/)[\w]{1,15}\/?$/],
@@ -88,7 +88,7 @@ export function findSocials(urls) {
   return [...seen.values()];
 }
 
-// ---------- Liens utiles (pages légales, contact…) ----------
+// ---------- Useful links (legal pages, contact…) ----------
 const KINDS = [
   ['legal', /mentions?[\s-]?l[ée]gales?|legal[\s-]?(?:notice|information)|impressum|informations?[\s-]l[ée]gales?/i],
   ['privacy', /confidentialit[ée]|privacy|donn[ée]es[\s-]personnelles|rgpd|gdpr|protection[\s-]des[\s-]donn[ée]es/i],
@@ -99,7 +99,7 @@ const KINDS = [
   ['careers', /recrutement|carri[èe]res?|careers?|\bjobs?\b|emploi|rejoignez/i],
 ];
 
-/** Liens du site pour chaque type de page : { legal: [{url,text}], … } (mêmes domaine enregistrable uniquement). */
+/** Site links for each kind of page: { legal: [{url,text}], … } (same registrable domain only). */
 export function findPageLinks(doc, baseUrl) {
   const base = new URL(baseUrl);
   const own = registrableDomain(base.hostname);
@@ -129,7 +129,7 @@ export function findPageLinks(doc, baseUrl) {
   return out;
 }
 
-// ---------- JSON-LD et métadonnées ----------
+// ---------- JSON-LD and metadata ----------
 const ORG_TYPES = /^(?:Organization|Corporation|NGO|LocalBusiness|Store|Restaurant|Hotel|ProfessionalService|OnlineBusiness|OnlineStore|[A-Za-z]*(?:Business|Shop|Clinic|Agency))$/;
 
 function flattenLd(node, out = []) {
@@ -156,7 +156,7 @@ export function findOrganization(doc) {
     try {
       flattenLd(JSON.parse(s.textContent), nodes);
     } catch {
-      /* JSON-LD invalide : ignoré */
+      /* invalid JSON-LD: ignored */
     }
   });
   const org = nodes.find((n) => asList(n['@type']).some((t) => ORG_TYPES.test(String(t))));
@@ -197,7 +197,7 @@ export function pageMeta(doc, url) {
   };
 }
 
-/** Tout ce que l'on peut tirer d'une page. `doc` est une copie jetable (textOf la modifie). */
+/** Everything that can be drawn from a page. `doc` is a disposable copy (textOf modifies it). */
 export function extractFromDoc(doc, url) {
   const hrefs = [...doc.querySelectorAll('a[href]')].map((a) => a.getAttribute('href') || '');
   const abs = hrefs.map((h) => { try { return new URL(h, url).href; } catch { return ''; } });
@@ -218,7 +218,7 @@ export function extractFromDoc(doc, url) {
   };
 }
 
-/** Retire les adresses déjà contenues dans une autre (même texte, avec ou sans pays). */
+/** Removes addresses already contained in another (same text, with or without the country). */
 export function dedupeAddresses(list) {
   const norm = (a) => a.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const items = [...new Set(list)].map((a) => ({ a, n: norm(a) }));

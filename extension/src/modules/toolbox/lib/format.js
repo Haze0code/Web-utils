@@ -1,4 +1,4 @@
-// Mise en forme de SQL, XML, HTML et CSS. Les textes, commentaires et chaînes ne sont jamais modifiés.
+// Formatting of SQL, XML, HTML and CSS. Texts, comments and strings are never changed.
 
 export function guessLanguage(t) {
   const s = t.trim();
@@ -24,7 +24,7 @@ function sqlTokens(sql) {
 export function formatSql(sql, { upper = true } = {}) {
   const tk = sqlTokens(sql);
   const low = (i) => (tk[i] && tk[i].t === 'word' ? tk[i].v.toLowerCase() : '');
-  // Après un point ou un AS, un mot réservé est un nom de colonne : on ne le touche pas.
+  // After a dot or an AS, a reserved word is a column name: leave it alone.
   const phrase = (list, i) => { if (tk[i - 1] && tk[i - 1].v === '.') return null; for (const p of list) { const w = p.split(' '); if (w.every((x, k) => low(i + k) === x)) return w.length; } return null; };
   let out = '', depth = 0;
   const stack = [];
@@ -43,7 +43,7 @@ export function formatSql(sql, { upper = true } = {}) {
         const j = phrase(JOINS, i);
         if (j) { nl(base()); out += tk.slice(i, i + j).map((y) => (upper ? y.v.toUpperCase() : y.v)).join(' '); i += j - 1; clause = 'join'; continue; }
         const c = phrase(sorted, i);
-        // « set » d'un UPDATE, « with » d'un WITH TIME ZONE : seuls les débuts de clause passent à la ligne.
+        // "set" of an UPDATE, "with" of a WITH TIME ZONE: only clause starts go to a new line.
         if (c && !(low(i) === 'set' && !['update', 'on duplicate key update', 'on conflict'].includes(clause) && clause !== '') && !(low(i) === 'values' && clause === 'on duplicate key update') && !(low(i) === 'with' && clause && clause !== 'insert into')) {
           clause = tk.slice(i, i + c).map((y) => y.v.toLowerCase()).join(' ');
           nl(base());
@@ -87,7 +87,7 @@ export function minifySql(sql) {
   return out;
 }
 
-// ---------- XML et HTML ----------
+// ---------- XML and HTML ----------
 const VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
 const INLINE = new Set('a abbr b bdi bdo button cite code data del dfn em i img input ins kbd label mark q s samp select small span strong sub sup textarea time u var br wbr svg picture output'.split(' '));
 const RAW = new Set(['script', 'style', 'pre', 'textarea']);
@@ -99,7 +99,7 @@ export function markupTokens(src, html) {
     const rest = src.slice(i, i + 12);
     let end;
     if (rest.startsWith('<!--')) { end = src.indexOf('-->', i + 4); end = end < 0 ? src.length : end + 3; out.push({ t: 'com', v: src.slice(i, end) }); } else if (rest.startsWith('<![CDATA[')) { end = src.indexOf(']]>', i); end = end < 0 ? src.length : end + 3; out.push({ t: 'text', v: src.slice(i, end), raw: true }); } else if (/^<[?!]/.test(rest)) { end = src.indexOf('>', i); end = end < 0 ? src.length : end + 1; out.push({ t: 'decl', v: src.slice(i, end) }); } else if (/^<\/?[A-Za-z_]/.test(rest)) {
-      // Fin de balise : le premier « > » hors guillemets.
+      // End of tag: the first ">" outside quotes.
       let q = '';
       for (end = i + 1; end < src.length; end++) { const c = src[end]; if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '>') break; }
       end++;
@@ -130,7 +130,7 @@ export function formatMarkup(src, { html = false, indent = 2 } = {}) {
     const x = tk[i];
     if (x.t === 'text') {
       if (x.raw) { line += x.v; continue; }
-      // Dans du HTML, un blanc entre deux éléments en ligne se voit à l'écran : on en garde un.
+      // In HTML, a space between two inline elements shows on screen: keep one.
       const s = x.v.replace(/\s+/g, ' ');
       if (s === ' ' && !(line && html && isInline(tk[i - 1] || {}) && isInline(tk[i + 1] || {}))) { if (!html) continue; if (!line) continue; line += ' '; continue; }
       line += s;
@@ -142,18 +142,18 @@ export function formatMarkup(src, { html = false, indent = 2 } = {}) {
     if (x.t === 'self') { flush(); lines.push(pad(depth) + v); continue; }
     if (x.t === 'open') {
       flush();
-      // Contenu court sans bloc à l'intérieur : tout tient sur une ligne.
+      // Short content without a block inside: everything fits on one line.
       let j = i + 1, flat = '', ok = true;
       for (; j < tk.length; j++) { const y = tk[j]; if (y.t === 'close' && y.name === x.name) break; if (y.t === 'text') { if (y.raw && /\n/.test(y.v) && !['pre', 'textarea'].includes(x.name)) { ok = false; break; } flat += y.raw ? y.v : y.v.replace(/\s+/g, ' '); } else if (isInline(y)) flat += tidyTag(y.v); else { ok = false; break; } }
       const keep = html && ['pre', 'textarea'].includes(x.name);
       if (ok && j < tk.length && (keep || (pad(depth) + v + flat).length < 120)) { lines.push(pad(depth) + v + (keep ? flat : flat.trim()) + tidyTag(tk[j].v)); i = j; continue; }
       lines.push(pad(depth) + v);
       depth++;
-      // Script ou style sur plusieurs lignes : on décale le bloc sans toucher aux écarts internes.
+      // Script or style over several lines: the block is shifted without touching its inner gaps.
       if (tk[i + 1] && tk[i + 1].raw) {
         const body = tk[i + 1].v.replace(/^\s*\n/, '').trimEnd().split('\n');
         const min = Math.min(...body.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)[0].length));
-        // Une chaîne multiligne (gabarit JS) perdrait ses espaces : dans ce cas, le bloc reste tel quel.
+        // A multi-line string (JS template) would lose its spaces: in that case the block stays as is.
         if (x.name === 'script' && body.join('\n').includes('`')) lines.push(...body); else lines.push(...body.map((l) => (l.trim() ? pad(depth) + l.slice(isFinite(min) ? min : 0) : '')));
         i++;
       }
@@ -201,7 +201,7 @@ export function formatCss(css, { indent = 2 } = {}) {
   if (cur.trim()) out += pad(depth) + decl(cur) + (depth ? ';' : '') + '\n';
   return out.trim();
 }
-/** Coupe aux virgules hors parenthèses, crochets et guillemets. */
+/** Splits at commas outside parentheses, brackets and quotes. */
 export function splitTop(s) {
   const out = [];
   let d = 0, q = '', cur = '';
@@ -214,7 +214,7 @@ export function minifyCss(css) {
     if (m[1]) { if (m[1][2] === '!') out += m[1]; continue; }
     if (m[4]) { if (out && !/[\s{};,]$/.test(out)) out += ' '; continue; }
     if (m[3]) { out = out.trimEnd(); if (m[3] === '}') out = out.replace(/;$/, ''); out += m[3]; continue; }
-    // « : » et « , » : l'espace qui suit est inutile ; celui qui précède compte dans un sélecteur (« a :hover »).
+    // ":" and ",": the space after is useless; the one before matters in a selector ("a :hover").
     out += m[0];
   }
   return out.trim();

@@ -1,4 +1,4 @@
-// Fichiers de détection injectés dans la page, dans cet ordre (voir tests/run.mjs, même liste).
+// Detection files injected into the page, in this order (see tests/run.mjs, same list).
 export const DETECTOR_FILES = [
   'src/modules/scraper/detectors/util.js',
   'src/modules/scraper/detectors/lists.js',

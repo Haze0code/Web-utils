@@ -1,6 +1,6 @@
-// Surveillance : extraction du texte surveillé et description d'un changement. Fonctions pures.
+// Monitor: extraction of the watched text and description of a change. Pure functions.
 
-/** Texte des éléments correspondant au sélecteur (CSS ou XPath commençant par / ou ( ), ou tout le texte. */
+/** Text of the elements matching the selector (CSS or XPath starting with / or ( ), or all the text. */
 export function selectText(doc, selector) {
   doc.querySelectorAll('script,style,noscript,template').forEach((e) => e.remove());
   const clean = (t) => String(t || '').replace(/[ \t ]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
@@ -19,19 +19,19 @@ export async function digestText(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
-/** Lignes ajoutées et retirées entre deux versions (comparaison par ensemble de lignes). */
+/** Lines added and removed between two versions (comparison by set of lines). */
 export function extractChange(before, after) {
   const a = String(before || '').split('\n').filter(Boolean), b = String(after || '').split('\n').filter(Boolean);
   const A = new Set(a), B = new Set(b);
   return { added: b.filter((l) => !A.has(l)).slice(0, 30), removed: a.filter((l) => !B.has(l)).slice(0, 30), before: a.length, after: b.length };
 }
 
-export const EVERY = [[15, '15 min'], [60, '1 heure'], [360, '6 heures'], [1440, '1 jour'], [10080, '1 semaine']];
+export const EVERY = [[15, '15 min'], [60, '1 hour'], [360, '6 hours'], [1440, '1 day'], [10080, '1 week']];
 
-/** Corps envoyé au webhook : format Discord ou Slack si l'adresse est reconnue, JSON simple sinon. */
+/** Body sent to the webhook: Discord or Slack format if the address is recognized, plain JSON otherwise. */
 export function webhookBody(it, change) {
   const lines = [...(change.removed || []).slice(0, 5).map((l) => '− ' + l), ...(change.added || []).slice(0, 5).map((l) => '+ ' + l)];
-  const text = `Changement détecté : ${it.label || it.url}\n${it.url}\n${lines.join('\n')}`.slice(0, 1900);
+  const text = `Change detected: ${it.label || it.url}\n${it.url}\n${lines.join('\n')}`.slice(0, 1900);
   if (/discord(app)?\.com\/api\/webhooks\//.test(it.webhook)) return { content: text };
   if (/hooks\.slack\.com\//.test(it.webhook)) return { text };
   return { event: 'web-utils.change', url: it.url, label: it.label, selector: it.selector, at: new Date(change.at || Date.now()).toISOString(), added: change.added || [], removed: change.removed || [] };

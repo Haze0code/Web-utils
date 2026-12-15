@@ -1,9 +1,9 @@
-// Collecte des signaux : une fonction injectée dans le monde « MAIN » de la page (pour lire ses variables globales),
-// et la récupération des en-têtes de la réponse du document.
+// Signal collection: a function injected into the page's "MAIN" world (to read its global variables),
+// and fetching the document's response headers.
 
 /**
- * ATTENTION : exécutée dans la page via chrome.scripting.executeScript({ func, world: 'MAIN' }).
- * Elle doit être autonome (aucune référence à des variables du module).
+ * WARNING: runs in the page through chrome.scripting.executeScript({ func, world: 'MAIN' }).
+ * It must be self-contained (no reference to the module's variables).
  */
 export function collectInPage(paths, htmlLimit) {
   const out = { assets: [], metas: {}, globals: {}, cookies: [], html: '', title: document.title || '', url: location.href, truncated: false };
@@ -35,13 +35,13 @@ export function collectInPage(paths, htmlLimit) {
       if (v == null) continue;
       out.globals[path] = typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 80) : true;
     } catch {
-      /* accès refusé ou getter défaillant : variable ignorée */
+      /* access denied or faulty getter: variable ignored */
     }
   }
   try {
     out.cookies = document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter(Boolean);
   } catch {
-    /* cookies inaccessibles */
+    /* cookies not accessible */
   }
   let html = document.documentElement ? document.documentElement.outerHTML : '';
   if (html.length > htmlLimit) {
@@ -52,7 +52,7 @@ export function collectInPage(paths, htmlLimit) {
   return out;
 }
 
-/** En-têtes de la réponse du document (sans cookies, sans télécharger le corps). Renvoie {} en cas d'échec. */
+/** Headers of the document's response (no cookies, body not downloaded). Returns {} on failure. */
 export async function fetchHeaders(url, { fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -60,7 +60,7 @@ export async function fetchHeaders(url, { fetchImpl = globalThis.fetch, timeoutM
     const res = await fetchImpl(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', signal: ctrl.signal });
     const headers = {};
     res.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
-    ctrl.abort(); // inutile de télécharger la page : seuls les en-têtes comptent
+    ctrl.abort(); // no need to download the page: only the headers matter
     return { headers, status: res.status, finalUrl: res.url || url };
   } catch (e) {
     return { headers: {}, error: (e && e.message) || String(e) };

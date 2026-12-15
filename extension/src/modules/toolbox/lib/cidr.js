@@ -1,4 +1,4 @@
-// Calculs de réseau : CIDR IPv4 / IPv6, appartenance d'une adresse.
+// Network calculations: IPv4 / IPv6 CIDR, whether an address belongs to a range.
 const v4 = (s) => {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s.trim());
   if (!m || m.slice(1).some((x) => +x > 255)) return null;
@@ -40,14 +40,14 @@ function v6str(n) {
   return g.slice(0, best[0]).join(':') + '::' + g.slice(best[0] + best[1]).join(':');
 }
 
-const PRIVATE_V4 = [['10.0.0.0', 8, 'privé (RFC 1918)'], ['172.16.0.0', 12, 'privé (RFC 1918)'], ['192.168.0.0', 16, 'privé (RFC 1918)'], ['127.0.0.0', 8, 'boucle locale'], ['169.254.0.0', 16, 'lien local'], ['100.64.0.0', 10, 'CGNAT (partagé)'], ['224.0.0.0', 4, 'multicast'], ['0.0.0.0', 8, 'réseau local « ce réseau »']];
+const PRIVATE_V4 = [['10.0.0.0', 8, 'private (RFC 1918)'], ['172.16.0.0', 12, 'private (RFC 1918)'], ['192.168.0.0', 16, 'private (RFC 1918)'], ['127.0.0.0', 8, 'loopback'], ['169.254.0.0', 16, 'link-local'], ['100.64.0.0', 10, 'CGNAT (shared)'], ['224.0.0.0', 4, 'multicast'], ['0.0.0.0', 8, 'local network ("this network")']];
 
 export function parseCidr(input) {
   const s = String(input || '').trim();
   const [addr, p] = s.split('/');
   if (v4(addr) != null) {
     const prefix = p === undefined ? 32 : Number(p);
-    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) throw new Error('Préfixe IPv4 invalide (0 à 32).');
+    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) throw new Error('Invalid IPv4 prefix (0 to 32).');
     const ip = v4(addr);
     const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
     const net = (ip & mask) >>> 0;
@@ -60,10 +60,10 @@ export function parseCidr(input) {
   const ip6 = v6(addr);
   if (ip6 != null) {
     const prefix = p === undefined ? 128 : Number(p);
-    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 128) throw new Error('Préfixe IPv6 invalide (0 à 128).');
+    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 128) throw new Error('Invalid IPv6 prefix (0 to 128).');
     const host = (1n << BigInt(128 - prefix)) - 1n;
     const net = ip6 & ~host & ((1n << 128n) - 1n);
     return { family: 6, prefix, network: v6str(net), first: v6str(net), last: v6str(net | host), total: (host + 1n).toString(), kind: '', contains: (x) => { const n = v6(x); return n != null && (n & ~host & ((1n << 128n) - 1n)) === net; } };
   }
-  throw new Error('Adresse IP invalide. Exemples : 192.168.1.10/24, 2001:db8::/32.');
+  throw new Error('Invalid IP address. Examples: 192.168.1.10/24, 2001:db8::/32.');
 }

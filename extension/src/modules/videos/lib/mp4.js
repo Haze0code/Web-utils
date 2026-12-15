@@ -1,5 +1,5 @@
-// Écriture d'un fichier MP4 classique (lisible partout) à partir d'images et de sons déjà encodés.
-// Les données sont écrites au fur et à mesure ; seuls les index restent en mémoire, puis sont ajoutés à la fin.
+// Writes a classic MP4 file (plays everywhere) from already encoded images and sounds.
+// Data is written as it comes; only the indexes stay in memory, then are added at the end.
 const enc = new TextEncoder();
 const join = (parts) => { const n = parts.reduce((s, p) => s + p.length, 0), o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
 const u8 = (...a) => Uint8Array.from(a);
@@ -9,11 +9,11 @@ const u64 = (n) => join([u32(Math.floor(n / 2 ** 32)), u32(n >>> 0 === n ? n : n
 export const box = (type, ...parts) => { const b = join(parts); return join([u32(b.length + 8), enc.encode(type), b]); };
 const full = (type, ver, flags, ...parts) => box(type, u32(((ver << 24) | flags) >>> 0), ...parts);
 const zeros = (n) => new Uint8Array(n);
-/** Tableau d'entiers 32 bits. */
+/** Array of 32-bit integers. */
 const ints = (a) => { const o = new Uint8Array(a.length * 4), v = new DataView(o.buffer); a.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return o; };
 
-// ---------- Descriptions de pistes ----------
-/** sps, pps : listes d'unités NAL. */
+// ---------- Track descriptions ----------
+/** sps, pps: lists of NAL units. */
 export function avcEntry(spsList, ppsList, { width, height, sar = [1, 1] }) {
   const sps = spsList[0], set = (l) => l.flatMap((n) => [u16(n.length), n]);
   const ext = [100, 110, 122, 144].includes(sps[1]) ? u8(0xfd, 0xf8, 0xf8, 0) : zeros(0);
@@ -26,18 +26,18 @@ export function aacEntry({ rate, channels, config }) {
   return box('mp4a', zeros(6), u16(1), zeros(8), u16(channels), u16(16), zeros(4), u32(rate << 16), full('esds', 0, 0, es));
 }
 
-// ---------- Écriture ----------
+// ---------- Writing ----------
 const MOVIE = 1000;
 const BRANDS = ['isom', 'iso2', 'avc1', 'mp41'];
 
-/** sink : { write(octets), patch(position, octets) } ; peut être asynchrone. */
+/** sink: { write(bytes), patch(position, bytes) }; may be asynchronous. */
 export class Mp4Writer {
   constructor(sink) { Object.assign(this, { sink, pos: 0, tracks: new Map(), last: null }); }
 
   async start() {
     await this.put(box('ftyp', enc.encode('isom'), u32(512), ...BRANDS.map((b) => enc.encode(b))));
     this.mdat = this.pos;
-    // Taille sur 64 bits, complétée à la fin : le fichier peut dépasser 4 Go.
+    // 64-bit size, completed at the end: the file may exceed 4 GB.
     await this.put(join([u32(1), enc.encode('mdat'), zeros(8)]));
   }
   async put(b) { await this.sink.write(b); this.pos += b.length; }
@@ -49,11 +49,11 @@ export class Mp4Writer {
     let i = t.entries.findIndex((e) => e.sig === sig);
     if (i < 0) i = t.entries.push({ sig, bytes: c.entry }) - 1;
     t.entry = i + 1;
-    // Autre échelle de temps en cours de route : les nouveaux temps sont ramenés à celle du début.
+    // Time scale changing along the way: the new times are brought back to the initial one.
     t.ratio = t.scale / c.scale;
   }
 
-  /** Temps en secondes calculables par l'appelant : offset (s) est ajouté à dts et pts. */
+  /** Times in seconds computable by the caller: offset (s) is added to dts and pts. */
   async sample(id, s, offset = 0) {
     const t = this.tracks.get(id);
     if (!t || !s.data.length) return;
@@ -71,7 +71,7 @@ export class Mp4Writer {
 
   async finish({ title = '' } = {}) {
     const list = [...this.tracks.values()].filter((t) => t.sizes.length);
-    if (!list.length) throw new Error('Aucune image ni aucun son n\'a pu être lu dans ce flux.');
+    if (!list.length) throw new Error('No image or sound could be read from this stream.');
     await this.sink.patch(this.mdat + 8, u64(this.pos - this.mdat));
     for (const t of list) {
       const n = t.dts.length;
@@ -112,19 +112,19 @@ export class Mp4Writer {
       full('tkhd', 0, 3, zeros(8), u32(t.id), zeros(4), u32(total), zeros(8), u16(0), u16(video ? 0 : 1), u16(video ? 0 : 0x100), zeros(2), matrix(), u32(w), u32(h)),
       box('edts', full('elst', 0, 0, u32(edits.length / 3), ...edits)),
       box('mdia', dur > 0xffffffff ? full('mdhd', 1, 0, zeros(16), u32(t.scale), u64(dur), u16(0x55c4), zeros(2)) : full('mdhd', 0, 0, zeros(8), u32(t.scale), u32(dur), u16(0x55c4), zeros(2)),
-        full('hdlr', 0, 0, zeros(4), enc.encode(video ? 'vide' : 'soun'), zeros(12), enc.encode(video ? 'Video\0' : 'Son\0')),
+        full('hdlr', 0, 0, zeros(4), enc.encode(video ? 'vide' : 'soun'), zeros(12), enc.encode(video ? 'Video\0' : 'Sound\0')),
         box('minf', video ? full('vmhd', 0, 1, zeros(8)) : full('smhd', 0, 0, zeros(4)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), box('stbl', ...parts))));
   }
 }
 const matrix = () => ints([0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000]);
-/** Titre affiché par les lecteurs (étiquette ©nam). */
+/** Title shown by players (©nam tag). */
 function titleBox(title) {
   const nam = box('data', u32(1), u32(0), enc.encode(title.slice(0, 250)));
   const item = join([u32(nam.length + 8), u8(0xa9, 0x6e, 0x61, 0x6d), nam]);
   return box('udta', full('meta', 0, 0, full('hdlr', 0, 0, zeros(4), enc.encode('mdir'), enc.encode('appl'), zeros(9)), box('ilst', item)));
 }
 
-/** Destination en mémoire (tests, petits fichiers). */
+/** In-memory destination (tests, small files). */
 export function memorySink() {
   const parts = [];
   let size = 0;
@@ -133,6 +133,6 @@ export function memorySink() {
     patch(at, b) { let p = 0; for (const x of parts) { if (at < p + x.length) { x.set(b, at - p); return; } p += x.length; } },
     bytes() { const o = new Uint8Array(size); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; },
     async blob(type) { return new Blob(parts, { type }); },
-    async close() { /* rien à fermer */ }, async discard() { parts.length = 0; },
+    async close() { /* nothing to close */ }, async discard() { parts.length = 0; },
   };
 }

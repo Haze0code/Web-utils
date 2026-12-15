@@ -1,7 +1,7 @@
-// Générateur de QR code (norme ISO/IEC 18004) écrit pour ce projet : mode octet (UTF-8), correction
-// d'erreurs L, M, Q ou H, versions 1 à 25, choix automatique du meilleur masque. Fonctions pures.
+// QR code generator (ISO/IEC 18004 standard) written for this project: byte mode (UTF-8), error
+// correction L, M, Q or H, versions 1 to 25, automatic choice of the best mask. Pure functions.
 
-// ---------- Corps de Galois GF(256), polynôme 0x11D ----------
+// ---------- Galois field GF(256), polynomial 0x11D ----------
 const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
 (() => { let x = 1; for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; } for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255]; })();
 const mul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
@@ -27,7 +27,7 @@ export function rsEncode(data, n) {
   return res;
 }
 
-// ---------- Tables de la norme : codewords de correction par bloc et nombre de blocs (index = version) ----------
+// ---------- Tables of the standard: correction codewords per block and number of blocks (index = version) ----------
 const ECC_PER_BLOCK = {
   L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26],
   M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28],
@@ -40,7 +40,7 @@ const NUM_BLOCKS = {
   Q: [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29],
   H: [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35],
 };
-/** Nombre de modules disponibles pour les données et la correction. */
+/** Number of modules available for data and correction. */
 function rawModules(v) {
   let r = (16 * v + 128) * v + 64;
   if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; }
@@ -79,7 +79,7 @@ const MASKS = [
   (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0, (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0,
 ];
 
-/** Renvoie { size, version, level, mask, modules: boolean[][] }. */
+/** Returns { size, version, level, mask, modules: boolean[][] }. */
 export function makeQr(text, level = 'M') {
   const bytes = new TextEncoder().encode(String(text));
   let version = 0;
@@ -87,10 +87,10 @@ export function makeQr(text, level = 'M') {
     const countBits = v < 10 ? 8 : 16;
     if (4 + countBits + bytes.length * 8 <= dataCapacity(v, level) * 8) { version = v; break; }
   }
-  if (!version) throw new Error(`Texte trop long pour un QR code (niveau ${level}) : ${bytes.length} octets.`);
+  if (!version) throw new Error(`Text too long for a QR code (level ${level}): ${bytes.length} bytes.`);
   const v = version;
   const size = 17 + 4 * v;
-  // Flux de bits : mode octet, longueur, données, terminateur, bourrage.
+  // Bit stream: byte mode, length, data, terminator, padding.
   const bits = [];
   const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
   put(0b0100, 4);
@@ -102,7 +102,7 @@ export function makeQr(text, level = 'M') {
   const data = [];
   for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
   for (let pad = 0; data.length < cap / 8; pad++) data.push(pad % 2 ? 0x11 : 0xec);
-  // Blocs, correction d'erreurs, entrelacement.
+  // Blocks, error correction, interleaving.
   const ecLen = ECC_PER_BLOCK[level][v], nb = NUM_BLOCKS[level][v], total = totalCodewords(v);
   const shortBlocks = nb - (total % nb), shortLen = Math.floor(total / nb);
   const blocks = [];
@@ -111,7 +111,7 @@ export function makeQr(text, level = 'M') {
   const final = [];
   for (let i = 0; i <= shortLen - ecLen; i++) for (const b of blocks) if (i < b.d.length) final.push(b.d[i]);
   for (let i = 0; i < ecLen; i++) for (const b of blocks) final.push(b.e[i]);
-  // Matrice : motifs fixes.
+  // Matrix: fixed patterns.
   const m = Array.from({ length: size }, () => new Array(size).fill(null));
   const reserved = Array.from({ length: size }, () => new Array(size).fill(false));
   const set = (r, c, val) => { m[r][c] = val; reserved[r][c] = true; };
@@ -123,11 +123,11 @@ export function makeQr(text, level = 'M') {
     if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
     for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) set(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
   }
-  set(size - 8, 8, true); // module sombre
+  set(size - 8, 8, true); // dark module
   for (let i = 0; i < 9; i++) { if (!reserved[8][i]) reserved[8][i] = true; if (!reserved[i][8]) reserved[i][8] = true; }
   for (let i = 0; i < 8; i++) { reserved[8][size - 1 - i] = true; reserved[size - 1 - i][8] = true; }
   if (v >= 7) for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { reserved[i][size - 11 + j] = true; reserved[size - 11 + j][i] = true; }
-  // Placement en zigzag.
+  // Zigzag placement.
   const dataBits = [];
   for (const cw of final) for (let i = 7; i >= 0; i--) dataBits.push((cw >>> i) & 1);
   let bi = 0, up = true;
@@ -139,7 +139,7 @@ export function makeQr(text, level = 'M') {
     }
     up = !up;
   }
-  // Essai des 8 masques, garde le moins pénalisé.
+  // Tries the 8 masks, keeps the least penalized.
   let best = null;
   for (let mask = 0; mask < 8; mask++) {
     const g = m.map((row, r) => row.map((val, c) => (reserved[r][c] ? val : val !== MASKS[mask](r, c))));
@@ -153,16 +153,16 @@ export function makeQr(text, level = 'M') {
 function drawFormat(g, size, level, mask, v) {
   const f = bchFormat((FORMAT_BITS[level] << 3) | mask);
   const bit = (i) => !!((f >>> i) & 1);
-  // Première copie, autour du repère en haut à gauche.
+  // First copy, around the top left finder pattern.
   for (let i = 0; i <= 5; i++) g[i][8] = bit(i);
   g[7][8] = bit(6);
   g[8][8] = bit(7);
   g[8][7] = bit(8);
   for (let i = 9; i < 15; i++) g[8][14 - i] = bit(i);
-  // Seconde copie : ligne 8 à droite, colonne 8 en bas.
+  // Second copy: row 8 on the right, column 8 at the bottom.
   for (let i = 0; i < 8; i++) g[8][size - 1 - i] = bit(i);
   for (let i = 8; i < 15; i++) g[size - 15 + i][8] = bit(i);
-  g[size - 8][8] = true; // module toujours sombre
+  g[size - 8][8] = true; // module always dark
   if (v >= 7) {
     const vb = bchVersion(v);
     for (let i = 0; i < 18; i++) { const b = !!((vb >>> i) & 1); const a = Math.floor(i / 3), c = (i % 3) + size - 11; g[a][c] = b; g[c][a] = b; }
@@ -172,7 +172,7 @@ function drawFormat(g, size, level, mask, v) {
 function penalty(g) {
   const n = g.length;
   let p = 0;
-  // Règle 1 : suites de 5 modules identiques ou plus (lignes et colonnes).
+  // Rule 1: runs of 5 or more identical modules (rows and columns).
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
     let run = 1;
     for (let j = 1; j < n; j++) {
@@ -181,9 +181,9 @@ function penalty(g) {
       else { if (run >= 5) p += run - 2; run = 1; }
     }
   }
-  // Règle 2 : blocs 2×2.
+  // Rule 2: 2×2 blocks.
   for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++) { const v = g[r][c]; if (v === g[r][c + 1] && v === g[r + 1][c] && v === g[r + 1][c + 1]) p += 3; }
-  // Règle 3 : motifs ressemblant aux repères.
+  // Rule 3: patterns resembling the finder patterns.
   const pat = [true, false, true, true, true, false, true];
   for (let r = 0; r < n; r++) for (let c = 0; c < n - 6; c++) {
     for (const vert of [false, true]) {
@@ -194,13 +194,13 @@ function penalty(g) {
       if (light(c - 4, c) || light(c + 7, c + 11)) p += 40;
     }
   }
-  // Règle 4 : équilibre sombre / clair.
+  // Rule 4: dark / light balance.
   const dark = g.reduce((s, row) => s + row.filter(Boolean).length, 0);
   p += Math.floor(Math.abs((dark * 100) / (n * n) - 50) / 5) * 10;
   return p;
 }
 
-/** SVG avec zone de silence de 4 modules. */
+/** SVG with a quiet zone of 4 modules. */
 export function qrSvg(qr, { scale = 8, dark = '#000000', light = '#ffffff' } = {}) {
   const q = 4, s = qr.size + q * 2;
   let path = '';

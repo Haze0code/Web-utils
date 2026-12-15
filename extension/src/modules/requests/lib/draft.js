@@ -1,7 +1,7 @@
-// Brouillon de requête : structure, création depuis une requête capturée, découpe de l'URL.
+// Request draft: structure, creation from a captured request, URL splitting.
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-export const BODY_TYPES = [['none', 'Aucun'], ['json', 'JSON'], ['text', 'Texte'], ['form', 'Formulaire']];
-export const AUTH_TYPES = [['none', 'Aucune'], ['bearer', 'Jeton Bearer'], ['basic', 'Basic'], ['apikey', 'Clé d\'API (en-tête)']];
+export const BODY_TYPES = [['none', 'None'], ['json', 'JSON'], ['text', 'Text'], ['form', 'Form']];
+export const AUTH_TYPES = [['none', 'None'], ['bearer', 'Bearer token'], ['basic', 'Basic'], ['apikey', 'API key (header)']];
 
 export function blankDraft() {
   return {
@@ -32,11 +32,11 @@ export function splitQuery(url) {
   }
 }
 
-// En-têtes que le navigateur gère seul : fetch() les ignore ou les refuse.
+// Headers the browser manages by itself: fetch() ignores or refuses them.
 const FORBIDDEN = /^(host|cookie|origin|referer|user-agent|content-length|connection|accept-encoding|upgrade|te|trailer|via|keep-alive|transfer-encoding|date|dnt|expect|sec-.*|proxy-.*|access-control-request-.*)$/i;
 export const isForbiddenHeader = (name) => FORBIDDEN.test(name.trim());
 
-/** Brouillon depuis un enregistrement du module Trafic (+ corps de requête éventuel). */
+/** Draft from a record of the Traffic module (+ request body if any). */
 export function draftFromRecord(rec, requestBody) {
   const d = blankDraft();
   const { base, params } = splitQuery(rec.url);

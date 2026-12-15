@@ -1,4 +1,4 @@
-// Détecteur de données déjà structurées : JSON-LD, microdata, métadonnées, JSON embarqué, flux.
+// Detector of already structured data: JSON-LD, microdata, metadata, embedded JSON, feeds.
 (function () {
   const WU = globalThis.__WU;
   const LOW_VALUE = new Set(['WebSite', 'WebPage', 'BreadcrumbList', 'SearchAction', 'SiteNavigationElement', 'ImageObject', 'WPHeader', 'WPFooter', 'WPSideBar', 'ListItem']);
@@ -51,7 +51,7 @@
       const conf = low ? 38 : Math.min(92, 78 + Math.min(ents.length, 10));
       return WU.makeSource({
         kind: 'json-ld',
-        label: 'JSON-LD · ' + type + ' · ' + ents.length + (ents.length > 1 ? ' éléments' : ' élément'),
+        label: 'JSON-LD · ' + type + ' · ' + ents.length + (ents.length > 1 ? ' items' : ' item'),
         confidence: conf,
         hint: 'script[type="application/ld+json"]',
         signature: 'json-ld:' + type,
@@ -82,7 +82,7 @@
     return [...groups].map(([type, items]) =>
       WU.makeSource({
         kind: 'microdata',
-        label: 'Microdata · ' + type + ' · ' + items.length + (items.length > 1 ? ' éléments' : ' élément'),
+        label: 'Microdata · ' + type + ' · ' + items.length + (items.length > 1 ? ' items' : ' item'),
         confidence: Math.min(88, 70 + items.length),
         hint: '[itemtype$="' + type + '"]',
         signature: 'microdata:' + type,
@@ -92,14 +92,14 @@
     );
   }
 
-  // --- Métadonnées de la page ---
+  // --- Page metadata ---
   function metadata() {
     const row = {};
     const add = (k, v) => {
       if (v && !(k in row)) row[k] = WU.clean(v);
     };
-    add('titre', document.title);
-    add('langue', document.documentElement.lang);
+    add('title', document.title);
+    add('language', document.documentElement.lang);
     const canon = document.querySelector('link[rel=canonical]');
     add('canonical', canon && canon.href);
     for (const m of document.querySelectorAll('meta[name],meta[property]')) {
@@ -107,10 +107,10 @@
       if (/^(description|keywords|author|robots|og:.+|twitter:.+|article:.+|product:.+)$/i.test(k)) add(k, m.getAttribute('content'));
     }
     if (Object.keys(row).length < 3) return [];
-    return [WU.makeSource({ kind: 'meta', label: 'Métadonnées de la page · ' + Object.keys(row).length + ' champs', confidence: 40, hint: 'meta, link[rel=canonical]', signature: 'meta', rows: [row] })];
+    return [WU.makeSource({ kind: 'meta', label: 'Page metadata · ' + Object.keys(row).length + ' fields', confidence: 40, hint: 'meta, link[rel=canonical]', signature: 'meta', rows: [row] })];
   }
 
-  // --- JSON embarqué (Next.js, état initial, etc.) : plus grands tableaux d'objets homogènes ---
+  // --- Embedded JSON (Next.js, initial state, etc.): largest arrays of homogeneous objects ---
   function findArrays(root) {
     const found = [];
     let budget = 60000;
@@ -138,13 +138,13 @@
     for (const s of scripts.slice(0, 6)) {
       const data = parseJson(s.textContent);
       if (!data) continue;
-      const origin = s.id === '__NEXT_DATA__' ? 'Next.js' : s.id ? '#' + s.id : 'JSON embarqué';
+      const origin = s.id === '__NEXT_DATA__' ? 'Next.js' : s.id ? '#' + s.id : 'Embedded JSON';
       for (const f of findArrays(data).slice(0, 2)) {
         const rows = f.arr.map((o) => WU.flatten(o, 2));
         out.push(
           WU.makeSource({
             kind: 'embedded-json',
-            label: origin + ' · ' + (f.path || 'racine') + ' · ' + f.arr.length + ' éléments',
+            label: origin + ' · ' + (f.path || 'root') + ' · ' + f.arr.length + ' items',
             confidence: Math.min(90, 62 + Math.min(f.arr.length, 15) + Math.min(f.common, 8)),
             hint: s.id ? 'script#' + s.id : 'script[type="application/json"]',
             signature: 'embedded-json:' + f.path,
@@ -157,12 +157,12 @@
     return out;
   }
 
-  // --- Flux RSS / Atom ---
+  // --- RSS / Atom feeds ---
   function feeds() {
     const links = [...document.querySelectorAll('link[rel=alternate][type*="rss"],link[rel=alternate][type*="atom"]')];
     if (!links.length) return [];
-    const rows = links.map((l) => ({ titre: l.getAttribute('title') || '', url: l.href, type: l.getAttribute('type') }));
-    return [WU.makeSource({ kind: 'feeds', label: 'Flux RSS / Atom · ' + rows.length, confidence: 45, hint: 'link[rel=alternate]', signature: 'feeds', rows })];
+    const rows = links.map((l) => ({ title: l.getAttribute('title') || '', url: l.href, type: l.getAttribute('type') }));
+    return [WU.makeSource({ kind: 'feeds', label: 'RSS / Atom feeds · ' + rows.length, confidence: 45, hint: 'link[rel=alternate]', signature: 'feeds', rows })];
   }
 
   WU.detectStructured = () => {

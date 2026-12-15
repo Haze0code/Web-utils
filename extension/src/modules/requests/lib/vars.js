@@ -1,4 +1,4 @@
-// Variables {{nom}} : définies par l'utilisateur, plus quelques variables dynamiques {{$uuid}}, {{$timestamp}}, {{$isoDate}}.
+// {{name}} variables: defined by the user, plus a few dynamic variables {{$uuid}}, {{$timestamp}}, {{$isoDate}}.
 const TOKEN = /\{\{\s*([\w$.-]+)\s*\}\}/g;
 
 function uuid() {
@@ -15,7 +15,7 @@ const DYNAMIC = {
   $isoDate: () => new Date().toISOString(),
 };
 
-/** Remplace les variables ; renvoie le texte et la liste des variables sans valeur. */
+/** Replaces the variables; returns the text and the list of variables without a value. */
 export function substitute(text, vars = {}) {
   const missing = new Set();
   const out = String(text ?? '').replace(TOKEN, (m, name) => {

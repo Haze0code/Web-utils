@@ -1,5 +1,5 @@
-// Construction et envoi d'une requête depuis un brouillon. Le panneau est une page d'extension avec la permission
-// d'hôte <all_urls> : les appels ne sont pas bloqués par CORS.
+// Building and sending a request from a draft. The panel is an extension page with the
+// <all_urls> host permission: calls are not blocked by CORS.
 import { substitute } from './vars.js';
 import { isForbiddenHeader } from './draft.js';
 
@@ -14,8 +14,8 @@ const b64 = (s) => {
 };
 
 /**
- * Résout variables, paramètres, authentification et corps.
- * Renvoie { url, method, headers: {nom: valeur}, body, warnings, missing } — `missing` non vide : ne pas envoyer.
+ * Resolves variables, parameters, authentication and body.
+ * Returns { url, method, headers: {name: value}, body, warnings, missing }: if `missing` is not empty, do not send.
  */
 export function buildRequest(draft, vars = {}) {
   const missing = new Set();
@@ -30,14 +30,14 @@ export function buildRequest(draft, vars = {}) {
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw);
   } catch {
-    return { error: 'URL invalide.', missing: [...missing] };
+    return { error: 'Invalid URL.', missing: [...missing] };
   }
-  if (!/^https?:$/.test(url.protocol)) return { error: 'Seules les URL http et https sont prises en charge.', missing: [...missing] };
+  if (!/^https?:$/.test(url.protocol)) return { error: 'Only http and https URLs are supported.', missing: [...missing] };
   for (const p of draft.params) if (p.on && p.k.trim()) url.searchParams.append(sub(p.k), sub(p.v));
 
   const headers = {};
   const setHeader = (k, v) => {
-    if (isForbiddenHeader(k)) return warnings.push(`« ${k} » est géré par le navigateur : cet en-tête est ignoré.`);
+    if (isForbiddenHeader(k)) return warnings.push(`"${k}" is managed by the browser: this header is ignored.`);
     headers[k] = v;
   };
   for (const h of draft.headers) if (h.on && h.k.trim()) setHeader(sub(h.k).trim(), sub(h.v));
@@ -57,7 +57,7 @@ export function buildRequest(draft, vars = {}) {
       try {
         JSON.parse(body);
       } catch {
-        warnings.push('Le corps n\'est pas du JSON valide ; il est envoyé tel quel.');
+        warnings.push('The body is not valid JSON; it is sent as is.');
       }
     } else if (draft.bodyType === 'text' && draft.body) {
       body = sub(draft.body);
@@ -68,7 +68,7 @@ export function buildRequest(draft, vars = {}) {
       body = usp.toString();
       if (!has('content-type')) headers['Content-Type'] = 'application/x-www-form-urlencoded';
     }
-  } else if (draft.bodyType !== 'none') warnings.push(`Une requête ${method} n'a pas de corps : il n'est pas envoyé.`);
+  } else if (draft.bodyType !== 'none') warnings.push(`A ${method} request has no body: it is not sent.`);
 
   return { url: url.toString(), method, headers, body, warnings, missing: [...missing] };
 }
@@ -79,7 +79,7 @@ export function headerList(headers) {
   return out.sort(([a], [b]) => a.localeCompare(b));
 }
 
-/** Envoie la requête. `fetchImpl` et `signal` sont injectables (tests, annulation). */
+/** Sends the request. `fetchImpl` and `signal` can be injected (tests, cancellation). */
 export async function sendRequest(built, { signal, timeoutMs = 30000, credentials = false, fetchImpl = globalThis.fetch } = {}) {
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort('cancel');
@@ -102,9 +102,9 @@ export async function sendRequest(built, { signal, timeoutMs = 30000, credential
     return { ok: res.ok, status: res.status, statusText: res.statusText, ms, size: buf.byteLength, mime, headers: headerList(res.headers), text, truncated, redirected: res.redirected, finalUrl: res.url || built.url };
   } catch (e) {
     const reason = ctrl.signal.reason;
-    if (reason === 'cancel') return { error: 'Requête annulée.', canceled: true };
-    if (reason === 'timeout') return { error: `Délai dépassé (${Math.round(timeoutMs / 1000)} s).` };
-    return { error: 'Échec réseau : ' + ((e && e.message) || e) + '. Vérifie l\'URL, la connexion, ou si le serveur est joignable.' };
+    if (reason === 'cancel') return { error: 'Request cancelled.', canceled: true };
+    if (reason === 'timeout') return { error: `Timed out (${Math.round(timeoutMs / 1000)} s).` };
+    return { error: 'Network failure: ' + ((e && e.message) || e) + '. Check the URL, the connection, or whether the server can be reached.' };
   } finally {
     clearTimeout(timer);
     if (signal) signal.removeEventListener('abort', onAbort);

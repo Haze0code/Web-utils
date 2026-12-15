@@ -1,10 +1,10 @@
-// Audit RGPD : gestionnaire de consentement, bannière, traceurs chargés et cookies déposés.
+// GDPR audit: consent manager, banner, trackers loaded and cookies set.
 
-/** Injecté : signes d'un gestionnaire de consentement, boutons de la bannière, liens légaux, domaines chargés. */
+/** Injected: signs of a consent manager, banner buttons, legal links, domains loaded. */
 export function collectConsent() {
   const g = window;
   const cmps = [];
-  const has = (name, test) => { try { if (test()) cmps.push(name); } catch { /* absent */ } };
+  const has = (name, test) => { try { if (test()) cmps.push(name); } catch { /* missing */ } };
   has('IAB TCF (__tcfapi)', () => typeof g.__tcfapi === 'function');
   has('Didomi', () => g.Didomi || document.getElementById('didomi-host'));
   has('OneTrust', () => g.OneTrust || g.OptanonWrapper || document.getElementById('onetrust-banner-sdk'));
@@ -20,7 +20,7 @@ export function collectConsent() {
   const SEL = '#onetrust-banner-sdk,#didomi-notice,#CybotCookiebotDialog,#axeptio_overlay,#tarteaucitronAlertBig,#usercentrics-root,.qc-cmp2-container,.cky-consent-container,.cmplz-cookiebanner,#sd-cmp,.klaro,[id*=cookie i][class*=banner i],[class*=cookie-banner i],[class*=cookie-consent i],[id*=consent i],[class*=consent-banner i],[aria-label*=cookie i],[role=dialog][aria-label*=consent i]';
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 40 && r.height > 20 && s.display !== 'none' && s.visibility !== 'hidden' && !(s.opacity !== '' && +s.opacity === 0); };
   let banner = [...document.querySelectorAll(SEL)].find(visible) || null;
-  // Les bannières dans un shadow DOM (Usercentrics…) : on regarde aussi les racines ouvertes.
+  // Banners in a shadow DOM (Usercentrics…): open roots are checked too.
   const roots = [document, ...[...document.querySelectorAll('*')].filter((e) => e.shadowRoot).map((e) => e.shadowRoot)];
   const buttons = [];
   for (const r of roots) for (const b of r.querySelectorAll('button,a[role=button],[role=button],input[type=button],input[type=submit]')) {
@@ -45,7 +45,7 @@ export function collectConsent() {
   };
 }
 
-// Domaines de traceurs courants (publicité, mesure d'audience non exemptée, enregistrement de sessions).
+// Common tracker domains (advertising, non-exempt analytics, session recording).
 export const TRACKERS = [
   ['google-analytics.com', 'Google Analytics', 'analytics'], ['googletagmanager.com', 'Google Tag Manager', 'tag'], ['doubleclick.net', 'Google Ads (DoubleClick)', 'ads'], ['googlesyndication.com', 'Google AdSense', 'ads'], ['googleadservices.com', 'Google Ads', 'ads'],
   ['connect.facebook.net', 'Meta Pixel', 'ads'], ['facebook.com', 'Meta', 'ads'], ['analytics.tiktok.com', 'TikTok Pixel', 'ads'], ['snap.licdn.com', 'LinkedIn Insight', 'ads'], ['px.ads.linkedin.com', 'LinkedIn Ads', 'ads'],
@@ -62,24 +62,24 @@ export function trackersFrom(hosts) {
   return [...out.values()].filter((t) => t.kind !== 'tech');
 }
 
-/** Constats. cookies : cookies du site (avec catégorie), cold : true si la page vient d'être rechargée sans cookie. */
+/** Findings. cookies: the site's cookies (with category), cold: true if the page has just been reloaded without cookies. */
 export function analyzeConsent(p, cookies, { cold = false } = {}) {
   const f = [];
   const trackers = trackersFrom(p.hosts);
   const trackCookies = cookies.filter((c) => c.category === 'ads' || c.category === 'analytics');
-  if ((trackers.length || trackCookies.length) && !p.cmps.length && !p.banner) f.push({ sev: 'danger', title: 'Traceurs sans gestionnaire de consentement', detail: [...trackers.map((t) => t.name), ...trackCookies.map((c) => 'cookie ' + c.name)].slice(0, 10).join(', '), fix: 'Recueillir le consentement avant tout dépôt de traceur non exempté.' });
+  if ((trackers.length || trackCookies.length) && !p.cmps.length && !p.banner) f.push({ sev: 'danger', title: 'Trackers without a consent manager', detail: [...trackers.map((t) => t.name), ...trackCookies.map((c) => 'cookie ' + c.name)].slice(0, 10).join(', '), fix: 'Collect consent before setting any non-exempt tracker.' });
   if (p.banner || p.cmps.length) {
-    if (!p.reject.length && p.accept.length) f.push({ sev: 'warn', title: 'Pas de bouton « Refuser » au premier niveau', detail: 'Boutons vus : ' + [...p.accept, ...p.settings].join(', '), fix: 'La CNIL demande que refuser soit aussi simple qu\'accepter (même niveau, même visibilité).' });
-    if (!p.accept.length && !p.reject.length && p.banner) f.push({ sev: 'info', title: 'Boutons de la bannière non reconnus', detail: p.bannerText.slice(0, 200) });
+    if (!p.reject.length && p.accept.length) f.push({ sev: 'warn', title: 'No "Reject" button on the first level', detail: 'Buttons seen: ' + [...p.accept, ...p.settings].join(', '), fix: 'The CNIL (French authority) requires refusing to be as easy as accepting (same level, same visibility).' });
+    if (!p.accept.length && !p.reject.length && p.banner) f.push({ sev: 'info', title: 'Banner buttons not recognized', detail: p.bannerText.slice(0, 200) });
   }
-  if (cold && trackers.length) f.push({ sev: 'danger', title: `${trackers.length} traceur(s) chargé(s) avant tout choix`, fix: 'Bloquer ces scripts tant que le visiteur n\'a pas accepté.', where: trackers.map((t) => ({ label: t.name, url: t.url || 'https://' + t.host })), goto: { id: 'traffic', label: 'Voir les requêtes dans Trafic' } });
-  if (cold && trackCookies.length) f.push({ sev: 'danger', title: `${trackCookies.length} cookie(s) de traçage déposé(s) avant tout choix`, where: trackCookies.map((c) => ({ label: c.name + ' (' + c.domain + ')' })), goto: { id: 'cookies', label: 'Voir dans Cookies' } });
-  if (!cold && trackers.length) f.push({ sev: 'info', title: `${trackers.length} traceur(s) chargé(s) sur la page`, fix: 'Lance le « test à froid » pour savoir s\'ils se chargent avant le consentement.', where: trackers.map((t) => ({ label: t.name, url: t.url || 'https://' + t.host })) });
+  if (cold && trackers.length) f.push({ sev: 'danger', title: `${trackers.length} tracker(s) loaded before any choice`, fix: 'Block these scripts until the visitor has accepted.', where: trackers.map((t) => ({ label: t.name, url: t.url || 'https://' + t.host })), goto: { id: 'traffic', label: 'See the requests in Traffic' } });
+  if (cold && trackCookies.length) f.push({ sev: 'danger', title: `${trackCookies.length} tracking cookie(s) set before any choice`, where: trackCookies.map((c) => ({ label: c.name + ' (' + c.domain + ')' })), goto: { id: 'cookies', label: 'See in Cookies' } });
+  if (!cold && trackers.length) f.push({ sev: 'info', title: `${trackers.length} tracker(s) loaded on the page`, fix: 'Run the "cold test" to find out whether they load before consent.', where: trackers.map((t) => ({ label: t.name, url: t.url || 'https://' + t.host })) });
   const long = cookies.filter((c) => (c.category === 'ads' || c.category === 'analytics') && !c.session && c.expirationDate && (c.expirationDate * 1000 - Date.now()) / 86400000 > 395);
-  if (long.length) f.push({ sev: 'warn', title: `${long.length} cookie(s) de traçage conservé(s) plus de 13 mois`, detail: long.map((c) => c.name).join(', ') });
-  if (!p.privacy) f.push({ sev: 'warn', title: 'Pas de lien vers une politique de confidentialité', fix: 'Lien visible, en général dans le pied de page.' });
-  if (!p.legal) f.push({ sev: 'info', title: 'Pas de lien vers les mentions légales' });
-  if (!p.cookiePolicy && (trackers.length || trackCookies.length)) f.push({ sev: 'info', title: 'Pas de page « cookies » ou « gestion des traceurs » repérée' });
+  if (long.length) f.push({ sev: 'warn', title: `${long.length} tracking cookie(s) kept for more than 13 months`, detail: long.map((c) => c.name).join(', ') });
+  if (!p.privacy) f.push({ sev: 'warn', title: 'No link to a privacy policy', fix: 'Visible link, usually in the footer.' });
+  if (!p.legal) f.push({ sev: 'info', title: 'No link to a legal notice' });
+  if (!p.cookiePolicy && (trackers.length || trackCookies.length)) f.push({ sev: 'info', title: 'No "cookies" or "tracker settings" page found' });
   const order = ['danger', 'warn', 'info'];
   return { findings: f.sort((a, b) => order.indexOf(a.sev) - order.indexOf(b.sev)), trackers, trackCookies };
 }

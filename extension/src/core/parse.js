@@ -1,5 +1,5 @@
-// Analyse du HTML d'une page tierce dans le panneau. Rien n'est exécuté, mais Chrome signale une violation de la CSP
-// de l'extension pour chaque attribut d'événement (onclick="…") rencontré : on les retire avant l'analyse.
+// Parses the HTML of a third-party page in the panel. Nothing is run, but Chrome reports a violation of the
+// extension's CSP for each event attribute (onclick="…") it meets: they are removed before parsing.
 const TAG = /<[a-z][^>]*>/gi;
 const HANDLER = /\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi;
 

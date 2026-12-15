@@ -1,4 +1,4 @@
-// Génération d'extraits de code pour rejouer une requête : cURL, fetch, Python (requests).
+// Generates code snippets to replay a request: cURL, fetch, Python (requests).
 import { headerEntries } from './format.js';
 
 const SKIP_HEADERS = /^(host|content-length|connection|accept-encoding|:authority|:method|:path|:scheme)$/i;

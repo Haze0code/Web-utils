@@ -1,4 +1,4 @@
-// Performance : mesures dans la page (fonction autonome) et analyse (fonctions pures).
+// Performance: measurements in the page (self-contained function) and analysis (pure functions).
 
 export async function collectPerf() {
   const path = (el) => {
@@ -23,7 +23,7 @@ export async function collectPerf() {
     } catch { ok(out); }
   });
   const [lcpE, clsE, evE, ltE] = await Promise.all([observe('largest-contentful-paint'), observe('layout-shift'), observe('event', { durationThreshold: 16 }), observe('longtask')]);
-  // CLS : plus grande fenêtre de session (écart < 1 s, durée < 5 s).
+  // CLS: largest session window (gap < 1 s, duration < 5 s).
   let cls = 0, win = 0, first = 0, last = 0;
   for (const e of clsE) {
     if (e.hadRecentInput) continue;
@@ -52,14 +52,14 @@ export async function collectPerf() {
   };
 }
 
-// Seuils Core Web Vitals (Google) : bon / à améliorer / mauvais.
+// Core Web Vitals thresholds (Google): good / needs improvement / poor.
 export const THRESHOLDS = { lcp: [2500, 4000], cls: [0.1, 0.25], inp: [200, 500], fcp: [1800, 3000], ttfb: [800, 1800] };
 export function rate(metric, v) {
   if (v == null) return 'na';
   const [good, poor] = THRESHOLDS[metric];
   return v <= good ? 'good' : v <= poor ? 'mid' : 'poor';
 }
-export const RATE_LABEL = { good: 'Bon', mid: 'À améliorer', poor: 'Mauvais', na: 'Non mesuré' };
+export const RATE_LABEL = { good: 'Good', mid: 'Needs work', poor: 'Poor', na: 'Not measured' };
 
 const TYPE_OF = (r) => {
   const u = r.url.split('?')[0].toLowerCase();
@@ -72,7 +72,7 @@ const TYPE_OF = (r) => {
   if (r.type === 'iframe') return 'iframe';
   return 'other';
 };
-export const TYPE_LABELS = { script: 'JavaScript', css: 'CSS', image: 'Images', font: 'Polices', xhr: 'Requêtes (fetch/XHR)', media: 'Médias', iframe: 'Iframes', other: 'Autres' };
+export const TYPE_LABELS = { script: 'JavaScript', css: 'CSS', image: 'Images', font: 'Fonts', xhr: 'Requests (fetch/XHR)', media: 'Media', iframe: 'Iframes', other: 'Others' };
 
 export function breakdown(resources, pageHost) {
   const by = {};
@@ -85,7 +85,7 @@ export function breakdown(resources, pageHost) {
     b.count++;
     b.bytes += size;
     total += size;
-    try { if (site(new URL(r.url).hostname) !== site(pageHost)) third += size; } catch { /* URL invalide */ }
+    try { if (site(new URL(r.url).hostname) !== site(pageHost)) third += size; } catch { /* Invalid URL */ }
   }
   return { by, total, third };
 }
@@ -96,30 +96,30 @@ export function analyzePerf(p) {
   for (const [k, label, unit] of [['lcp', 'Largest Contentful Paint', 'ms'], ['cls', 'Cumulative Layout Shift', ''], ['inp', 'Interaction to Next Paint', 'ms'], ['fcp', 'First Contentful Paint', 'ms']]) {
     const v = p[k];
     const r = rate(k, v);
-    const where = k === 'lcp' && p.lcpSel ? [{ sel: p.lcpSel, label: 'Plus grand élément affiché : ' + p.lcpEl }] : [];
-    if (r === 'poor') f.push({ sev: 'danger', title: `${label} mauvais : ${unit ? Math.round(v) + ' ms' : v.toFixed(3)}`, where });
-    else if (r === 'mid') f.push({ sev: 'warn', title: `${label} à améliorer : ${unit ? Math.round(v) + ' ms' : v.toFixed(3)}`, where });
+    const where = k === 'lcp' && p.lcpSel ? [{ sel: p.lcpSel, label: 'Largest element shown: ' + p.lcpEl }] : [];
+    if (r === 'poor') f.push({ sev: 'danger', title: `${label} is poor: ${unit ? Math.round(v) + ' ms' : v.toFixed(3)}`, where });
+    else if (r === 'mid') f.push({ sev: 'warn', title: `${label} needs work: ${unit ? Math.round(v) + ' ms' : v.toFixed(3)}`, where });
   }
-  if (p.nav && rate('ttfb', p.nav.ttfb) !== 'good') f.push({ sev: rate('ttfb', p.nav.ttfb) === 'poor' ? 'danger' : 'warn', title: `Serveur lent : ${Math.round(p.nav.ttfb)} ms avant le premier octet`, fix: 'Cache côté serveur ou CDN.' });
-  if (p.nav && p.nav.redirect > 0) f.push({ sev: 'info', title: `Redirection avant la page (${Math.round(p.nav.redirect)} ms)` });
+  if (p.nav && rate('ttfb', p.nav.ttfb) !== 'good') f.push({ sev: rate('ttfb', p.nav.ttfb) === 'poor' ? 'danger' : 'warn', title: `Slow server: ${Math.round(p.nav.ttfb)} ms before the first byte`, fix: 'Server-side caching or a CDN.' });
+  if (p.nav && p.nav.redirect > 0) f.push({ sev: 'info', title: `Redirect before the page (${Math.round(p.nav.redirect)} ms)` });
   const blocking = p.resources.filter((r) => r.blocking === 'blocking');
-  if (blocking.length) f.push({ sev: 'warn', title: `${blocking.length} ressource(s) bloquent l'affichage`, fix: 'Scripts en defer/async, CSS critique en ligne.', where: blocking.map((r) => ({ url: r.url, label: Math.round(r.duration) + ' ms' })) });
+  if (blocking.length) f.push({ sev: 'warn', title: `${blocking.length} resource(s) block rendering`, fix: 'Scripts with defer/async, critical CSS inline.', where: blocking.map((r) => ({ url: r.url, label: Math.round(r.duration) + ' ms' })) });
   const big = p.resources.filter((r) => TYPE_OF(r) === 'image' && (r.transfer || r.encoded) > 300_000);
-  if (big.length) f.push({ sev: 'warn', title: `${big.length} image(s) de plus de 300 Ko`, fix: 'Compresser, passer en WebP/AVIF.', where: big.map((r) => ({ url: r.url, label: Math.round((r.transfer || r.encoded) / 1024) + ' Ko', sel: (p.images.find((i) => i.src === r.url) || {}).sel || '' })) });
+  if (big.length) f.push({ sev: 'warn', title: `${big.length} image(s) over 300 KB`, fix: 'Compress, switch to WebP/AVIF.', where: big.map((r) => ({ url: r.url, label: Math.round((r.transfer || r.encoded) / 1024) + ' KB', sel: (p.images.find((i) => i.src === r.url) || {}).sel || '' })) });
   const oversized = p.images.filter((i) => i.shown[0] > 0 && i.natural[0] > i.shown[0] * p.dpr * 1.5 && i.natural[0] > 400);
-  if (oversized.length) f.push({ sev: 'info', title: `${oversized.length} image(s) bien plus grandes que leur affichage`, fix: 'Utiliser srcset / sizes.', where: oversized.map((i) => ({ sel: i.sel, url: i.src, label: `${i.natural[0]} px affichée en ${i.shown[0]} px` })) });
+  if (oversized.length) f.push({ sev: 'info', title: `${oversized.length} image(s) much larger than displayed`, fix: 'Use srcset / sizes.', where: oversized.map((i) => ({ sel: i.sel, url: i.src, label: `${i.natural[0]} px shown at ${i.shown[0]} px` })) });
   const noLazy = p.images.filter((i) => !i.aboveFold && !i.lazy).length;
-  if (noLazy > 3) f.push({ sev: 'info', title: `${noLazy} images hors écran chargées immédiatement`, fix: 'loading="lazy" sur les images sous la ligne de flottaison.', where: p.images.filter((i) => !i.aboveFold && !i.lazy).map((i) => ({ sel: i.sel, url: i.src })) });
+  if (noLazy > 3) f.push({ sev: 'info', title: `${noLazy} off-screen images loaded immediately`, fix: 'loading="lazy" on images below the fold.', where: p.images.filter((i) => !i.aboveFold && !i.lazy).map((i) => ({ sel: i.sel, url: i.src })) });
   const noSize = p.images.filter((i) => i.noSize).length;
-  if (noSize && p.cls > 0.05) f.push({ sev: 'info', title: `${noSize} image(s) sans dimensions`, detail: 'Cause fréquente de décalage de mise en page.', where: p.images.filter((i) => i.noSize).map((i) => ({ sel: i.sel, url: i.src })) });
+  if (noSize && p.cls > 0.05) f.push({ sev: 'info', title: `${noSize} image(s) without dimensions`, detail: 'A common cause of layout shifts.', where: p.images.filter((i) => i.noSize).map((i) => ({ sel: i.sel, url: i.src })) });
   const js = p.resources.filter((r) => TYPE_OF(r) === 'script').reduce((n, r) => n + (r.transfer || r.encoded || 0), 0);
-  if (js > 1_000_000) f.push({ sev: 'warn', title: `${(js / 1048576).toFixed(1)} Mo de JavaScript`, fix: 'Découper le code et charger à la demande.', where: p.resources.filter((r) => TYPE_OF(r) === 'script').sort((a, b) => (b.transfer || b.encoded || 0) - (a.transfer || a.encoded || 0)).slice(0, 15).map((r) => ({ url: r.url, label: Math.round((r.transfer || r.encoded || 0) / 1024) + ' Ko' })), goto: { id: 'jscode', label: 'Détailler dans Code JS' } });
+  if (js > 1_000_000) f.push({ sev: 'warn', title: `${(js / 1048576).toFixed(1)} MB of JavaScript`, fix: 'Split the code and load on demand.', where: p.resources.filter((r) => TYPE_OF(r) === 'script').sort((a, b) => (b.transfer || b.encoded || 0) - (a.transfer || a.encoded || 0)).slice(0, 15).map((r) => ({ url: r.url, label: Math.round((r.transfer || r.encoded || 0) / 1024) + ' KB' })), goto: { id: 'jscode', label: 'Details in JS code' } });
   const long = p.longTasks.filter((t) => t.duration > 50);
-  if (long.length) f.push({ sev: long.reduce((n, t) => n + t.duration - 50, 0) > 600 ? 'warn' : 'info', title: `${long.length} tâche(s) longue(s) sur le fil principal`, detail: 'Temps bloquant estimé : ' + Math.round(long.reduce((n, t) => n + t.duration - 50, 0)) + ' ms' });
-  if (p.dom > 1500) f.push({ sev: p.dom > 3000 ? 'warn' : 'info', title: `${p.dom} éléments dans la page`, detail: 'Un DOM lourd ralentit le rendu et les interactions.' });
+  if (long.length) f.push({ sev: long.reduce((n, t) => n + t.duration - 50, 0) > 600 ? 'warn' : 'info', title: `${long.length} long task(s) on the main thread`, detail: 'Estimated blocking time: ' + Math.round(long.reduce((n, t) => n + t.duration - 50, 0)) + ' ms' });
+  if (p.dom > 1500) f.push({ sev: p.dom > 3000 ? 'warn' : 'info', title: `${p.dom} elements on the page`, detail: 'A heavy DOM slows down rendering and interactions.' });
   const h1 = p.resources.filter((r) => /^http\/1/.test(r.protocol));
-  if (h1.length > 10) f.push({ sev: 'info', title: `${h1.length} ressources servies en HTTP/1.1`, fix: 'HTTP/2 ou HTTP/3 parallélise les téléchargements.', where: h1.map((r) => ({ url: r.url })) });
+  if (h1.length > 10) f.push({ sev: 'info', title: `${h1.length} resources served over HTTP/1.1`, fix: 'HTTP/2 or HTTP/3 downloads in parallel.', where: h1.map((r) => ({ url: r.url })) });
   const b = breakdown(p.resources, host);
-  if (b.total && b.third / b.total > 0.5) f.push({ sev: 'info', title: `${Math.round((b.third / b.total) * 100)} % du poids vient de services tiers` });
+  if (b.total && b.third / b.total > 0.5) f.push({ sev: 'info', title: `${Math.round((b.third / b.total) * 100)}% of the weight comes from third-party services` });
   return f;
 }

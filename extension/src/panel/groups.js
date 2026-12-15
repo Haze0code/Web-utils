@@ -1,29 +1,29 @@
-// Classement des outils sur l'accueil, et recherche tolérante (accents, casse, mots-clés).
+// Tool groups on the home screen, and tolerant search (accents, case, keywords).
 export const GROUPS = [
-  { id: 'page', label: 'Analyser la page', ids: ['report', 'crawl', 'tree', 'tech', 'seo', 'perf', 'a11y', 'security', 'gdpr', 'design', 'jscode', 'audit'] },
-  { id: 'extract', label: 'Extraire', ids: ['scraper', 'markdown', 'media', 'videos', 'links', 'forms'] },
-  { id: 'net', label: 'Réseau et API', ids: ['traffic', 'requests', 'api', 'graphql', 'sockets', 'mock', 'network'] },
-  { id: 'browser', label: 'Navigateur', ids: ['cookies', 'storage', 'capture', 'emulate', 'edit', 'overlay', 'userscripts', 'recorder'] },
-  { id: 'time', label: 'Dans le temps', ids: ['watch', 'history', 'archive'] },
-  { id: 'tools', label: 'Outils', ids: ['studio', 'toolbox', 'notes', 'settings'] },
+  { id: 'page', label: 'Analyze the page', ids: ['report', 'crawl', 'tree', 'tech', 'seo', 'perf', 'a11y', 'security', 'gdpr', 'design', 'jscode', 'audit'] },
+  { id: 'extract', label: 'Extract', ids: ['scraper', 'markdown', 'media', 'videos', 'links', 'forms'] },
+  { id: 'net', label: 'Network and API', ids: ['traffic', 'requests', 'api', 'graphql', 'sockets', 'mock', 'network'] },
+  { id: 'browser', label: 'Browser', ids: ['cookies', 'storage', 'capture', 'emulate', 'edit', 'overlay', 'userscripts', 'recorder'] },
+  { id: 'time', label: 'Over time', ids: ['watch', 'history', 'archive'] },
+  { id: 'tools', label: 'Tools', ids: ['studio', 'toolbox', 'notes', 'settings'] },
 ];
 
 const KEYWORDS = {
-  report: 'pdf synthese global', tech: 'stack wappalyzer framework cms', seo: 'referencement google meta opengraph sitemap robots schema', perf: 'vitesse lcp cls inp web vitals lighthouse poids',
-  a11y: 'accessibilite wcag contraste aria alt rgaa', security: 'csp hsts headers secrets cve vulnerabilite', design: 'couleurs polices tokens css palette typographie degrade gradient ombre shadow clamp echelle nuances', audit: 'entreprise siren societe',
-  videos: 'telecharger video film clip mp4 hls m3u8 dash mpd flux stream son audio m4a mp3 sous-titres downloader replay',
-  tree: 'arborescence plan du site sitemap structure rubriques pages schema organigramme mindmap carte mentale xmind figma mermaid hierarchie',
-  studio: 'photo image compresser redimensionner recadrer convertir webp jpg png ico favicon icone logo og open graph partage exif gps metadonnees svg optimiser manifeste tinypng squoosh',
-  scraper: 'extraire tableau liste donnees csv photos galerie images telecharger', media: 'images videos telecharger svg lecteur pip image dans l image musique audio youtube spotify', links: 'liens casses 404 redirections', forms: 'formulaire champs remplir hidden',
-  traffic: 'reseau requetes har capture', requests: 'postman http curl envoyer', api: 'endpoints openapi swagger graphql schema', sockets: 'websocket sse temps reel messages', mock: 'intercepter bloquer simuler reponse', network: 'dns whois certificats ip sous-domaines',
-  cookies: 'session jwt', emulate: 'mobile responsive iphone android reseau lent 3g hors ligne daltonien geolocalisation langue fuseau sombre', userscripts: 'stylus tampermonkey userscript css javascript injecter', edit: 'designmode modifier texte masquer supprimer element', overlay: 'maquette figma pixel perfect grille regle mesurer pipette couleur', recorder: 'playwright puppeteer selenium macro rejouer test e2e', crawl: 'crawler explorer site entier audit pages', jscode: 'source map bundle webpack vite librairies', graphql: 'introspection schema explorer', gdpr: 'rgpd cnil consentement cookies bandeau traceurs', markdown: 'markdown texte article obsidian notion ia', history: 'historique evolution scores', notes: 'notes reperes favoris memo', storage: 'localstorage indexeddb cache service worker', capture: 'screenshot capture ecran annoter video enregistrer filmer mockup cadre telephone pdf', watch: 'surveiller alerte changement notification', archive: 'wayback historique versions', toolbox: 'base64 jwt regex hash uuid cron yaml csv json xml sql formater chmod http totp 2fa rsa ssh aes chiffrer texte compteur slug majuscules liens utm donnees de test qr cidr user agent mot de passe', settings: 'sauvegarde restaurer export import reglages',
+  report: 'pdf summary overview print', tech: 'stack wappalyzer framework cms', seo: 'search engine google meta opengraph sitemap robots schema', perf: 'speed lcp cls inp web vitals lighthouse weight',
+  a11y: 'a11y accessibility wcag contrast aria alt screen reader', security: 'csp hsts headers secrets cve vulnerability', design: 'colors fonts tokens css palette typography gradient shadow clamp scale shades', audit: 'company siren business france',
+  videos: 'download video film movie clip mp4 hls m3u8 dash mpd stream sound audio m4a mp3 subtitles downloader replay telecharger',
+  tree: 'site tree map sitemap structure sections pages schema org chart mindmap xmind figma mermaid hierarchy arborescence',
+  studio: 'photo image compress resize crop convert webp jpg png ico favicon icon logo og open graph share exif gps metadata svg optimize manifest tinypng squoosh',
+  scraper: 'extract table list data csv photos gallery images download', media: 'images videos download svg player pip picture in picture music audio youtube spotify', links: 'broken links 404 redirects', forms: 'form fields fill hidden',
+  traffic: 'network requests har capture', requests: 'postman http curl send', api: 'endpoints openapi swagger graphql schema', sockets: 'websocket sse real time messages', mock: 'intercept block simulate response', network: 'dns whois certificates ip subdomains',
+  cookies: 'session jwt', emulate: 'mobile responsive iphone android slow network 3g offline color blind geolocation language timezone dark', userscripts: 'stylus tampermonkey userscript css javascript inject', edit: 'designmode edit text hide delete element', overlay: 'mockup figma pixel perfect grid ruler measure eyedropper color', recorder: 'playwright puppeteer selenium macro replay test e2e', crawl: 'crawler spider whole site audit pages', jscode: 'source map bundle webpack vite libraries', graphql: 'introspection schema explorer', gdpr: 'gdpr cnil ccpa consent cookies banner trackers privacy rgpd', markdown: 'markdown text article obsidian notion ai', history: 'history trend scores', notes: 'notes bookmarks favorites memo', storage: 'localstorage indexeddb cache service worker', capture: 'screenshot capture screen annotate video record mockup frame phone pdf', watch: 'monitor watch alert change notification', archive: 'wayback history versions', toolbox: 'base64 jwt regex hash uuid cron yaml csv json xml sql format chmod http totp 2fa rsa ssh aes encrypt text counter slug uppercase links utm test data qr cidr user agent password', settings: 'backup restore export import settings',
 };
 
 const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export const groupOf = (id) => (GROUPS.find((g) => g.ids.includes(id)) || GROUPS[GROUPS.length - 1]).id;
 
-/** Outils correspondant à la requête, les meilleurs en premier. */
+/** Tools matching the query, the best first. */
 export function searchModules(modules, q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return modules;

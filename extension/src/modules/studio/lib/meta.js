@@ -1,13 +1,13 @@
-// Métadonnées d'images (EXIF, GPS, texte) : lecture et retrait sans réencoder les pixels. JPG, PNG et WebP.
+// Image metadata (EXIF, GPS, text): reading and removal without re-encoding the pixels. JPG, PNG and WebP.
 const TAGS = {
-  0x010e: 'Description', 0x010f: 'Marque', 0x0110: 'Appareil', 0x0112: 'Orientation', 0x0131: 'Logiciel', 0x0132: 'Modifié le', 0x013b: 'Auteur', 0x8298: 'Droits',
-  0x829a: 'Temps de pose', 0x829d: 'Ouverture', 0x8827: 'ISO', 0x9003: 'Prise de vue', 0x9004: 'Numérisée le', 0x920a: 'Focale', 0xa002: 'Largeur', 0xa003: 'Hauteur', 0xa430: 'Propriétaire', 0xa431: 'Numéro de série', 0xa433: 'Marque de l\'objectif', 0xa434: 'Objectif',
+  0x010e: 'Description', 0x010f: 'Brand', 0x0110: 'Device', 0x0112: 'Orientation', 0x0131: 'Software', 0x0132: 'Changed on', 0x013b: 'Author', 0x8298: 'Copyright',
+  0x829a: 'Exposure time', 0x829d: 'Aperture', 0x8827: 'ISO', 0x9003: 'Taken on', 0x9004: 'Digitized on', 0x920a: 'Focal length', 0xa002: 'Width', 0xa003: 'Height', 0xa430: 'Owner', 0xa431: 'Serial number', 0xa433: 'Lens brand', 0xa434: 'Lens',
 };
 const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
 const ascii = (b, o, n) => { let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(b[o + i]); return s; };
 const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
-/** Lit un bloc TIFF (le contenu d'un segment EXIF). */
+/** Reads a TIFF block (the content of an EXIF segment). */
 export function readTiff(b) {
   const out = { tags: {}, gps: null };
   if (b.length < 8) return out;
@@ -55,7 +55,7 @@ export function readTiff(b) {
   return out;
 }
 
-/** Segments d'un JPG avant les pixels : [{ marker, start, end }]. end = premier octet après le segment. */
+/** Segments of a JPG before the pixels: [{ marker, start, end }]. end = first byte after the segment. */
 function jpegSegments(b) {
   const segs = [];
   let p = 2;
@@ -83,7 +83,7 @@ function webpChunks(b) {
 const kindOf = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b[0] === 0x89 && b[1] === 0x50 ? 'png' : ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP' ? 'webp' : '');
 const isExif = (b, o) => ascii(b, o, 6) === 'Exif\0\0';
 
-/** { kind, tags, gps, extras: [texte], bytes } ; bytes = poids des métadonnées. */
+/** { kind, tags, gps, extras: [text], bytes }; bytes = weight of the metadata. */
 export function readMeta(b) {
   const kind = kindOf(b);
   const out = { kind, tags: {}, gps: null, extras: [], bytes: 0 };
@@ -92,20 +92,20 @@ export function readMeta(b) {
     for (const s of jpegSegments(b).segs) {
       const len = s.end - s.start;
       if (s.marker === 0xe1 && isExif(b, s.start + 4)) { exif(b.subarray(s.start + 10, s.end)); out.bytes += len; }
-      else if (s.marker === 0xe1) { out.extras.push('XMP (' + len + ' octets)'); out.bytes += len; }
-      else if (s.marker === 0xed) { out.extras.push('IPTC / Photoshop (' + len + ' octets)'); out.bytes += len; }
-      else if (s.marker === 0xfe) { out.extras.push('Commentaire : ' + new TextDecoder().decode(b.subarray(s.start + 4, s.end)).slice(0, 200)); out.bytes += len; }
+      else if (s.marker === 0xe1) { out.extras.push('XMP (' + len + ' bytes)'); out.bytes += len; }
+      else if (s.marker === 0xed) { out.extras.push('IPTC / Photoshop (' + len + ' bytes)'); out.bytes += len; }
+      else if (s.marker === 0xfe) { out.extras.push('Comment: ' + new TextDecoder().decode(b.subarray(s.start + 4, s.end)).slice(0, 200)); out.bytes += len; }
     }
   } else if (kind === 'png') {
     for (const c of pngChunks(b)) {
       if (c.type === 'eXIf') exif(c.data);
-      else if (c.type === 'tEXt' || c.type === 'iTXt' || c.type === 'zTXt') { const s = new TextDecoder().decode(c.data); const z = s.indexOf('\0'); out.extras.push(s.slice(0, z) + (c.type === 'zTXt' ? ' (compressé)' : ' : ' + s.slice(z + 1).replace(/\0/g, ' ').trim().slice(0, 300))); } else continue;
+      else if (c.type === 'tEXt' || c.type === 'iTXt' || c.type === 'zTXt') { const s = new TextDecoder().decode(c.data); const z = s.indexOf('\0'); out.extras.push(s.slice(0, z) + (c.type === 'zTXt' ? ' (compressed)' : ': ' + s.slice(z + 1).replace(/\0/g, ' ').trim().slice(0, 300))); } else continue;
       out.bytes += c.end - c.start;
     }
   } else if (kind === 'webp') {
     for (const c of webpChunks(b)) {
       if (c.type === 'EXIF') exif(isExif(c.data, 0) ? c.data.subarray(6) : c.data);
-      else if (c.type === 'XMP ') out.extras.push('XMP (' + c.data.length + ' octets)'); else continue;
+      else if (c.type === 'XMP ') out.extras.push('XMP (' + c.data.length + ' bytes)'); else continue;
       out.bytes += c.end - c.start;
     }
   }
@@ -113,10 +113,10 @@ export function readMeta(b) {
 }
 
 const join = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
-/** EXIF réduit à l'orientation : sans elle, une photo de téléphone s'afficherait couchée. */
+/** EXIF reduced to the orientation: without it, a phone photo would show on its side. */
 const orientationOnly = (v) => Uint8Array.of(0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, v, 0, 0, 0, 0, 0, 0);
 
-/** Retire les métadonnées sans toucher aux pixels ni au profil de couleurs. */
+/** Removes the metadata without touching the pixels or the color profile. */
 export function stripMeta(b) {
   const kind = kindOf(b);
   if (kind === 'jpg') {
@@ -136,15 +136,15 @@ export function stripMeta(b) {
   if (kind === 'webp') {
     const out = join([b.subarray(0, 12), ...webpChunks(b).filter((c) => c.type !== 'EXIF' && c.type !== 'XMP ').map((c) => b.subarray(c.start, c.end))]);
     view(out).setUint32(4, out.length - 8, true);
-    if (ascii(out, 12, 4) === 'VP8X') out[20] &= ~0x0c; // indicateurs « contient EXIF / XMP »
+    if (ascii(out, 12, 4) === 'VP8X') out[20] &= ~0x0c; // "contains EXIF / XMP" flags
     return out;
   }
-  throw new Error('Retrait possible sur JPG, PNG et WebP seulement.');
+  throw new Error('Removal only possible on JPG, PNG and WebP.');
 }
 
-/** Présentation lisible des champs. */
+/** Readable presentation of the fields. */
 export function describeMeta(m) {
-  const t = m.tags, n = (v, d = 1) => (+v).toFixed(d).replace(/\.?0+$/, '').replace('.', ',');
-  const ORI = { 1: 'normale', 3: 'retournée (180°)', 6: 'tournée de 90° à droite', 8: 'tournée de 90° à gauche' };
-  return Object.entries(t).map(([k, v]) => [k, k === 'Temps de pose' ? (v < 1 ? '1/' + Math.round(1 / v) : n(v)) + ' s' : k === 'Ouverture' ? 'f/' + n(v) : k === 'Focale' ? n(v) + ' mm' : k === 'Orientation' ? ORI[v] || String(v) : Array.isArray(v) ? v.join(', ') : String(v)]);
+  const t = m.tags, n = (v, d = 1) => (+v).toFixed(d).replace(/\.?0+$/, '');
+  const ORI = { 1: 'normal', 3: 'rotated 180°', 6: 'rotated 90° right', 8: 'rotated 90° left' };
+  return Object.entries(t).map(([k, v]) => [k, k === 'Exposure time' ? (v < 1 ? '1/' + Math.round(1 / v) : n(v)) + ' s' : k === 'Aperture' ? 'f/' + n(v) : k === 'Focal length' ? n(v) + ' mm' : k === 'Orientation' ? ORI[v] || String(v) : Array.isArray(v) ? v.join(', ') : String(v)]);
 }

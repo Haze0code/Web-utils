@@ -1,8 +1,8 @@
-// Export HAR 1.2 et JSON, avec masquage optionnel des secrets (cookies, jetons, clés d'API).
+// HAR 1.2 and JSON export, with optional masking of secrets (cookies, tokens, API keys).
 import { getHeader, queryOf } from './format.js';
 
 const SENSITIVE = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|x-xsrf-token|api-key|apikey|x-access-token)$/i;
-export const MASK = '[masqué]';
+export const MASK = '[redacted]';
 
 export function redactHeaders(headers) {
   const out = {};
@@ -53,8 +53,8 @@ function timings(rec) {
 }
 
 /**
- * recs : requêtes ; bodies : Map(requestId -> { request?: {text, mimeType}, response?: {text, mimeType, truncated} }).
- * opts : { redact } — par défaut les secrets sont masqués.
+ * recs: requests; bodies: Map(requestId -> { request?: {text, mimeType}, response?: {text, mimeType, truncated} }).
+ * opts: { redact }: secrets are masked by default.
  */
 export function buildHar(recs, bodies = new Map(), { redact = true } = {}) {
   const hide = (h) => (redact ? redactHeaders(h) : h);
@@ -97,7 +97,7 @@ export function buildHar(recs, bodies = new Map(), { redact = true } = {}) {
       if (body.request) entry.request.postData = { mimeType: body.request.mimeType || '', text: body.request.text };
       if (body.response) {
         entry.response.content.text = body.response.text;
-        if (body.response.truncated) entry.response.content.comment = 'Corps tronqué à la capture (limite de taille).';
+        if (body.response.truncated) entry.response.content.comment = 'Body truncated at capture (size limit).';
       }
       if (r.failureText) entry._error = r.failureText;
       return entry;
@@ -105,7 +105,7 @@ export function buildHar(recs, bodies = new Map(), { redact = true } = {}) {
   return { log: { version: '1.2', creator: { name: 'Web-utils', version: '0.2.0' }, entries } };
 }
 
-/** Export JSON « maison » : requêtes + corps. */
+/** In-house JSON export: requests + bodies. */
 export function buildJson(recs, bodies = new Map(), { redact = true } = {}) {
   return recs.map((r) => {
     const { ts0, targetKey, ...rest } = r;

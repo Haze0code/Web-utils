@@ -1,7 +1,7 @@
-// Accès réseau du module Vidéos : lecture directe, puis par la page elle-même quand le site refuse les demandes venues d'ailleurs.
+// Network access of the Videos module: direct reading, then through the page itself when the site refuses outside requests.
 import { politeFetch } from '../tree/lib/tree.js';
 
-/** Début d'une réponse : s'arrête à n octets même si le serveur envoie tout. */
+/** Start of a response: stops at n bytes even if the server sends everything. */
 async function firstBytes(r, n) {
   const rd = r.body.getReader(), parts = [];
   let size = 0;
@@ -13,7 +13,7 @@ async function firstBytes(r, n) {
   return o.subarray(0, n);
 }
 
-/** Lecture depuis le cadre qui contient le lecteur (fonction autonome). */
+/** Reading from the frame that contains the player (self-contained function). */
 async function readInFrame(url, range, peek, max) {
   try {
     const r = await fetch(url, range ? { headers: { Range: 'bytes=' + range[0] + '-' + range[1] } } : {});
@@ -34,10 +34,10 @@ async function readInFrame(url, range, peek, max) {
 
 export function makeNet({ tabId, frameId, signal = null, onWait = () => {}, tries = 3 }) {
   const polite = politeFetch(fetch.bind(globalThis), { onWait, tries });
-  const refusal = (r) => Object.assign(new Error('Le serveur refuse ce fichier (erreur ' + r.status + ').'), { status: r.status, retryAfter: +r.headers.get('retry-after') || 0 });
+  const refusal = (r) => Object.assign(new Error('The server refuses this file (error ' + r.status + ').'), { status: r.status, retryAfter: +r.headers.get('retry-after') || 0 });
   let viaPage = false;
   const size = (h) => +(/\/(\d+)$/.exec(h || '') || [])[1] || 0;
-  // peek : seulement les en-têtes. Un serveur qui ignore « Range » enverrait sinon toute la vidéo.
+  // peek: headers only. Otherwise a server that ignores "Range" would send the whole video.
   async function direct(url, range, peek = false) {
     const s = signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000);
     const r = await polite(url, { credentials: 'include', signal: s, headers: range ? { Range: `bytes=${range[0]}-${range[1]}` } : {} });
@@ -48,24 +48,24 @@ export function makeNet({ tabId, frameId, signal = null, onWait = () => {}, trie
   async function inPage(url, range, peek = false) {
     const [res] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId || 0] }, func: readInFrame, args: [url, range || null, peek] });
     const r = res && res.result;
-    if (!r || r.error) throw new Error('La page n\'arrive pas à lire ce fichier' + (r ? ' (' + r.error + ')' : '') + '.');
+    if (!r || r.error) throw new Error('The page cannot read this file' + (r ? ' (' + r.error + ')' : '') + '.');
     return { bytes: Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0)), total: size(r.range) || r.len || 0, type: r.type };
   }
   async function get(url, range = null, peek = false) {
     if (viaPage) { try { return await inPage(url, range, peek); } catch { viaPage = false; } }
     try { return await direct(url, range, peek); } catch (e) {
-      if (signal && signal.aborted) throw Object.assign(new Error('Arrêté'), { name: 'AbortError' });
-      // 404, 410 : la page n'y arriverait pas mieux.
+      if (signal && signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+      // 404, 410: the page would not do any better.
       if (tabId == null || e.status === 404 || e.status === 410) throw e;
-      try { const r = await inPage(url, range, peek); viaPage = true; return r; } catch { throw e.status ? e : new Error('Fichier illisible : ' + e.message); }
+      try { const r = await inPage(url, range, peek); viaPage = true; return r; } catch { throw e.status ? e : new Error('Unreadable file: ' + e.message); }
     }
   }
-  /** Début d'un fichier, pour le diagnostic : { bytes, type, status, via }. L'erreur porte status et retryAfter. */
+  /** Start of a file, for the diagnosis: { bytes, type, status, via }. The error carries status and retryAfter. */
   async function sample(url, n) {
     let first;
     try {
       const r = await polite(url, { credentials: 'include', signal: AbortSignal.timeout(20000), headers: { Range: `bytes=0-${n - 1}` } });
-      // 416 : fichier plus court que la plage, ou serveur qui refuse les plages.
+      // 416: file shorter than the range, or server that refuses ranges.
       const ok = r.status === 416 ? await polite(url, { credentials: 'include', signal: AbortSignal.timeout(20000) }) : r;
       if (!ok.ok) throw refusal(ok);
       return { bytes: await firstBytes(ok, n), type: ok.headers.get('content-type') || '', status: ok.status, via: 'direct' };
@@ -74,15 +74,15 @@ export function makeNet({ tabId, frameId, signal = null, onWait = () => {}, trie
       const res = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId || 0] }, func: readInFrame, args: [url, [0, n - 1], false, n] }).catch(() => null);
       const r = res && res[0] && res[0].result;
       if (r && !r.error) return { bytes: Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0)), type: r.type, status: 200, via: 'page' };
-      if (!first.status && r && r.status) first = Object.assign(new Error('refus'), { status: r.status });
+      if (!first.status && r && r.status) first = Object.assign(new Error('refused'), { status: r.status });
     }
-    if (!first.status) first = new Error(first.name === 'TimeoutError' ? 'Le serveur n\'a pas répondu en 20 secondes.' : '');
+    if (!first.status) first = new Error(first.name === 'TimeoutError' ? 'The server did not respond within 20 seconds.' : '');
     throw first;
   }
   return {
     get, sample,
     text: async (u) => new TextDecoder().decode((await get(u)).bytes),
-    /** Type et taille d'un fichier, sans lire le contenu. direct : Chrome peut le télécharger sans aide. */
+    /** Type and size of a file, without reading the content. direct: Chrome can download it without help. */
     async head(u) { const r = await get(u, [0, 1], true); return { size: r.total, type: r.type, direct: !viaPage }; },
   };
 }

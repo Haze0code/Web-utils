@@ -1,6 +1,6 @@
-// Lecteur : état et commandes des vidéos et sons de la page (fonctions injectées, autonomes).
+// Player: state and commands of the page's videos and sounds (injected, self-contained functions).
 
-/** Liste les éléments <video> et <audio> de la page (y compris dans les shadow DOM ouverts) avec leur état. */
+/** Lists the page's <video> and <audio> elements (including in open shadow DOMs) with their state. */
 export function listPlayers() {
   const found = [];
   const walk = (root) => { for (const el of root.querySelectorAll('video, audio')) found.push(el); for (const host of root.querySelectorAll('*')) if (host.shadowRoot) walk(host.shadowRoot); };
@@ -26,10 +26,10 @@ export function listPlayers() {
   };
 }
 
-/** Commande sur le lecteur n° i. Renvoie l'état à jour ou { error }. */
+/** Command on player number i. Returns the updated state or { error }. */
 export async function mediaCommand(i, action, value) {
   const el = (window.__wuMedia || [])[i] || document.querySelectorAll('video, audio')[i];
-  if (!el && !/^(next|prev)$/.test(action)) return { error: 'Lecteur introuvable (la page a changé ?)' };
+  if (!el && !/^(next|prev)$/.test(action)) return { error: 'Player not found (did the page change?)' };
   const clickFirst = (sels, re) => {
     for (const s of sels) { const b = document.querySelector(s); if (b && b.offsetParent !== null) { b.click(); return true; } }
     const b = [...document.querySelectorAll('button,[role=button],a')].find((x) => re.test((x.getAttribute('aria-label') || x.getAttribute('title') || x.textContent || '').trim()) && x.offsetParent !== null);
@@ -55,15 +55,15 @@ export async function mediaCommand(i, action, value) {
       case 'prev':
         if (!clickFirst(['.ytp-prev-button', '[data-testid="control-button-skip-back"]', '[data-testid="previous-button"]', 'button.prev', '.player-controls__prev'], /^(previous|précédent|piste précédente|skip back|titre précédent)/i) && el) el.currentTime = 0;
         break;
-      default: return { error: 'commande inconnue' };
+      default: return { error: 'unknown command' };
     }
   } catch (e) {
-    return { error: /user didn't interact|play\(\) failed|NotAllowed/i.test(String(e && e.message)) ? 'Le navigateur bloque la lecture : clique une fois dans la page, puis réessaie.' : String((e && e.message) || e) };
+    return { error: /user didn't interact|play\(\) failed|NotAllowed/i.test(String(e && e.message)) ? 'The browser is blocking playback: click once on the page, then try again.' : String((e && e.message) || e) };
   }
   return { ok: true };
 }
 
-/** Expression évaluée par le débogueur avec un geste utilisateur simulé (exigé par l'image dans l'image). */
+/** Expression evaluated by the debugger with a simulated user gesture (required by picture-in-picture). */
 export function pipExpression(i) {
   return `(async () => {
     const list = window.__wuMediaMain || (window.__wuMediaMain = []);
@@ -71,9 +71,9 @@ export function pipExpression(i) {
     const media = []; const walk2 = (r) => { for (const e of r.querySelectorAll('video, audio')) media.push(e); for (const h of r.querySelectorAll('*')) if (h.shadowRoot) walk2(h.shadowRoot); }; walk2(document);
     let v = media[${Number(i) | 0}];
     if (!v || v.tagName !== 'VIDEO') v = all.find((x) => !x.paused) || all.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
-    if (!v) return 'aucune vidéo';
-    if (!document.pictureInPictureEnabled) return 'indisponible';
-    if (document.pictureInPictureElement === v) { await document.exitPictureInPicture(); return 'fermé'; }
+    if (!v) return 'no video';
+    if (!document.pictureInPictureEnabled) return 'unavailable';
+    if (document.pictureInPictureElement === v) { await document.exitPictureInPicture(); return 'closed'; }
     v.disablePictureInPicture = false;
     v.removeAttribute('disablepictureinpicture');
     await v.requestPictureInPicture();
@@ -89,16 +89,16 @@ export const fmtTime = (s) => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
 };
 
-/** Lecteur principal : celui qui joue, sinon le plus grand visible, sinon le premier. */
+/** Main player: the one playing, otherwise the largest visible one, otherwise the first. */
 export function mainPlayer(players) {
   return players.find((p) => !p.paused && !p.ended) || players.filter((p) => p.kind === 'video' && p.visible).sort((a, b) => b.w * b.h - a.w * a.h)[0] || players.find((p) => p.duration) || players[0] || null;
 }
 
-/** Image affichée en ce moment par la vidéo i : { dataUrl } ou { rect } si le site interdit la lecture des pixels. Autonome. */
+/** Frame currently shown by video i: { dataUrl } or { rect } if the site forbids reading the pixels. Self-contained. */
 export function grabFrame(i) {
   const v = (window.__wuMedia || [])[i];
-  if (!v || v.tagName !== 'VIDEO') return { error: 'aucune vidéo' };
-  if (!v.videoWidth) return { error: 'La vidéo n\'est pas encore chargée : lance la lecture une seconde.' };
+  if (!v || v.tagName !== 'VIDEO') return { error: 'no video' };
+  if (!v.videoWidth) return { error: 'The video is not loaded yet: play it for a second.' };
   const t = v.currentTime;
   try {
     const c = document.createElement('canvas');

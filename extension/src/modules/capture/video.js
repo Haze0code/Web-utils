@@ -1,10 +1,10 @@
-// Captures, partie « Vidéo » : enregistre un onglet, une fenêtre ou l'écran avec le sélecteur de Chrome (aucune permission de plus).
+// Capture, "Video" part: records a tab, a window or the screen with Chrome's picker (no extra permission).
 import { h, clear } from '../../core/dom.js';
 import { download } from '../../core/export.js';
 import { sendTo } from '../../core/handoff.js';
 import { add, btn, card, fmtBytes, notice, small } from '../../core/ui.js';
 
-// L'enregistrement survit au changement d'outil : il vit avec le panneau, pas avec la vue.
+// The recording survives a change of tool: it lives with the panel, not with the view.
 const rec = { state: 'idle', recorder: null, stream: null, chunks: [], size: 0, start: 0, spent: 0, since: 0, blob: null, url: '', error: '', listeners: new Set() };
 const emit = () => rec.listeners.forEach((f) => f());
 const TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'];
@@ -19,7 +19,7 @@ export async function startRecording({ audio = true, fps = 30 } = {}) {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: fps }, audio: audio ? { suppressLocalAudioPlayback: false } : false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'exclude' });
   } catch (e) {
-    rec.error = e.name === 'NotAllowedError' ? 'Enregistrement annulé, ou refusé par le système.' : 'Enregistrement impossible : ' + e.message;
+    rec.error = e.name === 'NotAllowedError' ? 'Recording cancelled, or refused by the system.' : 'Recording failed: ' + e.message;
     return emit();
   }
   if (rec.url) URL.revokeObjectURL(rec.url);
@@ -27,7 +27,7 @@ export async function startRecording({ audio = true, fps = 30 } = {}) {
   Object.assign(rec, { stream, chunks: [], size: 0, spent: 0, since: Date.now(), blob: null, url: '', state: 'recording' });
   const r = (rec.recorder = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6_000_000 }));
   r.ondataavailable = (e) => { if (e.data.size) { rec.chunks.push(e.data); rec.size += e.data.size; emit(); } };
-  r.onerror = (e) => { rec.error = 'Erreur pendant l\'enregistrement : ' + ((e.error && e.error.message) || 'inconnue'); stopRecording(); };
+  r.onerror = (e) => { rec.error = 'Error while recording: ' + ((e.error && e.error.message) || 'unknown'); stopRecording(); };
   r.onstop = () => {
     stream.getTracks().forEach((t) => t.stop());
     rec.blob = new Blob(rec.chunks, { type: (r.mimeType || 'video/webm').split(';')[0] });
@@ -36,7 +36,7 @@ export async function startRecording({ audio = true, fps = 30 } = {}) {
     rec.state = rec.blob.size ? 'done' : 'idle';
     emit();
   };
-  // Bouton « Arrêter le partage » de Chrome, ou onglet fermé.
+  // Chrome's "Stop sharing" button, or tab closed.
   stream.getVideoTracks()[0].addEventListener('ended', stopRecording);
   r.start(1000);
   emit();
@@ -68,20 +68,20 @@ export function videoRecorder(ctx) {
     if (rec.state === 'recording' || rec.state === 'paused') {
       timer = setInterval(tick, 500);
       const on = rec.state === 'recording';
-      return void add(el, h('section', { class: 'card' }, h('div', { class: 'rec-line' }, h('span', { class: 'dot ' + (on ? 'active' : 'paused') }), h('b', null, on ? 'Enregistrement' : 'En pause'), time, size),
-        h('div', { class: 'row' }, btn('Arrêter', stopRecording, { kind: 'danger solid', ic: 'stop' }), btn(on ? 'Pause' : 'Reprendre', togglePause, { ic: on ? 'pause' : 'play' })), small('Garde ce panneau ouvert : le fermer arrête l\'enregistrement et perd la vidéo. Tu peux changer d\'outil.')));
+      return void add(el, h('section', { class: 'card' }, h('div', { class: 'rec-line' }, h('span', { class: 'dot ' + (on ? 'active' : 'paused') }), h('b', null, on ? 'Registration' : 'Paused'), time, size),
+        h('div', { class: 'row' }, btn('Stop', stopRecording, { kind: 'danger solid', ic: 'stop' }), btn(on ? 'Pause' : 'Resume', togglePause, { ic: on ? 'pause' : 'play' })), small('Keep this panel open: closing it stops the recording and loses the video. You can switch tools.')));
     }
-    if (rec.state === 'saving') return void add(el, notice('Préparation de la vidéo…'));
+    if (rec.state === 'saving') return void add(el, notice('Preparing the video…'));
     if (rec.state === 'done') {
-      const ext = rec.blob.type.includes('mp4') ? 'mp4' : 'webm', name = 'enregistrement_' + new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
-      add(el, card('Vidéo prête', clock(rec.spent) + ' · ' + fmtBytes(rec.blob.size), h('video', { class: 'studio-video', src: rec.url, controls: true }),
-        h('div', { class: 'row wrap' }, btn('Télécharger (' + ext.toUpperCase() + ')', () => download(name + '.' + ext, rec.blob, rec.blob.type), { kind: 'primary', ic: 'download' }), btn('En extraire des images', () => sendTo(ctx, 'studio', { view: 'video', files: [new File([rec.blob], name + '.' + ext, { type: rec.blob.type })] }), { ic: 'studio' }))));
+      const ext = rec.blob.type.includes('mp4') ? 'mp4' : 'webm', name = 'recording_' + new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
+      add(el, card('Video ready', clock(rec.spent) + ' · ' + fmtBytes(rec.blob.size), h('video', { class: 'studio-video', src: rec.url, controls: true }),
+        h('div', { class: 'row wrap' }, btn('Download (' + ext.toUpperCase() + ')', () => download(name + '.' + ext, rec.blob, rec.blob.type), { kind: 'primary', ic: 'download' }), btn('Extract images from it', () => sendTo(ctx, 'studio', { view: 'video', files: [new File([rec.blob], name + '.' + ext, { type: rec.blob.type })] }), { ic: 'studio' }))));
     }
-    add(el, card(rec.state === 'done' ? 'Nouvel enregistrement' : 'Enregistrer une vidéo', null,
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: opt.audio, onchange: (e) => (opt.audio = e.target.checked) }), 'Avec le son de l\'onglet'),
-      h('label', { class: 'field' }, 'Fluidité', h('select', { onchange: (e) => (opt.fps = +e.target.value) }, [[15, '15 images/s (fichier léger)'], [30, '30 images/s'], [60, '60 images/s (fluide)']].map(([v, l]) => h('option', { value: v, selected: v === opt.fps }, l)))),
-      btn('Choisir quoi enregistrer', () => startRecording(opt), { kind: 'primary', ic: 'record' }),
-      small('Chrome demande quel onglet, quelle fenêtre ou quel écran filmer. La vidéo reste sur ton ordinateur.')));
+    add(el, card(rec.state === 'done' ? 'New recording' : 'Record a video', null,
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: opt.audio, onchange: (e) => (opt.audio = e.target.checked) }), 'With the tab\'s sound'),
+      h('label', { class: 'field' }, 'Smoothness', h('select', { onchange: (e) => (opt.fps = +e.target.value) }, [[15, '15 fps (small file)'], [30, '30 fps'], [60, '60 fps (smooth)']].map(([v, l]) => h('option', { value: v, selected: v === opt.fps }, l)))),
+      btn('Choose what to record', () => startRecording(opt), { kind: 'primary', ic: 'record' }),
+      small('Chrome asks which tab, window or screen to record. The video stays on your computer.')));
   }
   rec.listeners.add(update);
   update();

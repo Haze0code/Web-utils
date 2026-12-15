@@ -1,7 +1,7 @@
-// Favicons : fichier .ico, jeu d'icônes, manifeste et balises à coller.
+// Favicons: .ico file, icon set, manifest and tags to paste.
 export const ICON_SET = [['favicon-16x16.png', 16], ['favicon-32x32.png', 32], ['favicon-48x48.png', 48], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512], ['icon-maskable-512.png', 512]];
 
-/** images : [{ size, png: Uint8Array }] -> .ico contenant des PNG (lu par tous les navigateurs actuels). */
+/** images: [{ size, png: Uint8Array }] -> .ico containing PNGs (read by all current browsers). */
 export function makeIco(images) {
   const head = 6 + images.length * 16;
   const out = new Uint8Array(head + images.reduce((n, i) => n + i.png.length, 0));
@@ -22,7 +22,7 @@ export function makeIco(images) {
   return out;
 }
 
-export function manifest({ name = 'Mon site', color = '#ffffff' } = {}) {
+export function manifest({ name = 'My site', color = '#ffffff' } = {}) {
   return JSON.stringify({ name, short_name: name.slice(0, 12), icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }], theme_color: color, background_color: color, display: 'standalone' }, null, 2);
 }
 
@@ -42,7 +42,7 @@ export const shareTags = ({ title = '', desc = '', url = '', image = '' }) => `<
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">`;
 
-/** Coupe un texte en lignes selon une fonction de mesure ; la dernière ligne reçoit « … » si le texte dépasse. */
+/** Splits a text into lines with a measuring function; the last line gets "…" if the text overflows. */
 export function wrapText(text, width, measure, maxLines = 3) {
   const lines = [];
   let cur = '';

@@ -1,7 +1,7 @@
-// Sauvegarde / restauration de chrome.storage.local. Fonctions pures.
-export const LABELS = { requests: 'Requêtes (enregistrées, historique, variables)', settings: 'Réglages', panel: 'Favoris et outils récents', mock: 'Règles Mock', watch: 'Surveillances', api: 'API', scraper: 'Scraper', traffic: 'Trafic (réglages)', network: 'Réseau', audit: 'Audit', toolbox: 'Boîte à outils', other: 'Autres' };
+// Backup / restore of chrome.storage.local. Pure functions.
+export const LABELS = { requests: 'Requests (saved, history, variables)', settings: 'Settings', panel: 'Favorites and recent tools', mock: 'Mock rules', watch: 'Monitors', api: 'API', scraper: 'Scraper', traffic: 'Traffic (settings)', network: 'Network', audit: 'Audit', toolbox: 'Toolbox', other: 'Others' };
 const VERSION = 1;
-// Clés techniques à ne pas restaurer (état d'exécution).
+// Technical keys not to restore (runtime state).
 const SKIP = /^(trafficState|requests:pending|mock:pendingRule|panel:open|studio:pending)$/;
 
 export function groupOf(key) {
@@ -24,13 +24,13 @@ export function buildBackup(data, groups) {
 
 export function parseBackup(text) {
   let o;
-  try { o = JSON.parse(text); } catch { throw new Error('Fichier illisible (JSON invalide).'); }
-  if (!o || o.app !== 'web-utils' || typeof o.data !== 'object') throw new Error('Ce fichier n\'est pas une sauvegarde Web-utils.');
+  try { o = JSON.parse(text); } catch { throw new Error('Unreadable file (invalid JSON).'); }
+  if (!o || o.app !== 'web-utils' || typeof o.data !== 'object') throw new Error('This file is not a Web-utils backup.');
   const data = Object.fromEntries(Object.entries(o.data).filter(([k]) => !SKIP.test(k)));
   return { ...o, data };
 }
 
-/** Fusion : les listes (requêtes enregistrées, règles, surveillances) sont unies par id, le reste est remplacé. */
+/** Merge: lists (saved requests, rules, monitors) are joined by id, the rest is replaced. */
 export function mergeBackup(current, incoming) {
   const out = {};
   for (const [k, v] of Object.entries(incoming)) {

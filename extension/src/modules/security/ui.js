@@ -1,4 +1,4 @@
-// Module Sécurité : en-têtes, CSP, contenu mixte, formulaires, secrets exposés, bibliothèques vulnérables.
+// Security module: headers, CSP, mixed content, forms, exposed secrets, vulnerable libraries.
 import { h } from '../../core/dom.js';
 import { parseHtml } from '../../core/parse.js';
 import { downloadJson, fileStem } from '../../core/export.js';
@@ -15,7 +15,7 @@ const MAX_SCRIPT_BYTES = 3_000_000;
 
 export async function peek() { return null; }
 
-/** Analyse complète (réutilisée par le rapport global). */
+/** Full analysis (reused by the global report). */
 export async function analyseSecurity(tab) {
   const [page, resp, techSig] = await Promise.all([
     runInPage(tab.id, collectSecurity, [500_000]),
@@ -23,10 +23,10 @@ export async function analyseSecurity(tab) {
     runInPage(tab.id, collectInPage, [globalPaths(), 1_500_000], 'MAIN').catch(() => null),
   ]);
   let techs = [];
-  if (techSig) try { techs = detect({ ...techSig, doc: parseHtml(techSig.html), headers: resp.headers }); } catch { /* détection facultative */ }
+  if (techSig) try { techs = detect({ ...techSig, doc: parseHtml(techSig.html), headers: resp.headers }); } catch { /* optional detection */ }
   const secrets = [];
-  page.inlineScripts.forEach((s, i) => secrets.push(...scanSecrets(s.text, 'script écrit dans la page n° ' + (i + 1), { sel: s.sel })));
-  secrets.push(...scanSecrets(page.comments.join('\n'), 'commentaires HTML'));
+  page.inlineScripts.forEach((s, i) => secrets.push(...scanSecrets(s.text, 'inline page script no. ' + (i + 1), { sel: s.sel })));
+  secrets.push(...scanSecrets(page.comments.join('\n'), 'HTML comments'));
   const scanned = [];
   for (const src of page.sameSiteScripts.slice(0, MAX_SCRIPTS)) {
     try {
@@ -34,27 +34,27 @@ export async function analyseSecurity(tab) {
       const t = (await r.text()).slice(0, MAX_SCRIPT_BYTES);
       secrets.push(...scanSecrets(t, src));
       scanned.push(src);
-    } catch { /* script inaccessible */ }
+    } catch { /* script unreachable */ }
   }
   let securityTxt = null;
   try {
     const r = await fetch(new URL('/.well-known/security.txt', tab.url), { credentials: 'omit' });
     const t = r.ok ? await r.text() : '';
     securityTxt = /contact:/i.test(t) ? t.slice(0, 2000) : null;
-  } catch { /* absent */ }
+  } catch { /* missing */ }
   const headerF = Object.keys(resp.headers).length ? analyzeHeaders(resp.headers, page.https) : [];
   const metaCsp = page.metaCsp.length ? page.metaCsp[0] : '';
   const pageF = analyzePage(page);
-  const libF = vulnerableLibs(techs.filter((t) => !t.implied)).map((f) => { const tech = techs.find((x) => f.title.startsWith(x.name)); return { ...f, where: tech ? tech.evidence.slice(0, 5).map((ev) => ({ label: ev })) : [], goto: { id: 'tech', label: 'Voir dans Technologies' } }; });
-  // Un constat par type de secret, chaque occurrence en emplacement (fichier, ligne, extrait masqué).
+  const libF = vulnerableLibs(techs.filter((t) => !t.implied)).map((f) => { const tech = techs.find((x) => f.title.startsWith(x.name)); return { ...f, where: tech ? tech.evidence.slice(0, 5).map((ev) => ({ label: ev })) : [], goto: { id: 'tech', label: 'See in Technologies' } }; });
+  // One finding per type of secret, each occurrence as a location (file, line, masked excerpt).
   const groups = new Map();
   for (const x of secrets) { const k = x.sev + '|' + x.label; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
   const secretF = [...groups.values()].map((xs) => {
     const x = xs[0];
     return { sev: x.sev, title: x.label + (xs.length > 1 ? ' (' + xs.length + ')' : ''), detail: x.why || '', secret: true,
-      fix: x.sev === 'danger' ? 'Révoquer ce secret chez le fournisseur, puis le retirer du code envoyé au navigateur.' : x.sev === 'warn' ? 'Vérifier ce que permet cette valeur ; la retirer du code si elle donne un accès.' : 'Rien d\'urgent : vérifier seulement qu\'elle est limitée à ce site.',
+      fix: x.sev === 'danger' ? 'Revoke this secret with the provider, then remove it from the code sent to the browser.' : x.sev === 'warn' ? 'Check what this value allows; remove it from the code if it grants access.' : 'Nothing urgent: just check that it is limited to this site.',
       where: xs.map((y) => ({ url: /^https?:/.test(y.source) ? y.source : '', sel: y.sel || '', label: /^https?:/.test(y.source) ? '' : y.source, line: y.line, code: y.snippet })),
-      goto: { id: 'jscode', label: 'Voir les scripts dans Code JS' } };
+      goto: { id: 'jscode', label: 'See the scripts in JS code' } };
   });
   const all = [...headerF, ...pageF, ...libF, ...secretF].filter((f) => f.sev !== 'ok');
   return { url: tab.url, host: hostOf(tab.url), headers: resp.headers, headersError: resp.error, page, headerF, pageF, libF, secretF, scanned, securityTxt, metaCsp, techs, score: scoreOf(all), all: all.sort(sevOrder) };
@@ -64,29 +64,29 @@ export function mount(root, ctx) {
   const ui = { view: 'summary' };
   const tool = pageTool(root, ctx, {
     cls: 'security',
-    label: 'Analyser la sécurité',
+    label: 'Analyze security',
     collect: async (tab) => { const r = await analyseSecurity(tab); recordScore(tab.url, 'security', r.score).catch(() => {}); return r; },
     render(body, d) {
       const n = (s) => d.all.filter((f) => f.sev === s).length;
-      add(body, statsRow(stat(d.score + '/100', 'score'), stat(n('danger'), 'critiques'), stat(n('warn'), 'à corriger'), stat(d.secretF.filter((f) => f.sev !== 'info').reduce((n, f) => n + f.where.length, 0), 'secrets à revoir')));
-      if (d.headersError) add(body, notice('En-têtes indisponibles (' + d.headersError + ') : l\'analyse des en-têtes est incomplète.', 'error'));
-      add(body, seg([['summary', 'Synthèse'], ['headers', 'En-têtes'], ['page', 'Page'], ['secrets', 'Secrets', d.secretF.length], ['libs', 'Bibliothèques', d.libF.length]], ui.view, (v) => ((ui.view = v), tool.api.redraw())));
-      if (ui.view === 'summary') add(body, card('Constats', d.all.length, findings(d.all, { ctx, empty: 'Aucun problème relevé. Bon travail !' })));
+      add(body, statsRow(stat(d.score + '/100', 'score'), stat(n('danger'), 'critical'), stat(n('warn'), 'to fix'), stat(d.secretF.filter((f) => f.sev !== 'info').reduce((n, f) => n + f.where.length, 0), 'secrets to review')));
+      if (d.headersError) add(body, notice('Headers unavailable (' + d.headersError + '): the header analysis is incomplete.', 'error'));
+      add(body, seg([['summary', 'Summary'], ['headers', 'Headers'], ['page', 'Page'], ['secrets', 'Secrets', d.secretF.length], ['libs', 'Libraries', d.libF.length]], ui.view, (v) => ((ui.view = v), tool.api.redraw())));
+      if (ui.view === 'summary') add(body, card('Findings', d.all.length, findings(d.all, { ctx, empty: 'No issues found. Good work!' })));
       else if (ui.view === 'headers') {
-        add(body, card('Analyse des en-têtes', null, findings(d.headerF.sort(sevOrder), { ctx })));
+        add(body, card('Header analysis', null, findings(d.headerF.sort(sevOrder), { ctx })));
         const csp = d.headers['content-security-policy'] || d.metaCsp;
-        if (csp) add(body, card('Content-Security-Policy', d.metaCsp && !d.headers['content-security-policy'] ? 'balise meta' : 'en-tête', kv(Object.entries(parseCsp(csp)).map(([k, v]) => [k, v.join(' ') || '(vide)']))));
-        add(body, card('En-têtes reçus', Object.keys(d.headers).length, kv(Object.entries(d.headers).map(([k, v]) => [k, h('span', { class: 'mono' }, trunc(String(v), 300))]))), small('Lus sur une requête sans cookies : une page connectée peut renvoyer d\'autres en-têtes.'));
+        if (csp) add(body, card('Content-Security-Policy', d.metaCsp && !d.headers['content-security-policy'] ? 'meta tag' : 'header', kv(Object.entries(parseCsp(csp)).map(([k, v]) => [k, v.join(' ') || '(empty)']))));
+        add(body, card('Headers received', Object.keys(d.headers).length, kv(Object.entries(d.headers).map(([k, v]) => [k, h('span', { class: 'mono' }, trunc(String(v), 300))]))), small('Read from a request without cookies: a logged-in page may return other headers.'));
       } else if (ui.view === 'page') {
-        add(body, card('Contenu de la page', null, findings(d.pageF.sort(sevOrder), { ctx })));
-        add(body, card('Inventaire', null, kv([['Scripts externes', String(d.page.scripts.filter((s) => s.external).length)], ['Scripts tiers', String(d.page.scripts.filter((s) => s.crossSite).length)], ['Formulaires', String(d.page.forms.length)], ['Iframes', String(d.page.iframes.length)], ['security.txt', d.securityTxt ? 'Présent' : 'Absent']])));
+        add(body, card('Page content', null, findings(d.pageF.sort(sevOrder), { ctx })));
+        add(body, card('Inventory', null, kv([['External scripts', String(d.page.scripts.filter((s) => s.external).length)], ['Third-party scripts', String(d.page.scripts.filter((s) => s.crossSite).length)], ['Forms', String(d.page.forms.length)], ['Iframes', String(d.page.iframes.length)], ['security.txt', d.securityTxt ? 'Present' : 'Missing']])));
         if (d.securityTxt) add(body, h('details', { class: 'foot' }, h('summary', null, 'security.txt'), h('pre', { class: 'code' }, d.securityTxt)));
       } else if (ui.view === 'secrets') {
-        add(body, card('Secrets trouvés dans le code envoyé au navigateur', d.secretF.length, findings(d.secretF, { ctx, empty: 'Aucun secret reconnu.' })), small(`Critique : vrai secret serveur, à révoquer (AWS, Stripe sk_, GitHub, clé privée, base de données…). À corriger : mot de passe ou jeton probablement sensible. Conseil : clé publique faite pour le navigateur (Google AIza, Stripe pk_, Supabase anon…), à restreindre seulement. Analysés : scripts de la page, commentaires HTML et ${d.scanned.length} script(s) du site. Les valeurs sont masquées.`));
-      } else add(body, card('Bibliothèques vulnérables ou obsolètes', d.libF.length, findings(d.libF, { ctx, empty: 'Aucune version vulnérable connue parmi les bibliothèques détectées.' })), small('Versions lues par le module Technologies. Liste limitée aux bibliothèques les plus courantes.'));
-      add(body, h('div', { class: 'row' }, btn('Exporter le rapport (JSON)', () => downloadJson(fileStem(d.host, 'securite'), { url: d.url, score: d.score, constats: d.all, entetes: d.headers }), { ic: 'download' })));
+        add(body, card('Secrets found in the code sent to the browser', d.secretF.length, findings(d.secretF, { ctx, empty: 'No secret recognized.' })), small(`Critical: a real server secret, to revoke (AWS, Stripe sk_, GitHub, private key, database…). To fix: a password or token that is probably sensitive. Advice: a public key made for the browser (Google AIza, Stripe pk_, Supabase anon…), only to restrict. Analyzed: page scripts, HTML comments and ${d.scanned.length} site script(s). Values are redacted.`));
+      } else add(body, card('Vulnerable or outdated libraries', d.libF.length, findings(d.libF, { ctx, empty: 'No known vulnerable version among the detected libraries.' })), small('Versions read by the Technologies module. The list is limited to the most common libraries.'));
+      add(body, h('div', { class: 'row' }, btn('Export the report (JSON)', () => downloadJson(fileStem(d.host, 'security'), { url: d.url, score: d.score, findings: d.all, headers: d.headers }), { ic: 'download' })));
     },
-    foot: 'Analyse passive : rien n\'est attaqué. Les scripts du site sont relus sans cookies.',
+    foot: 'Passive analysis: nothing is attacked. The site\'s scripts are read again without cookies.',
   });
   return { unmount: tool.unmount };
 }

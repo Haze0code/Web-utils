@@ -1,12 +1,12 @@
-// Sélection visuelle d'un élément dans la page (fonction autonome, injectée).
-// Survol = cadre, clic = choix, Échap = annuler. Renvoie { css, xpath, text, rect, count } ou null.
+// Visual selection of an element in the page (self-contained, injected function).
+// Hover = frame, click = pick, Escape = cancel. Returns { css, xpath, text, rect, count } or null.
 export function pickElement(hint) {
   return new Promise((resolve) => {
     const box = document.createElement('div');
     const tip = document.createElement('div');
     Object.assign(box.style, { position: 'fixed', zIndex: 2147483647, pointerEvents: 'none', border: '2px solid #e5484d', background: 'rgba(229,72,77,.08)', borderRadius: '2px', transition: 'all .05s' });
     Object.assign(tip.style, { position: 'fixed', zIndex: 2147483647, pointerEvents: 'none', background: '#111', color: '#fff', font: '12px/1.4 system-ui,sans-serif', padding: '4px 8px', borderRadius: '4px', maxWidth: '60vw', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
-    tip.textContent = hint || 'Clique sur un élément · Échap pour annuler';
+    tip.textContent = hint || 'Click an element · Esc to cancel';
     document.documentElement.append(box, tip);
     let cur = null;
     const cssPath = (el) => {
@@ -67,7 +67,7 @@ export function pickElement(hint) {
   });
 }
 
-/** Rectangle (coordonnées du document) d'un élément désigné par un sélecteur CSS. */
+/** Rectangle (document coordinates) of an element designated by a CSS selector. */
 export function rectOf(selector) {
   const el = document.querySelector(selector);
   if (!el) return null;
@@ -75,7 +75,7 @@ export function rectOf(selector) {
   return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
 }
 
-/** Aperçu d'un sélecteur CSS / XPath dans la page : nombre de correspondances et textes. */
+/** Preview of a CSS / XPath selector in the page: number of matches and texts. */
 export function previewSelector(selector) {
   let els = [];
   try {
@@ -86,8 +86,8 @@ export function previewSelector(selector) {
 }
 
 /**
- * Met en évidence un élément (sélecteur CSS) : défilement, cadre rouge et étiquette pendant 4 s.
- * Renvoie le nombre d'éléments trouvés (0 si absent ou masqué).
+ * Highlights an element (CSS selector): scroll, red frame and label for 4 s.
+ * Returns the number of elements found (0 if missing or hidden).
  */
 export function flashElement(selector, label) {
   let els = [];
@@ -103,7 +103,7 @@ export function flashElement(selector, label) {
     box.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${r.left - 4}px;top:${r.top - 4}px;width:${Math.max(r.width, 8) + 8}px;height:${Math.max(r.height, 8) + 8}px;border:3px solid #e5484d;border-radius:4px;box-shadow:0 0 0 9999px rgba(0,0,0,.18);transition:opacity .4s`;
     const tag = document.createElement('div');
     tag.dataset.wuFlash = '1';
-    tag.textContent = (label || 'Web-utils') + (els.length > 1 ? ` (1 sur ${els.length})` : '');
+    tag.textContent = (label || 'Web-utils') + (els.length > 1 ? ` (1 of ${els.length})` : '');
     tag.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${Math.max(4, r.left - 4)}px;top:${r.top > 34 ? r.top - 32 : r.bottom + 8}px;background:#e5484d;color:#fff;font:600 12px/1.3 system-ui,sans-serif;padding:5px 8px;border-radius:4px;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
     document.documentElement.append(box, tag);
     setTimeout(() => { box.style.opacity = tag.style.opacity = '0'; setTimeout(() => { box.remove(); tag.remove(); }, 450); }, 4000);
@@ -111,7 +111,7 @@ export function flashElement(selector, label) {
   return els.length;
 }
 
-/** Sélecteur CSS court et unique d'un élément (fonction autonome, à recopier dans les collectes injectées). */
+/** Short, unique CSS selector of an element (self-contained function, to copy into injected collectors). */
 export function cssPathOf(el) {
   if (el.id && /^[A-Za-z][\w-]*$/.test(el.id) && document.querySelectorAll('#' + el.id).length === 1) return '#' + el.id;
   const p = [];

@@ -1,13 +1,13 @@
-// Diagnostic d'une vidéo : format, protection, réponse du serveur, validité du lien. Puis explication et solutions légitimes.
-// Ce module observe et nomme. Il ne demande aucune clé ni licence, et ne tente jamais de lever une protection.
+// Diagnosis of a video: format, protection, server response, link validity. Then explanation and legitimate solutions.
+// This module observes and names. It requests no key or license, and never tries to lift a protection.
 import { isDash, isHls, isMaster, parseMaster, parseMedia, parseMpd } from './manifest.js';
 
 // ---------- 1. Format ----------
 const ascii = (b, o, n) => String.fromCharCode(...b.subarray(o, o + n));
-const FORMATS = { hls: 'HLS (flux découpé, Apple)', dash: 'DASH (flux découpé, MPEG)', mp4: 'MP4', fmp4: 'MP4 fragmenté', webm: 'WebM', mkv: 'Matroska (MKV)', ts: 'MPEG-TS', aac: 'Son AAC', mp3: 'Son MP3', ogg: 'Ogg', flv: 'Flash Video', vtt: 'Sous-titres', html: 'Page web (pas une vidéo)', json: 'Données JSON (pas une vidéo)', empty: 'Réponse vide', unknown: 'Inconnu' };
+const FORMATS = { hls: 'HLS (segmented stream, Apple)', dash: 'DASH (segmented stream, MPEG)', mp4: 'MP4', fmp4: 'Fragmented MP4', webm: 'WebM', mkv: 'Matroska (MKV)', ts: 'MPEG-TS', aac: 'AAC audio', mp3: 'MP3 audio', ogg: 'Ogg', flv: 'Flash Video', vtt: 'Subtitles', html: 'Web page (not a video)', json: 'JSON data (not a video)', empty: 'Empty response', unknown: 'Unknown' };
 export const formatName = (f) => FORMATS[f] || FORMATS.unknown;
 
-/** Format réel d'après les premiers octets : l'extension et le type annoncé sont parfois faux. */
+/** Real format from the first bytes: the extension and the announced type are sometimes wrong. */
 export function detectFormat(b) {
   if (!b || !b.length) return 'empty';
   const text = new TextDecoder().decode(b.subarray(0, 3000)).replace(/^﻿/, '').trimStart();
@@ -29,18 +29,18 @@ export function detectFormat(b) {
 }
 const latin = (b) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return s; };
 
-// ---------- 2 et 4. Chiffrement et systèmes de protection ----------
+// ---------- 2 and 4. Encryption and protection systems ----------
 const SYSTEMS = {
   'edef8ba9-79d6-4ace-a3c8-27dcd51d21ed': 'Widevine (Google)', '9a04f079-9840-4286-ab92-e65be0885f95': 'PlayReady (Microsoft)', '94ce86fb-07ff-4f43-adb8-93d2fa968ca2': 'FairPlay (Apple)',
   '1077efec-c0b2-4d02-ace3-3c1e52e2fb4b': 'Clear Key (W3C)', 'e2719d58-a985-b3c9-781a-b030af78d30e': 'Clear Key (DASH-IF)', 'f239e769-efa3-4850-9c16-a903c6932efb': 'Primetime (Adobe)',
   '5e629af5-38da-4063-8977-97ffbd9902d4': 'Marlin', '9a27dd82-fde2-4725-8cbc-4234aa06ec09': 'Verimatrix', '3d5e6d35-9b9a-41e8-b843-dd3c6e72c42c': 'WisePlay (Huawei)',
 };
-const SCHEMES = { cenc: 'CENC (AES-CTR)', cens: 'CENS (AES-CTR, par motifs)', cbc1: 'CBC1 (AES-CBC)', cbcs: 'CBCS (AES-CBC, par motifs)' };
+const SCHEMES = { cenc: 'CENC (AES-CTR)', cens: 'CENS (AES-CTR, pattern)', cbc1: 'CBC1 (AES-CBC)', cbcs: 'CBCS (AES-CBC, pattern)' };
 export const systemName = (id) => SYSTEMS[String(id).toLowerCase()] || '';
 
 const blank = () => ({ level: 'none', systems: [], schemes: [], methods: [] });
 const push = (l, v) => { if (v && !l.includes(v)) l.push(v); };
-/** Réunit plusieurs constats. level : 'none' < 'aes' (flux chiffré simplement) < 'drm' (lecteur verrouillé). */
+/** Joins several findings. level: 'none' < 'aes' (simply encrypted stream) < 'drm' (locked player). */
 export function mergeProtection(...all) {
   const out = blank(), rank = ['none', 'aes', 'drm'];
   for (const p of all.filter(Boolean)) { if (rank.indexOf(p.level) > rank.indexOf(out.level)) out.level = p.level; for (const k of ['systems', 'schemes', 'methods']) p[k].forEach((v) => push(out[k], v)); }
@@ -54,7 +54,7 @@ export function hlsProtection(text) {
     const method = get('METHOD').toUpperCase(), format = get('KEYFORMAT').toLowerCase();
     if (!method || method === 'NONE') continue;
     push(p.methods, method);
-    const id = /urn:uuid:([0-9a-f-]{36})/.exec(format), name = /streamingkeydelivery/.test(format) || /^skd:/i.test(get('URI')) ? 'FairPlay (Apple)' : /playready/.test(format) ? 'PlayReady (Microsoft)' : /widevine/.test(format) ? 'Widevine (Google)' : id ? systemName(id[1]) || 'Système non répertorié' : '';
+    const id = /urn:uuid:([0-9a-f-]{36})/.exec(format), name = /streamingkeydelivery/.test(format) || /^skd:/i.test(get('URI')) ? 'FairPlay (Apple)' : /playready/.test(format) ? 'PlayReady (Microsoft)' : /widevine/.test(format) ? 'Widevine (Google)' : id ? systemName(id[1]) || 'Unlisted system' : '';
     if (name) { p.level = 'drm'; push(p.systems, name); } else if (/^SAMPLE-AES/.test(method) && format && format !== 'identity') p.level = 'drm';
     else if (p.level === 'none') p.level = 'aes';
   }
@@ -67,13 +67,13 @@ export function dashProtection(text, Parser = globalThis.DOMParser) {
     if (e.localName !== 'ContentProtection') continue;
     p.level = 'drm';
     const s = (e.getAttribute('schemeIdUri') || '').toLowerCase(), id = /urn:uuid:([0-9a-f-]{36})/.exec(s);
-    if (id) push(p.systems, systemName(id[1]) || 'Système non répertorié');
+    if (id) push(p.systems, systemName(id[1]) || 'Unlisted system');
     else if (/mp4protection/.test(s)) push(p.schemes, SCHEMES[(e.getAttribute('value') || '').toLowerCase()] || e.getAttribute('value'));
   }
   return p;
 }
 
-/** Marques de chiffrement dans le fichier lui-même (début d'un MP4 ou d'un WebM). */
+/** Encryption marks in the file itself (start of an MP4 or a WebM). */
 export function fileProtection(b) {
   const p = blank(), s = latin(b);
   for (let i = s.indexOf('pssh'); i >= 4; i = s.indexOf('pssh', i + 4)) {
@@ -81,88 +81,88 @@ export function fileProtection(b) {
     if (size < 32 || size > 1e6 || b[i + 4] > 1 || i + 24 > b.length) continue;
     const h = [...b.subarray(i + 8, i + 24)].map((x) => x.toString(16).padStart(2, '0')).join('');
     p.level = 'drm';
-    push(p.systems, systemName(h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')) || 'Système non répertorié');
+    push(p.systems, systemName(h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')) || 'Unlisted system');
   }
   if (/enc[va]/.test(s) && /sinf/.test(s)) { p.level = 'drm'; const m = /schm[\s\S]{4}(cenc|cens|cbc1|cbcs)/.exec(s); if (m) push(p.schemes, SCHEMES[m[1]]); }
-  // WebM : ContentEncryption (50 35) suivi de l'identifiant de clé (47 E2).
-  if (/^\x1a\x45\xdf\xa3/.test(s) && /\x50\x35[\s\S]{1,40}\x47\xe2/.test(s)) { p.level = 'drm'; push(p.schemes, 'Chiffrement WebM (AES-CTR)'); }
+  // WebM: ContentEncryption (50 35) followed by the key identifier (47 E2).
+  if (/^\x1a\x45\xdf\xa3/.test(s) && /\x50\x35[\s\S]{1,40}\x47\xe2/.test(s)) { p.level = 'drm'; push(p.schemes, 'WebM encryption (AES-CTR)'); }
   return p;
 }
 
-// ---------- 3. Réseau et validité du lien ----------
+// ---------- 3. Network and link validity ----------
 const NAMES = 'exp|expires?|expiry|expiration|expires_at|token_expires|deadline|validto|valid_to|endtime|e|ttl';
 const plausible = (n) => n > 1.4e9 && n < 4.1e9;
-/** Date limite écrite dans une adresse signée : { at (ms), expired } ou null. */
+/** Deadline written in a signed address: { at (ms), expired } or null. */
 export function linkLife(url, now = Date.now()) {
   let u;
   try { u = new URL(url); } catch { return null; }
   const found = [], q = u.searchParams, add = (sec) => { if (plausible(sec)) found.push(sec * 1000); };
   let all = u.href;
-  try { all = decodeURIComponent(all); } catch { /* adresse lue telle quelle */ }
+  try { all = decodeURIComponent(all); } catch { /* address read as is */ }
   for (const m of all.matchAll(new RegExp(`[?&~/;,=](?:${NAMES})=(\\d{10})(\\d{3})?(?!\\d)`, 'gi'))) add(+m[1]);
   const d = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(q.get('X-Amz-Date') || q.get('X-Goog-Date') || ''), life = +(q.get('X-Amz-Expires') || q.get('X-Goog-Expires') || 0);
   if (d && life) add(Date.UTC(d[1], d[2] - 1, d[3], d[4], d[5], d[6]) / 1000 + life);
   const json = (s) => { try { return JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/').replace(/~/g, '/'))); } catch { return null; } };
   const pol = q.get('Policy');
-  if (pol) { let t = ''; try { t = atob(pol.replace(/-/g, '+').replace(/_/g, '=').replace(/~/g, '/')); } catch { /* illisible */ } const m = /DateLessThan[^\d]*(\d{10})/.exec(t); if (m) add(+m[1]); }
+  if (pol) { let t = ''; try { t = atob(pol.replace(/-/g, '+').replace(/_/g, '=').replace(/~/g, '/')); } catch { /* unreadable */ } const m = /DateLessThan[^\d]*(\d{10})/.exec(t); if (m) add(+m[1]); }
   for (const m of all.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\./g)) { const j = json(m[1]); if (j && j.exp) add(+j.exp); }
   if (!found.length) return null;
   const at = Math.min(...found);
   return { at, expired: at <= now };
 }
-export const span = (ms) => { const m = Math.round(Math.abs(ms) / 60000); return m < 1 ? 'moins d\'une minute' : m < 90 ? m + ' min' : m < 2880 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' jours'; };
+export const span = (ms) => { const m = Math.round(Math.abs(ms) / 60000); return m < 1 ? 'less than a minute' : m < 90 ? m + ' min' : m < 2880 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' days'; };
 
-const STATUS = { 400: 'demande refusée', 401: 'connexion requise', 402: 'paiement requis', 403: 'accès refusé', 404: 'introuvable', 407: 'proxy à authentifier', 410: 'supprimée', 416: 'plage refusée', 429: 'trop de demandes', 451: 'bloquée pour raison légale', 500: 'erreur du serveur', 502: 'passerelle en panne', 503: 'serveur occupé', 504: 'serveur trop lent' };
-export const statusText = (s) => (s ? `${s}${STATUS[s] ? ' : ' + STATUS[s] : ''}` : 'aucune réponse');
+const STATUS = { 400: 'request refused', 401: 'login required', 402: 'payment required', 403: 'access refused', 404: 'not found', 407: 'proxy authentication required', 410: 'deleted', 416: 'range refused', 429: 'too many requests', 451: 'blocked for legal reasons', 500: 'server error', 502: 'gateway down', 503: 'server busy', 504: 'server too slow' };
+export const statusText = (s) => (s ? `${s}${STATUS[s] ? ': ' + STATUS[s] : ''}` : 'no response');
 
-// ---------- 5. Explication ----------
-const ASK = 'Demande le fichier à l\'auteur ou à l\'éditeur du site : beaucoup le fournissent sur demande.';
+// ---------- 5. Explanation ----------
+const ASK = 'Ask the author or publisher of the site for the file: many provide it on request.';
 const APPS = {
-  YouTube: ['YouTube Premium permet de garder les vidéos hors ligne dans l\'application.', 'Pour tes propres vidéos : YouTube Studio, puis « Télécharger ».'],
-  Spotify: ['Spotify Premium permet l\'écoute hors connexion dans l\'application.'],
-  'Apple TV': ['L\'application Apple TV propose le téléchargement des titres achetés ou inclus dans l\'abonnement.'],
+  YouTube: ['YouTube Premium lets you keep videos offline in the app.', 'For your own videos: YouTube Studio, then "Download".'],
+  Spotify: ['Spotify Premium allows offline listening in the app.'],
+  'Apple TV': ['The Apple TV app offers downloads of titles you bought or that your subscription includes.'],
 };
-const appOf = (s) => APPS[s] || [`Vérifie si l'application ${s} propose le visionnage hors connexion avec ton abonnement.`];
-const RELOAD = 'Recharge la page de la vidéo, lance la lecture, puis relance la recherche.';
+const appOf = (s) => APPS[s] || [`Check whether the ${s} app offers offline viewing with your subscription.`];
+const RELOAD = 'Reload the video\'s page, start playback, then search again.';
 
 /**
- * Cause principale et solutions. f : { service, format, protection, pageLocked, live, probes: [{ what, status, error, retryAfter, life }] }.
- * Renvoie { code, blocked, title, why, todo: [texte] }.
+ * Main cause and solutions. f: { service, format, protection, pageLocked, live, probes: [{ what, status, error, retryAfter, life }] }.
+ * Returns { code, blocked, title, why, todo: [text] }.
  */
 export function explain(f, now = Date.now()) {
   const r = (code, title, why, todo, blocked = true) => ({ code, blocked, title, why, todo });
   const p = f.protection || blank();
-  if (f.service) return r('service', `${f.service} ne permet pas le téléchargement`, 'Ses conditions l\'interdisent, ou ses vidéos sont verrouillées. L\'outil ne les propose pas.', appOf(f.service));
+  if (f.service) return r('service', `${f.service} does not allow downloads`, 'Its terms forbid it, or its videos are locked. The tool does not offer them.', appOf(f.service));
   if (p.level === 'drm' || f.pageLocked) {
-    const names = p.systems.filter((s) => !/non répertorié/.test(s));
-    return r('drm', 'Vidéo protégée par un verrou numérique (DRM)', `${names.length ? 'Protection repérée : ' + names.join(', ') + '. ' : ''}La vidéo est chiffrée et seul un lecteur agréé peut demander l'autorisation de l'afficher. Les morceaux téléchargés seraient illisibles, et lever ce verrou est interdit par la loi dans de nombreux pays.`, ['Cherche un bouton « Télécharger » ou « Hors connexion » dans l\'application officielle du service.', 'Regarde si le titre se vend ou se loue ailleurs, en fichier ou en disque.', ASK]);
+    const names = p.systems.filter((s) => !/Unlisted/.test(s));
+    return r('drm', 'Video protected by a digital lock (DRM)', `${names.length ? 'Protection found: ' + names.join(', ') + '. ' : ''}The video is encrypted and only an approved player can ask for permission to show it. The downloaded segments would be unreadable, and removing this lock is illegal in many countries.`, ['Look for a "Download" or "Offline" button in the service\'s official app.', 'See whether the title is sold or rented elsewhere, as a file or on disc.', ASK]);
   }
-  if (p.level === 'aes') return r('aes', 'Flux chiffré par le site', `Méthode repérée : ${p.methods.join(', ') || 'AES'}. Ce n'est pas un DRM complet, mais le site a choisi de chiffrer sa vidéo. L'outil respecte ce choix et ne la déchiffre pas.`, ['Cherche un bouton de téléchargement prévu par le site (cours en ligne, replay…).', ASK]);
+  if (p.level === 'aes') return r('aes', 'Stream encrypted by the site', `Method found: ${p.methods.join(', ') || 'AES'}. This is not full DRM, but the site chose to encrypt its video. The tool respects that choice and does not decrypt it.`, ['Look for a download button provided by the site (online course, replay…).', ASK]);
   const soon = f.probes.map((x) => x.life).find((l) => l && !l.expired && l.at - now < 15 * 60000);
   const bad = f.probes.find((x) => x.failed || x.status >= 400 || x.error), life = (bad && bad.life) || null;
   if (bad) {
     const s = bad.status, on = ` (${bad.what})`;
-    if (life && life.expired && [400, 401, 403, 404, 410].includes(s)) return r('expired', 'Le lien de la vidéo a expiré', `Ce lien n'était valable que pour un temps limité. Il a expiré il y a ${span(now - life.at)}.`, [RELOAD + ' Un lien neuf sera créé.', 'Lance le téléchargement tout de suite après : certains liens ne durent que quelques minutes.']);
-    if (s === 401) return r('auth', 'Il faut être connecté', `Le serveur demande une connexion${on}.`, ['Connecte-toi au site dans cet onglet.', RELOAD]);
-    if (s === 402) return r('paid', 'Accès payant', `Le serveur demande un paiement ou un abonnement${on}.`, ['Vérifie que ton abonnement donne accès à cette vidéo.', RELOAD]);
-    if (s === 403) return r('forbidden', 'Le serveur refuse l\'accès', `La vidéo existe, mais le serveur ne veut pas la donner${on}. Causes habituelles : lien périmé ou réservé à ta session, vidéo non disponible dans ton pays, ou compte sans les droits.`, ['Vérifie que la vidéo se lit bien dans la page.', RELOAD, 'Si elle ne se lit pas non plus dans la page, vois avec le site : le blocage vient de lui.']);
-    if (s === 404 || s === 410) return r('gone', 'La vidéo n\'est plus à cette adresse', s === 410 ? `Le site l'a supprimée${on}.` : `Elle a été déplacée ou supprimée${on}.`, [RELOAD, 'Si elle a disparu du site, contacte l\'auteur.']);
-    if (s === 429) return r('busy', 'Trop de demandes en peu de temps', `Le site limite le nombre de demandes${on}.${bad.retryAfter ? ` Il demande d'attendre ${span(bad.retryAfter * 1000)}.` : ''}`, [bad.retryAfter ? `Réessaie dans ${span(bad.retryAfter * 1000)}.` : 'Attends quelques minutes, puis réessaie.', 'Ne lance qu\'un téléchargement à la fois sur ce site.']);
-    if (s === 451) return r('legal', 'Vidéo bloquée pour une raison légale', `Le serveur l'indique lui-même${on}.`, ['Cherche un diffuseur officiel dans ton pays.']);
-    if (s >= 500) return r('server', 'Le serveur est en panne ou surchargé', `Erreur ${s}${on}. Le problème vient du site, pas de toi.`, ['Réessaie dans quelques minutes.']);
-    if (s) return r('http', 'Le serveur refuse la demande', `Réponse ${statusText(s)}${on}.`, [RELOAD]);
-    return r('network', 'Aucune réponse du serveur', `${bad.error ? bad.error + ' ' : ''}Connexion coupée, adresse inexistante, ou demande bloquée par un pare-feu ou un bloqueur de publicité.`, ['Vérifie ta connexion et que la vidéo se lit dans la page.', 'Mets en pause ton bloqueur sur ce site, puis réessaie.']);
+    if (life && life.expired && [400, 401, 403, 404, 410].includes(s)) return r('expired', 'The video link has expired', `This link was only valid for a limited time. It expired ${span(now - life.at)} ago.`, [RELOAD + ' A fresh link will be created.', 'Start the download right after: some links only last a few minutes.']);
+    if (s === 401) return r('auth', 'You need to be logged in', `The server asks for a login${on}.`, ['Log in to the site in this tab.', RELOAD]);
+    if (s === 402) return r('paid', 'Paid access', `The server asks for a payment or a subscription${on}.`, ['Check that your subscription includes this video.', RELOAD]);
+    if (s === 403) return r('forbidden', 'The server refuses access', `The video exists, but the server will not serve it${on}. Usual causes: a link that expired or is tied to your session, a video not available in your country, or an account without the rights.`, ['Check that the video plays on the page.', RELOAD, 'If it does not play on the page either, contact the site: the block comes from them.']);
+    if (s === 404 || s === 410) return r('gone', 'The video is no longer at this address', s === 410 ? `The site deleted it${on}.` : `It was moved or deleted${on}.`, [RELOAD, 'If it has disappeared from the site, contact the author.']);
+    if (s === 429) return r('busy', 'Too many requests in a short time', `The site limits the number of requests${on}.${bad.retryAfter ? ` It asks to wait ${span(bad.retryAfter * 1000)}.` : ''}`, [bad.retryAfter ? `Try again in ${span(bad.retryAfter * 1000)}.` : 'Wait a few minutes, then try again.', 'Run only one download at a time on this site.']);
+    if (s === 451) return r('legal', 'Video blocked for a legal reason', `The server says so itself${on}.`, ['Look for an official broadcaster in your country.']);
+    if (s >= 500) return r('server', 'The server is down or overloaded', `Error ${s}${on}. The problem comes from the site, not from you.`, ['Try again in a few minutes.']);
+    if (s) return r('http', 'The server refuses the request', `Response ${statusText(s)}${on}.`, [RELOAD]);
+    return r('network', 'No response from the server', `${bad.error ? bad.error + ' ' : ''}Connection lost, address that does not exist, or request blocked by a firewall or an ad blocker.`, ['Check your connection and that the video plays on the page.', 'Pause your blocker on this site, then try again.']);
   }
-  if (f.live) return r('live', 'C\'est un direct', 'Un direct n\'a pas de fin : il n\'y a pas encore de fichier complet à télécharger.', ['Enregistre l\'onglet avec Captures, onglet Vidéo.', 'Attends le replay, s\'il est prévu.']);
-  if (['html', 'json', 'empty', 'vtt'].includes(f.format)) return r('notvideo', 'Cette adresse ne mène pas à une vidéo', `Le serveur a répondu : ${formatName(f.format).toLowerCase()}. C'est souvent une page de connexion ou d'erreur envoyée à la place de la vidéo.`, ['Vérifie que tu es connecté au site.', RELOAD]);
-  if (['unknown', 'flv', 'mkv'].includes(f.format)) return r('format', 'Format peu courant', `Format repéré : ${formatName(f.format)}. Le fichier peut être téléchargé, mais ne se lira pas partout.`, ['Ouvre-le avec VLC.'], false);
-  return r('ok', 'Rien ne bloque le téléchargement', 'Le serveur répond, le format est connu et aucune protection n\'a été repérée.', soon ? [`Le lien expire dans ${span(soon.at - now)} : télécharge sans attendre.`] : [], false);
+  if (f.live) return r('live', 'This is a live stream', 'A live stream has no end: there is no complete file to download yet.', ['Record the tab with Capture, Video tab.', 'Wait for the replay, if there is one.']);
+  if (['html', 'json', 'empty', 'vtt'].includes(f.format)) return r('notvideo', 'This address does not lead to a video', `The server replied: ${formatName(f.format).toLowerCase()}. It is often a login or error page sent instead of the video.`, ['Check that you are logged in to the site.', RELOAD]);
+  if (['unknown', 'flv', 'mkv'].includes(f.format)) return r('format', 'Uncommon format', `Format found: ${formatName(f.format)}. The file can be downloaded, but will not play everywhere.`, ['Open it with VLC.'], false);
+  return r('ok', 'Nothing is blocking the download', 'The server responds, the format is known and no protection was found.', soon ? [`The link expires in ${span(soon.at - now)}: download without delay.`] : [], false);
 }
 
-// ---------- Examen complet ----------
+// ---------- Full examination ----------
 /**
- * Interroge l'adresse, puis la première qualité et le premier morceau d'un flux. net.sample(url, n) -> { bytes, type, status, via }.
- * Ne lit que le début de chaque fichier. Les clés annoncées par un flux ne sont jamais demandées.
+ * Queries the address, then the first quality and the first segment of a stream. net.sample(url, n) -> { bytes, type, status, via }.
+ * Reads only the start of each file. Keys announced by a stream are never requested.
  */
 export async function diagnose(item, net, { service = '', pageLocked = false, Parser = globalThis.DOMParser, now = Date.now() } = {}) {
   const f = { url: item.url, service, pageLocked, format: '', type: '', live: false, duration: item.duration || 0, protection: blank(), probes: [] };
@@ -173,7 +173,7 @@ export async function diagnose(item, net, { service = '', pageLocked = false, Pa
     f.probes.push(p);
     try { const r = await net.sample(url, n); Object.assign(p, { status: r.status || 200, type: r.type, via: r.via || '' }); return r.bytes; } catch (e) { Object.assign(p, { failed: true, status: e.status || 0, error: e.status ? '' : e.message, retryAfter: e.retryAfter || 0 }); return null; } finally { p.ms = Date.now() - t0; }
   };
-  const b = await probe('adresse principale', item.url, 2e6);
+  const b = await probe('main address', item.url, 2e6);
   if (!b) return done();
   f.format = detectFormat(b);
   f.type = f.probes[0].type;
@@ -186,7 +186,7 @@ export async function diagnose(item, net, { service = '', pageLocked = false, Pa
       if (isMaster(t)) {
         const m = parseMaster(t, base), v = m.videos[0] || m.audios[0];
         if (!v) { f.format = 'empty'; return done(); }
-        const x = await probe('liste d\'une qualité', v.url, 2e6);
+        const x = await probe('playlist of one quality', v.url, 2e6);
         if (!x) return done();
         t = new TextDecoder().decode(x);
         base = v.url;
@@ -199,31 +199,31 @@ export async function diagnose(item, net, { service = '', pageLocked = false, Pa
       const m = parseMpd(text(), item.url, Parser), v = m.videos[0] || m.audios[0];
       f.live = m.live; f.duration = m.duration; seg = v && v.segments[0];
     } else f.protection = fileProtection(b);
-  } catch (e) { f.probes.push({ what: 'lecture de la liste', url: item.url, status: 0, error: e.message, life: null, retryAfter: 0, via: '', ms: 0 }); return done(); }
-  // Liste valide mais sans aucun morceau.
+  } catch (e) { f.probes.push({ what: 'reading the playlist', url: item.url, status: 0, error: e.message, life: null, retryAfter: 0, via: '', ms: 0 }); return done(); }
+  // Valid list but without any segment.
   if (!seg && !f.live && ['hls', 'dash'].includes(f.format)) f.format = 'empty';
   if (seg) {
-    if (seg.init) { const i = await probe('réglages de la vidéo', seg.init.url); if (i) f.protection = mergeProtection(f.protection, fileProtection(i)); }
-    const s = await probe('premier morceau', seg.url);
+    if (seg.init) { const i = await probe('video settings', seg.init.url); if (i) f.protection = mergeProtection(f.protection, fileProtection(i)); }
+    const s = await probe('first segment', seg.url);
     if (s) { f.piece = detectFormat(s); f.protection = mergeProtection(f.protection, /^f?mp4$|webm/.test(f.piece) ? fileProtection(s) : null); }
   }
   return done();
 }
 
-/** Adresse sans ses paramètres : ils contiennent souvent un jeton personnel. */
+/** Address without its parameters: they often contain a personal token. */
 export const safeUrl = (url) => { try { const u = new URL(url); return u.origin + u.pathname.split('/').map((s) => (/[=~]|^[\w-]{40,}$|^eyJ/.test(s) ? '…' : s)).join('/') + (u.search ? '?…' : ''); } catch { return ''; } };
 export function facts(d, now = d.at) {
-  const p = d.protection, life = d.probes.map((x) => x.life).find(Boolean), lvl = { none: d.pageLocked ? 'Verrou détecté dans le lecteur' : 'Aucune repérée', aes: 'Chiffrement simple', drm: 'DRM' }[p.level];
+  const p = d.protection, life = d.probes.map((x) => x.life).find(Boolean), lvl = { none: d.pageLocked ? 'Lock detected in the player' : 'None found', aes: 'Simple encryption', drm: 'DRM' }[p.level];
   return [
-    d.format ? ['Format', formatName(d.format) + (d.piece ? ' · morceaux : ' + formatName(d.piece) : '')] : null,
-    ['Protection', d.format || d.pageLocked ? lvl : 'Non vérifiée'],
-    p.systems.length ? ['Système', p.systems.join(', ')] : null,
-    p.methods.length || p.schemes.length ? ['Chiffrement', [...p.methods, ...p.schemes].join(', ')] : null,
-    life ? ['Validité du lien', life.expired ? `expiré depuis ${span(now - life.at)}` : `encore ${span(life.at - now)}`] : null,
-    ...d.probes.map((x) => ['Serveur, ' + x.what, (x.status ? (x.status < 400 ? 'répond (' + x.status + ')' : statusText(x.status)) : x.error || 'aucune réponse') + (x.via === 'page' ? ' · lu par la page' : '')]),
+    d.format ? ['Format', formatName(d.format) + (d.piece ? ' · segments: ' + formatName(d.piece) : '')] : null,
+    ['Protection', d.format || d.pageLocked ? lvl : 'Not checked'],
+    p.systems.length ? ['System', p.systems.join(', ')] : null,
+    p.methods.length || p.schemes.length ? ['Encryption', [...p.methods, ...p.schemes].join(', ')] : null,
+    life ? ['Link validity', life.expired ? `expired ${span(now - life.at)} ago` : `${span(life.at - now)} left`] : null,
+    ...d.probes.map((x) => ['Server, ' + x.what, (x.status ? (x.status < 400 ? 'responds (' + x.status + ')' : statusText(x.status)) : x.error || 'no response') + (x.via === 'page' ? ' · read by the page' : '')]),
   ].filter(Boolean);
 }
 export function toText(d) {
   const v = d.verdict;
-  return [`Diagnostic vidéo, ${new Date(d.at).toLocaleString('fr-FR')}`, safeUrl(d.url), '', v.title, v.why, ...(v.todo.length ? ['', 'Que faire :', ...v.todo.map((t) => '- ' + t)] : []), '', ...facts(d).map(([k, x]) => `${k} : ${x}`)].filter((l, i) => l || i > 1).join('\n');
+  return [`Video diagnosis, ${new Date(d.at).toLocaleString('en-GB')}`, safeUrl(d.url), '', v.title, v.why, ...(v.todo.length ? ['', 'What to do:', ...v.todo.map((t) => '- ' + t)] : []), '', ...facts(d).map(([k, x]) => `${k}: ${x}`)].filter((l, i) => l || i > 1).join('\n');
 }

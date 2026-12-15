@@ -1,10 +1,10 @@
-// Comparaison de textes ligne à ligne (plus longue sous-séquence commune).
+// Line-by-line text comparison (longest common subsequence).
 const MAX_LINES = 3000;
 
 export function lineDiff(a, b, { ignoreWhitespace = false, ignoreCase = false } = {}) {
   const A = a.split('\n');
   const B = b.split('\n');
-  if (A.length > MAX_LINES || B.length > MAX_LINES) throw new Error(`Textes trop longs : ${MAX_LINES} lignes maximum de chaque côté.`);
+  if (A.length > MAX_LINES || B.length > MAX_LINES) throw new Error(`Texts too long: ${MAX_LINES} lines at most on each side.`);
   const norm = (s) => {
     let t = s;
     if (ignoreWhitespace) t = t.replace(/\s+/g, ' ').trim();

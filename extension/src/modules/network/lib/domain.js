@@ -1,9 +1,9 @@
-// Normalisation d'un nom de domaine saisi (URL, hôte, majuscules, IDN) et domaine enregistrable.
+// Normalization of a typed domain name (URL, host, capitals, IDN) and registrable domain.
 export { registrableDomain } from '../../traffic/lib/analysis.js';
 
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 
-/** Renvoie l'hôte en minuscules (punycode), ou '' si la saisie n'est pas un nom de domaine. */
+/** Returns the host in lower case (punycode), or '' if the input is not a domain name. */
 export function normalizeDomain(input) {
   let s = String(input || '').trim();
   if (!s) return '';

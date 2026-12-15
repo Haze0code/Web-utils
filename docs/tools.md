@@ -1,0 +1,174 @@
+# Tools in detail
+
+[Back to the README](../README.md)
+
+| Tool | What it does |
+|---|---|
+| Scraper | lists, tables, JSON-LD, microdata, embedded JSON, links, images (CSS backgrounds included), emails; custom selector (CSS / XPath, picked visually, columns of your choice) and pagination by URL pattern ({page}); automatic scrolling (infinite scroll, virtualized lists, inner scrolling areas, "load more"), pagination, normalized columns (numeric prices, ISO dates); CSV / JSON / clipboard export; photos of the results: thumbnails in the table, gallery, viewer (open the photo or the linked page, copy, edit, find in the page), batch or ZIP download with the table |
+| Traffic | request capture through Chrome's debugger (current tab or all tabs): full headers, bodies, timings, redirects, WebSocket, iframes; Requests / Domains (third parties) / Endpoints views; filters, saved filters; copy as cURL / fetch / Python; HAR 1.2 and JSON export with secrets masked; comparison with the previous session, "Simulate in Mock", Server-Sent Events messages |
+| Requests | HTTP call builder (method, params, headers, JSON / text / form body, Bearer / Basic / API key auth), `{{name}}` and dynamic variables, formatted response, history (50), saved requests, cURL import, copy as cURL / fetch / Python, replay from Traffic; environments, response tests (status, time, body, header, JSONPath), comparison with the previous response, import / export of Postman collections and environments |
+| Technologies | more than 100 technologies (CMS, e-commerce, frameworks, libraries, analytics and advertising, consent, server, CDN…) with version, confidence level and evidence; implied technologies; overview of the security headers; CSV / JSON export |
+| Network | DNS (A, AAAA, CNAME, MX, NS, TXT, SOA, CAA), IPs with hosting network (ASN, country, PTR), domain registration (RDAP), SPF / DMARC, certificates and subdomains (Certificate Transparency) with a check of those that answer, points of attention, JSON / CSV export |
+| Audit | company profile from its site: identity (JSON-LD, meta), legal information (SIREN / SIRET / VAT validated by their check digits, RCS, capital, publication director, host), official French registry, contacts and social networks, technical side, domain, checklist, points of attention, Markdown / JSON export |
+| API | understand a site's API from captured traffic: grouped endpoints (learned `/users/{userId}` paths), parameters, request and response schemas deduced from examples, pagination, rate limits, cache, protocols (REST, GraphQL, JSON-RPC, tRPC, SOAP), authentication (Bearer / JWT, API keys, cookies, CSRF); discovery without capture; documentation search (OpenAPI / Swagger, WordPress, OpenID Connect, GraphQL introspection) compared with the real API; export to OpenAPI 3 (JSON / YAML), Postman, TypeScript types, JavaScript client; client code per endpoint (fetch, axios, Python), comparison with the previous capture, light robustness test (GET) |
+| Toolbox | local utilities: JWT (decode, verify HMAC, create), Base64, URL, JSON (format, JSONPath), regex, hashes (MD5, SHA, HMAC, files), dates and timestamps, generators (UUID v4/v7, passwords, tokens), text diff, IPv4/IPv6 CIDR, User-Agent decoder, QR codes; JSON / YAML / CSV conversion, SQL / HTML / XML / CSS formatting, escapes, cron in plain English, HTTP codes, Unix permissions, 2FA codes, SSH and RSA keys, AES encryption, text tools, tracker-free links, test data |
+| Cookies | reading (this page, whole site, third parties, partitioned), classification (session, security, analytics, advertising…), attribute audit (Secure, HttpOnly, SameSite, prefixes, lifetime), JWT decoding, editing, adding, deleting, JSON / cookies.txt import, JSON / cookies.txt / header / curl export, live update |
+| Storage | localStorage and sessionStorage (read, edit, delete, import / export), IndexedDB (databases, tables, samples), Cache API, service workers, quota; tokens and emails spotted |
+| Security | headers (HSTS, CSP analyzed directive by directive, X-Frame-Options…), mixed content, forms, SRI, iframes, secrets exposed in the code (AWS, Stripe, GitHub, Slack, OpenAI…, values masked), vulnerable or outdated libraries, security.txt, score |
+| SEO | title, description, canonical, robots, language, Open Graph, Twitter, hreflang, heading outline, structured data (JSON-LD, missing fields), robots.txt (is this page blocked?), sitemaps, Google and social network previews, score |
+| Performance | carbon footprint per visit (Sustainable Web Design model, rated A+ to F), Core Web Vitals of the visit (LCP, CLS, INP, FCP, TTFB), loading stages, weight by type and third-party share, blocking resources, images too heavy or too large, long tasks, waterfall, CSV export |
+| Accessibility | automatic WCAG checks (alt texts, names, labels, contrast, blocked zoom, headings, ARIA, keyboard, iframes, videos), element outlined in the page, contrast tester |
+| Design | palette, fonts, sizes, weights, line heights, spacing, radii, shadows, CSS variables; token export as CSS, JSON or Tailwind configuration; "Create" part: gradient, shadow, fluid size (clamp), type scale, shades, tried live on an element of the page |
+| Media | player for the page's video or music (title, artist, cover, playback, next track, volume, speed, loop), picture-in-picture; images (srcset, CSS backgrounds, lazy loading), videos, audio, icons, fonts, inline SVG; preview, filters, batch download to Downloads/web-utils, CSV list; current frame of a video |
+| Videos | finds the videos of the page and its frames (files, HLS and DASH streams), choice of quality and language, download to a single MP4 or sound only as M4A, subtitles; reads a .m3u8, .mpd or .mp4 address; diagnosis when a video cannot be downloaded |
+| Image studio | batch conversion to WebP / JPG / PNG, maximum width, height or weight, proportions, manual crop, rotation; full favicon set; 1200 × 630 share image; reading and lossless removal of hidden data (EXIF, GPS); slimmed-down SVG, as PNG, CSS or React component; still frames from a video |
+| Links | inventory (internal, external, subdomains, email, anchors, nofollow), check for broken links and redirects, anchors without a target, links without text, tree, CSV export |
+| Forms | fields and validation rules, filling in with fictional test data, revealing hidden fields, highlighting, "Open in Requests" (request prepared, not sent) |
+| WebSocket / SSE | real-time connections captured by Traffic, live messages, filters by type, likely protocol (Socket.IO, GraphQL, STOMP…), export, console to connect and replay a message |
+| Mock | rules by URL (contains, pattern, regex), method and type: simulated response, blocking, network error, delay, changes to the headers sent, redirect; log and counters; import / export of rules |
+| Capture | visible part, full page or chosen element; annotations (frame, arrow, pencil, text, pixelated masking); dressing up (browser or phone frame, background, rounded corners); PNG, WebP, JPG, PDF or clipboard; video recording of a tab, a window or the screen |
+| Archive | versions of the page or the domain in the Wayback Machine, by year, opening a version, comparing its text with the current page, archiving the current version |
+| Monitor | periodic re-reading of a page (15 min to 1 week), area chosen by selector or in the page, notification and history of changes, alerts to Discord, Slack or any address |
+| Report | Technologies, Security, SEO, Performance and Accessibility in one click, standalone HTML report printable to PDF |
+| Emulation | device (iPhone, Pixel, iPad… or custom), slow network or offline, slowed-down processor, position, language, time zone, dark or light mode, reduced motion, forced colors, print, color-blind or blurred vision, JavaScript off |
+| Site scripts | your CSS added on every load of a site (and its subdomains), ready-to-use examples; your JavaScript through chrome.userScripts (to allow in the extension's details) |
+| Edit page | editable page text, hide elements by clicking, keep only one, find and replace, export of the modified HTML |
+| Overlay | transparent mockup image (opacity, offset, difference mode), column grid and baseline, ruler (size, margins, padding, distances), color picker |
+| Recorder | records clicks, typing, choices and navigation (never passwords), step-by-step replay, step editing, Playwright (JS, Python) and Puppeteer export, saved scenarios |
+| Crawler | walks the site from a page and its sitemap (500 pages at most, at your pace), record per page, global findings (errors, duplicates, titles, slowness, depth…), CSV export and HTML report |
+| Site tree | full map of a site from its sitemap (nested indexes, .gz) and its links; tree by address or by clicks, search, page titles; diagram; pages with errors, orphaned or contradictory; export as web page, PNG, SVG, CSV, text, Markdown, mind map, Mermaid, JSON and a new sitemap.xml |
+| JS code | page scripts, build tool, libraries and versions, API addresses and secrets in the code, exposed source maps (original files, npm packages, ZIP download) |
+| GraphQL | introspection, schema browsing, query generated in one click with its variables, sending, SDL export, handover to Requests |
+| GDPR | consent manager, banner buttons (refusal on the first level), trackers and tracking cookies, legal links, cold test (no cookies, before any choice) |
+| Markdown | main content, whole page or selection as Markdown (headings, lists, tables, code, images, links), with a YAML header |
+| History | how each site's SEO, Security, Performance, Accessibility and GDPR scores change, curves, CSV export |
+| Notes | notes and bookmarks per site, search across all notes, Markdown export |
+| Settings | automatic analysis, backup and restore (merge or replace) of the extension's data |
+
+## Home: drop, paste, favorites
+
+Drop a file or paste some text on the home screen: the extension recognizes the content (image, video, JSON, YAML, CSV, cURL, link, JWT, SQL,
+cron, IP address…) and suggests the right tools, already filled in. The star marks a tool as a favorite; the last five opened stay close at hand.
+
+Tools are grouped by use. **Ctrl+K** opens a command palette from any screen. Shortcut to open the panel: **Alt+Shift+W** (can be changed in chrome://extensions/shortcuts).
+
+## Automatic analysis
+
+An "Analyze automatically" setting is on the home screen, **off by default**. When it is off, the tools that read the page analyze nothing (no page reading, no request): each shows an "Analyze this page" card and waits for a click. When it is on, they start when opened and whenever the active tab or its address changes.
+
+## Where are the problems?
+
+In Security, SEO, Performance, Accessibility, GDPR, JS code, Crawler and Report, each finding that can says **where** it is. The "Where?" button lists the locations: page element (with "Show in the page", which scrolls to it and outlines it in red for a few seconds), file and line number with an excerpt (sensitive values masked), address. A "→" link leads to the tool for digging deeper. Beyond five findings, a filter by severity appears.
+
+Scores are indicative, computed from the findings (critical −15, to fix −6, advice −2).
+
+## Secrets: three levels
+
+- **Critical**: a real server secret that grants access (AWS, Stripe sk_, GitHub, Slack, OpenAI, Anthropic, SendGrid, private key, database connection string, Supabase service_role key). To revoke.
+- **To fix**: hard-coded password or secret, token tied to a user, webhook.
+- **Advice**: public key made for the browser (Google AIza, used by YouTube, Maps or Firebase; Stripe pk_; Mapbox; Sentry DSN; Supabase anon; any "apiKey"). It only needs to be restricted by site in the provider's console.
+
+Values are never displayed in full, neither in the panel nor in the reports. Exports from Cookies, Storage and Settings do contain the real values.
+
+## Scraper: good to know
+
+- **Scrolling**: on by default for lists and tables. The panel scrolls the page and each inner scrolling area, reads the rows at every step (essential for virtualized lists, which remove from the DOM what leaves the screen), clicks "load more" while it works, then puts the page back. Maximum duration can be set (60 s by default); "Stop" interrupts cleanly.
+- **Images**: `<img>` (lazy-load, `srcset`, `<picture>`), video posters and CSS background images (`background-image`, `data-bg`).
+- **Columns**: named after their content (`price`, `date`, `title`, `rating`, `availability`, `booking_url`…). Links repeated in a card are merged; rare columns are offered but unchecked.
+- **Normalized columns** (option): `price_value` and `price_currency` ("From $1,299.90" → 1299.9 USD), `date_start`, `date_end`, `date_time` ("March 3-5, 2026" → 2026-03-03 / 2026-03-05). French and English dates and prices are recognized. Without a year in the text, the date stays `MM-DD`: the year is not guessed. In `01/02/2026`, the day is read first. Original values are kept.
+
+## Photos: good to know
+
+- Images are read by the panel; if the site refuses, the open page reads them instead. The real file type decides the extension.
+- "Original version" tries the address without the size written in it (WordPress, Shopify, Cloudinary, Wikimedia, Next.js, w / h parameters). If that fails, the displayed image is kept. A signed address is never changed.
+- The Scraper's ZIP contains the table as CSV, with the image file name next to each row.
+- EXIF removal: the pixels and the color profile do not change. The orientation is kept, otherwise the photo would show on its side.
+- Animated GIF: only the first frame is converted. Chrome cannot create AVIF.
+
+## Site tree: good to know
+
+- "Quick" only reads the sitemap (50,000 addresses at most); without a sitemap, it follows the links of 40 pages. "Full" visits the pages, 200 by default and 2,000 at most, one request per page.
+- `/a`, `/a/` and variants with trackers (`utm_`…) count as a single page. Subdomains are listed separately.
+- "By clicks" places each page under the first one that leads to it from the start. Links added by JavaScript after loading are not seen.
+- Orphan pages are only reported if the whole site was visited.
+
+## Videos: good to know
+
+- Image and sound are copied as is, without re-encoding: fast and lossless. The assembler (`modules/videos/lib`) reads MPEG-TS (H.264, AAC) and fragmented MP4, and writes a classic MP4. A rare format is kept as `.ts`, which VLC can read.
+- Segments go through a temporary file of the extension, deleted at the end: a video of several GB does not fill up the memory. The panel must stay open until the end.
+- Not supported: encrypted or DRM-protected videos, live streams, and services that forbid downloading (YouTube, Netflix, Prime Video, Disney+…).
+- A stream is only found once the player has requested it: start playback, then search again.
+
+### Diagnosis
+
+It runs on its own when a video is unreadable, protected or live, and on request.
+
+- **Format**: read from the first bytes, because the extension and the announced type are sometimes wrong.
+- **Protection**: keys in HLS lists, `ContentProtection` in DASH streams, `pssh` and `schm` boxes in files. Named systems: Widevine, PlayReady, FairPlay, Clear Key, Primetime, Marlin, Verimatrix, WisePlay.
+- **Network**: 401, 402, 403, 404, 410, 429 (with the requested delay), 451, 5xx, no response, page sent instead of the video.
+- **Expired link**: deadline read in the address (simple parameter, Akamai, Amazon S3, CloudFront, JWT).
+- The tool observes and explains. It requests no key or license and does not try to lift a protection. The copied report contains neither tokens nor address parameters.
+
+## Capture, emulation and recording: good to know
+
+- **Shared debugger**: Traffic, Mock, Emulation and Capture (full page, element) go through a single attach point (`background/debug-hub.js`); Chrome shows its "debugging" banner while one of them is active. DevTools open on the tab prevents the attach.
+- **Video recording** uses Chrome's sharing picker: no extra permission. Closing the panel stops it and loses the video.
+- **Picture-in-picture** requires a gesture in the page; the extension goes through the debugger (banner shown for a moment).
+- **Mock** acts at the request stage (real responses are not modified) and stops if the service worker restarts; reload the page after turning it on.
+- **Context menu**: copy an element's CSS selector, capture it, scrape the table or list under the cursor, open a link in Requests. A small content script only remembers the element of the last right click.
+
+## API module: good to know
+
+- **Three sources**: the traffic captured by the Traffic module (the richest: only it gives the bodies, hence the schemas), the page analysis (calls already made, API addresses found in the code: unconfirmed) and the documentation search.
+- **Schemas are deduced from examples**: a field seen once may be optional, an enumeration rests on a few values. The exported OpenAPI describes what was seen, not the whole API.
+- **Documentation search, after consent**: about twenty GET requests without cookies to the analyzed site (`/openapi.json`, `/swagger.json`, `/v3/api-docs`…) and, for GraphQL, a read query `{ __typename }` then an introspection. No fuzzing, no authentication bypass.
+- **Robustness test**: 12 GET variants at most, only to be used on a site you are allowed to test.
+- **No secret exported**: tokens, passwords, cookies, keys and JWTs are masked in the examples, schemas, Postman collections and OpenAPI.
+
+## Traffic and Requests: good to know
+
+- Traffic uses `chrome.debugger`. Closing Chrome's banner pauses the capture.
+- Data stays in IndexedDB on your machine; retention: 10,000 requests per session, 3 sessions.
+- Bodies are only kept for text types, up to 1 MB. Exports mask cookies, tokens and API keys by default, but not secrets inside a body.
+- Requests sends calls from the panel with the extension's host permission: CORS does not apply.
+- `fetch` forbids some headers (Cookie, Origin, Referer, User-Agent, Sec-*): they are ignored and the panel says so. `Set-Cookie` headers cannot be read.
+- History and saved requests, credentials included, are stored unencrypted in `chrome.storage.local`. Response bodies are not kept.
+
+## Toolbox: good to know
+
+- Everything happens in the panel: no network request, nothing is sent or saved (only the last opened tool is remembered).
+- Decoding a JWT is not verifying it: the signature is only checked for HS256, HS384 and HS512, with the secret you enter.
+- Regexes run in a Worker with a 1.5 s limit: a pattern with catastrophic backtracking is interrupted instead of freezing the panel.
+- MD5 and SHA-1 are for compatibility only.
+- Ed25519 keys need Chrome 137; before that, use SSH RSA. Neither keys, 2FA secrets nor passwords are saved.
+- `.wuenc` files: "WUE1", salt (16 bytes), vector (12), then AES-256-GCM. Key derived from the password with PBKDF2-SHA-256, 600,000 rounds.
+- YAML reader: common use (anchors, blocks, inline lists). Custom tags and complex keys are refused with the line number.
+- JSONPath covers the common subset (`$ . .. [] * [a,b] [i:j:k] [?()]` with comparisons, `&&`, `||`, `!`); no script functions.
+
+## Audit module: good to know
+
+- The company registry is the French one: foreign sites will have no registry record.
+- It downloads up to 5 pages of the site (legal notice, contact, about, terms) and probes `robots.txt`, the sitemap and `security.txt`, without cookies.
+- After consent, it queries `recherche-entreprises.api.gouv.fr` with the SIREN found on the site, plus the Network module's services with the domain name.
+- A number is only kept if it is valid; invalid numbers are reported.
+- Points of attention are automatic findings to check: this is not legal advice.
+- The profile may name the directors published in the registry: use it in compliance with the GDPR.
+
+## Network module: good to know
+
+- A browser can neither send DNS queries nor read a TLS certificate: the module queries public services. **The domain name** (never the full URL or the cookies) is sent to Cloudflare DNS (Google DNS as a backup), crt.sh and rdap.org. A consent screen appears on first use; consent can be withdrawn.
+- The certificates shown are those issued for the domain, not necessarily the one served right now. crt.sh is often slow or overloaded.
+- Subdomains come from certificates: those without a public certificate do not appear, and some listed names may no longer exist.
+
+## Technologies module: good to know
+
+- The analysis reads the tab's code and global variables and sends one request to the page's URL, without cookies, to read the server headers.
+- The fingerprint database is in `extension/src/modules/tech/lib/techs.js`: adding a technology = adding an entry.
+- HttpOnly cookies and `Set-Cookie` are not visible: some server-side detections may be missing.
+
+## Other requests sent
+
+- **Archive** only queries archive.org after a click.
+- **Security** and **SEO** read the site's scripts, /.well-known/security.txt, /robots.txt and the sitemap, without cookies.
+- **Links** sends one request per checked link (400 at most); **Crawler** one per page, without cookies by default. Only explore sites you are allowed to analyze.
+- **Monitor** reads the page without cookies and without running its JavaScript: choose an area present in the HTML.

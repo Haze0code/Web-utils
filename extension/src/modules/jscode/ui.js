@@ -1,5 +1,5 @@
-// Module Code JS : bundles (taille, outil de construction, bibliothèques), adresses d'API et secrets dans le code,
-// source maps exposées (fichiers d'origine, paquets npm, téléchargement).
+// JS code module: bundles (size, build tool, libraries), API addresses and secrets in the code,
+// exposed source maps (original files, npm packages, download).
 import { h, clear } from '../../core/dom.js';
 import { hostOf } from '../../core/page.js';
 import { download, fileStem } from '../../core/export.js';
@@ -23,28 +23,28 @@ async function analyse(tab, onStep) {
   const bundles = [], endpoints = new Map(), secrets = [], maps = [];
   let i = 0;
   for (const s of ext.slice(0, MAX_SCRIPTS)) {
-    onStep(`Lecture des scripts ${++i} / ${Math.min(ext.length, MAX_SCRIPTS)}`);
+    onStep(`Reading scripts ${++i} / ${Math.min(ext.length, MAX_SCRIPTS)}`);
     const first = site(s.src) === me;
     let text = '', headers = {}, error = '';
     try {
       const r = await fetch(s.src, { credentials: 'omit' });
       headers = Object.fromEntries([...r.headers.entries()].map(([k, v]) => [k.toLowerCase(), v]));
       text = (await r.text()).slice(0, MAX_BYTES);
-    } catch (e) { error = 'illisible'; }
+    } catch (e) { error = 'unreadable'; }
     const info = analyzeBundle(text, s.src);
     const b = { ...s, ...info, firstParty: first, error, map: null };
     if (text) {
       for (const ep of scanSource(text, tab.url)) if (!endpoints.has(ep.url)) endpoints.set(ep.url, { ...ep, from: s.src });
       for (const x of scanSecrets(text, s.src)) secrets.push(x);
-      // Source map : déclarée (tous les scripts) ou devinée (scripts du site seulement).
+      // Source map: declared (all scripts) or guessed (the site's scripts only).
       const where = mapUrlFor(s.src, info, headers);
       if (where.declared || where.inline || first) {
         try {
           let raw = '';
           if (where.inline) raw = where.url;
           else { const r = await fetch(where.url, { credentials: 'omit' }); if (r.ok && !/html/.test(r.headers.get('content-type') || '')) raw = (await r.text()).slice(0, MAX_MAP); }
-          if (raw) { const m = readMap(raw); const f = mapFiles(m); b.map = { url: where.inline ? '(dans le script)' : where.url, guessed: !!where.guessed, ...f }; maps.push({ script: s.src, ...b.map }); }
-        } catch { /* pas de source map lisible */ }
+          if (raw) { const m = readMap(raw); const f = mapFiles(m); b.map = { url: where.inline ? '(in the script)' : where.url, guessed: !!where.guessed, ...f }; maps.push({ script: s.src, ...b.map }); }
+        } catch { /* no readable source map */ }
       }
     }
     bundles.push(b);
@@ -53,13 +53,13 @@ async function analyse(tab, onStep) {
   for (const b of bundles) for (const l of b.libs) { const k = l.name; const cur = libs.get(k) || { name: k, versions: new Set(), files: 0 }; if (l.version) cur.versions.add(l.version); cur.files++; libs.set(k, cur); }
   const f = [];
   const exposed = maps.filter((m) => m.withContent);
-  if (exposed.length) f.push({ sev: 'warn', title: `${exposed.length} source map(s) publique(s) avec le code d'origine`, where: exposed.map((m) => ({ url: m.url, label: m.own.length + ' fichier(s) du projet' })), fix: 'Ne pas publier les fichiers .map en production (ou les réserver à l\'outil de suivi d\'erreurs).' });
-  else if (maps.length) f.push({ sev: 'info', title: `${maps.length} source map(s) publique(s) (sans le contenu des fichiers)`, where: maps.map((m) => ({ url: m.url })) });
+  if (exposed.length) f.push({ sev: 'warn', title: `${exposed.length} public source map(s) with the original code`, where: exposed.map((m) => ({ url: m.url, label: m.own.length + ' project file(s)' })), fix: 'Do not publish .map files in production (or restrict them to your error tracking tool).' });
+  else if (maps.length) f.push({ sev: 'info', title: `${maps.length} public source map(s) (without file contents)`, where: maps.map((m) => ({ url: m.url })) });
   const groups = new Map();
   for (const s of secrets) { const k = s.sev + '|' + s.label; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
   for (const xs of groups.values()) f.push({ sev: xs[0].sev, title: xs[0].label + (xs.length > 1 ? ' (' + xs.length + ')' : ''), detail: xs[0].why || '', where: xs.map((s) => ({ url: s.source, line: s.line, code: s.snippet })) });
   const big = bundles.filter((b) => (b.decoded || b.size) > 1_000_000);
-  if (big.length) f.push({ sev: 'info', title: `${big.length} fichier(s) JavaScript de plus de 1 Mo`, where: big.map((b) => ({ url: b.src, label: fmtBytes(b.decoded || b.size) })), fix: 'Découper le code (chargement à la demande).' });
+  if (big.length) f.push({ sev: 'info', title: `${big.length} JavaScript file(s) over 1 MB`, where: big.map((b) => ({ url: b.src, label: fmtBytes(b.decoded || b.size) })), fix: 'Split the code (load on demand).' });
   const total = bundles.reduce((n, b) => n + (b.decoded || b.size || 0), 0);
   return { url: tab.url, host: hostOf(tab.url), page, bundles, endpoints: [...endpoints.values()], maps, libs: [...libs.values()].map((l) => ({ ...l, versions: [...l.versions] })).sort((a, b) => b.files - a.files), findings: f.sort(sevOrder), total, skipped: Math.max(0, ext.length - MAX_SCRIPTS), inline: page.scripts.filter((s) => s.inline) };
 }
@@ -68,44 +68,44 @@ export function mount(root, ctx) {
   const ui = { view: 'bundles', open: null, file: null };
   const tool = pageTool(root, ctx, {
     cls: 'jscode',
-    label: 'Analyser le code JavaScript',
+    label: 'Analyze the JavaScript code',
     collect: (tab) => analyse(tab, (msg) => { const n = root.querySelector('.notice'); if (n) n.lastChild.textContent = msg + '…'; }),
     render(body, d) {
-      add(body, statsRow(stat(d.bundles.length, 'scripts'), stat(fmtBytes(d.total), 'au total'), stat(d.maps.length, 'source maps'), stat(d.endpoints.length, 'adresses')));
-      if (d.skipped) add(body, small(`${d.skipped} script(s) au-delà de ${MAX_SCRIPTS} non analysés.`));
-      add(body, seg([['bundles', 'Scripts', d.bundles.length], ['libs', 'Bibliothèques', d.libs.length], ['endpoints', 'Adresses', d.endpoints.length], ['maps', 'Source maps', d.maps.length], ['findings', 'Constats', d.findings.length]], ui.view, (v) => ((ui.view = v), tool.api.redraw())));
+      add(body, statsRow(stat(d.bundles.length, 'scripts'), stat(fmtBytes(d.total), 'in total'), stat(d.maps.length, 'source maps'), stat(d.endpoints.length, 'addresses')));
+      if (d.skipped) add(body, small(`${d.skipped} script(s) beyond ${MAX_SCRIPTS} not analyzed.`));
+      add(body, seg([['bundles', 'Scripts', d.bundles.length], ['libs', 'Libraries', d.libs.length], ['endpoints', 'Addresses', d.endpoints.length], ['maps', 'Source maps', d.maps.length], ['findings', 'Findings', d.findings.length]], ui.view, (v) => ((ui.view = v), tool.api.redraw())));
       if (ui.view === 'bundles') {
         const bundlers = [...new Set(d.bundles.flatMap((b) => b.bundlers))];
-        if (bundlers.length) add(body, small('Construit avec : ' + bundlers.join(', ')));
-        add(body, card('Fichiers JavaScript', d.bundles.length, h('div', { class: 'reqs' }, [...d.bundles].sort((a, b) => (b.decoded || b.size) - (a.decoded || a.size)).map((b) => h('div', { class: 'req' },
-          h('span', { class: 'req-top' }, h('b', { class: 'mono grow' }, trunc(b.src.split('/').pop() || b.src, 60)), b.map ? h('span', { class: 'kind' }, 'source map') : null, b.firstParty ? null : h('span', { class: 'kind' }, 'tiers'), h('span', { class: 'stats' }, fmtBytes(b.decoded || b.size))),
+        if (bundlers.length) add(body, small('Built with: ' + bundlers.join(', ')));
+        add(body, card('JavaScript files', d.bundles.length, h('div', { class: 'reqs' }, [...d.bundles].sort((a, b) => (b.decoded || b.size) - (a.decoded || a.size)).map((b) => h('div', { class: 'req' },
+          h('span', { class: 'req-top' }, h('b', { class: 'mono grow' }, trunc(b.src.split('/').pop() || b.src, 60)), b.map ? h('span', { class: 'kind' }, 'source map') : null, b.firstParty ? null : h('span', { class: 'kind' }, 'third party'), h('span', { class: 'stats' }, fmtBytes(b.decoded || b.size))),
           h('span', { class: 'req-sub' }, h('span', { class: 'mono' }, trunc(b.src, 90))),
           b.libs.length || b.bundlers.length ? h('span', { class: 'req-sub' }, [...b.bundlers, ...b.libs.map((l) => l.name + (l.version ? ' ' + l.version : ''))].slice(0, 8).join(' · ')) : null)))),
-          d.inline.length ? small(`${d.inline.length} script(s) écrit(s) dans la page (${fmtBytes(d.inline.reduce((n, s) => n + s.length, 0))}).`) : null);
+          d.inline.length ? small(`${d.inline.length} inline script(s) in the page (${fmtBytes(d.inline.reduce((n, s) => n + s.length, 0))}).`) : null);
       } else if (ui.view === 'libs') {
-        add(body, card('Bibliothèques repérées dans le code', d.libs.length, d.libs.length ? kv(d.libs.map((l) => [l.name, (l.versions.join(', ') || 'version inconnue') + ' · ' + l.files + ' fichier(s)'])) : notice('Aucune bibliothèque reconnue.')), small('Lu dans les commentaires de licence et des motifs connus : une bibliothèque minifiée sans commentaire peut manquer. Les source maps donnent la liste exacte des paquets npm.'));
+        add(body, card('Libraries found in the code', d.libs.length, d.libs.length ? kv(d.libs.map((l) => [l.name, (l.versions.join(', ') || 'unknown version') + ' · ' + l.files + ' file(s)'])) : notice('No library recognized.')), small('Read from license comments and known patterns: a minified library without comments may be missed. Source maps give the exact list of npm packages.'));
       } else if (ui.view === 'endpoints') {
-        add(body, card('Adresses d\'API trouvées dans le code', d.endpoints.length, d.endpoints.length ? h('ul', { class: 'plain' }, d.endpoints.slice(0, 300).map((e) => h('li', null, e.method ? h('b', null, e.method + ' ') : null, h('span', { class: 'mono' }, e.url), h('small', { class: 'stats' }, ' · ' + e.via)))) : notice('Aucune adresse d\'API reconnue.'), d.endpoints.length ? btn('Copier la liste', () => copy(ctx, d.endpoints.map((e) => (e.method ? e.method + ' ' : '') + e.url).join('\n')), { ic: 'copy' }) : null));
+        add(body, card('API addresses found in the code', d.endpoints.length, d.endpoints.length ? h('ul', { class: 'plain' }, d.endpoints.slice(0, 300).map((e) => h('li', null, e.method ? h('b', null, e.method + ' ') : null, h('span', { class: 'mono' }, e.url), h('small', { class: 'stats' }, ' · ' + e.via)))) : notice('No API address recognized.'), d.endpoints.length ? btn('Copy list', () => copy(ctx, d.endpoints.map((e) => (e.method ? e.method + ' ' : '') + e.url).join('\n')), { ic: 'copy' }) : null));
       } else if (ui.view === 'maps') renderMaps(body, d);
-      else add(body, card('Constats', d.findings.length, findings(d.findings, { ctx, empty: 'Rien à signaler.' })));
+      else add(body, card('Findings', d.findings.length, findings(d.findings, { ctx, empty: 'Nothing to report.' })));
     },
-    foot: 'Les scripts sont relus sans cookies. Les source maps sont cherchées à l\'adresse déclarée, ou devinée (.map) pour les scripts du site.',
+    foot: 'Scripts are read again without cookies. Source maps are looked up at the declared address, or guessed (.map) for the site\'s own scripts.',
   });
 
   function renderMaps(body, d) {
-    if (!d.maps.length) return add(body, notice('Aucune source map publique trouvée : c\'est la bonne pratique en production.'));
+    if (!d.maps.length) return add(body, notice('No public source map found: that is good practice in production.'));
     for (const [i, m] of d.maps.entries()) {
       const open = ui.open === i;
       add(body, h('section', { class: 'card' },
-        h('button', { class: 'ep-head', 'aria-expanded': String(open), onclick: () => ((ui.open = open ? null : i), (ui.file = null), tool.api.redraw()) }, h('b', { class: 'grow mono' }, trunc(m.script.split('/').pop(), 50)), h('span', { class: 'stats' }, m.files.length + ' fichiers · ' + m.withContent + ' avec code')),
+        h('button', { class: 'ep-head', 'aria-expanded': String(open), onclick: () => ((ui.open = open ? null : i), (ui.file = null), tool.api.redraw()) }, h('b', { class: 'grow mono' }, trunc(m.script.split('/').pop(), 50)), h('span', { class: 'stats' }, m.files.length + ' files · ' + m.withContent + ' with code')),
         open ? h('div', { class: 'stack' },
-          kv([['Source map', m.url + (m.guessed ? ' (devinée)' : '')], ['Fichiers du projet', String(m.own.length)], ['Paquets npm', String(m.packages.length)]]),
-          m.packages.length ? h('details', { class: 'foot' }, h('summary', null, 'Paquets npm (' + m.packages.length + ')'), h('ul', { class: 'plain' }, m.packages.slice(0, 200).map(([p, n]) => h('li', null, h('span', { class: 'mono' }, p), h('small', { class: 'stats' }, ' · ' + n + ' fichier(s)'))))) : null,
-          h('details', { class: 'foot', open: true }, h('summary', null, 'Fichiers du projet (' + m.own.length + ')'), tree(fileTree(m.own))),
-          ui.file ? h('div', { class: 'stack' }, h('b', { class: 'mono' }, ui.file.path), h('pre', { class: 'code' }, (ui.file.content || '(contenu non inclus dans la source map)').slice(0, 200000))) : null,
+          kv([['Source map', m.url + (m.guessed ? ' (guessed)' : '')], ['Project files', String(m.own.length)], ['npm packages', String(m.packages.length)]]),
+          m.packages.length ? h('details', { class: 'foot' }, h('summary', null, 'npm packages (' + m.packages.length + ')'), h('ul', { class: 'plain' }, m.packages.slice(0, 200).map(([p, n]) => h('li', null, h('span', { class: 'mono' }, p), h('small', { class: 'stats' }, ' · ' + n + ' file(s)'))))) : null,
+          h('details', { class: 'foot', open: true }, h('summary', null, 'Project files (' + m.own.length + ')'), tree(fileTree(m.own))),
+          ui.file ? h('div', { class: 'stack' }, h('b', { class: 'mono' }, ui.file.path), h('pre', { class: 'code' }, (ui.file.content || '(content not included in the source map)').slice(0, 200000))) : null,
           m.withContent ? h('div', { class: 'row wrap' },
-            btn('Télécharger le code du projet (ZIP)', () => zip(d, m, false), { kind: 'primary', ic: 'download' }),
-            btn('Tout, avec node_modules (ZIP)', () => zip(d, m, true), { ic: 'download' })) : small('La source map ne contient que les chemins, pas le code.')) : null));
+            btn('Download project code (ZIP)', () => zip(d, m, false), { kind: 'primary', ic: 'download' }),
+            btn('Everything, with node_modules (ZIP)', () => zip(d, m, true), { ic: 'download' })) : small('The source map only contains paths, not the code.')) : null));
     }
   }
 
@@ -116,9 +116,9 @@ export function mount(root, ctx) {
 
   function zip(d, m, all) {
     const files = (all ? m.files : m.own).filter((f) => f.content != null).map((f) => ({ name: f.path, content: f.content }));
-    if (!files.length) return ctx.toast('Aucun fichier avec du code', 'error');
+    if (!files.length) return ctx.toast('No file with code', 'error');
     download(fileStem(d.host, 'sources') + '.zip', makeZip(files), 'application/zip');
-    ctx.toast(files.length + ' fichier(s) dans l\'archive');
+    ctx.toast(files.length + ' file(s) in the archive');
   }
 
   return { unmount: tool.unmount };

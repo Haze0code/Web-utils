@@ -1,4 +1,4 @@
-// Mock / intercepteur : règles appliquées aux requêtes d'un onglet via le domaine Fetch du débogueur.
+// Mock / interceptor: rules applied to a tab's requests through the debugger's Fetch domain.
 import { matchRule, toBase64 } from '../modules/mock/lib/rules.js';
 
 const KEY = 'mock:state';
@@ -9,8 +9,8 @@ export class MockEngine {
     this.c = api;
     this.rules = [];
     this.tabs = new Set();
-    this.hits = {}; // id de règle -> nombre
-    this.log = []; // 100 dernières interceptions
+    this.hits = {}; // rule id -> count
+    this.log = []; // last 100 interceptions
     this.timer = null;
   }
 
@@ -19,14 +19,14 @@ export class MockEngine {
       if (method === 'Fetch.requestPaused' && this.tabs.has(source.tabId)) this.onPaused(source, params);
     });
     this.hub.onDetach((tabId) => { if (this.tabs.delete(tabId)) this.save(); });
-    // Règles restaurées depuis Réglages (écriture directe dans le stockage).
+    // Rules restored from Settings (written directly to storage).
     this.c.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[KEY] && ch[KEY].newValue) this.rules = ch[KEY].newValue.rules || []; });
   }
 
   async init() {
     const r = (await this.c.storage.local.get(KEY))[KEY] || {};
     this.rules = r.rules || [];
-    // Après un redémarrage du service worker, les interceptions ne sont plus actives : on repart propre.
+    // After a service worker restart, interceptions are no longer active: start clean.
     this.tabs = new Set();
     await this.save();
   }
@@ -44,7 +44,7 @@ export class MockEngine {
       case 'mock:enable': await this.enable(msg.tabId); return this.state();
       case 'mock:disable': await this.disable(msg.tabId); return this.state();
       case 'mock:clearLog': this.log = []; this.hits = {}; return this.state();
-      default: return { error: 'commande inconnue' };
+      default: return { error: 'unknown command' };
     }
   }
 
@@ -64,7 +64,7 @@ export class MockEngine {
   async disable(tabId) {
     if (!this.tabs.has(tabId)) return;
     this.tabs.delete(tabId);
-    try { await this.hub.send(tabId, 'Fetch.disable', {}); } catch { /* onglet fermé */ }
+    try { await this.hub.send(tabId, 'Fetch.disable', {}); } catch { /* tab closed */ }
     await this.hub.release(tabId, 'mock');
     await this.save();
   }
@@ -107,7 +107,7 @@ export class MockEngine {
   }
 }
 
-/** « Nom: valeur » par ligne -> [{ name, value }]. Une valeur vide supprime l'en-tête (requête). */
+/** One "Name: value" per line -> [{ name, value }]. An empty value removes the header (request). */
 export function parseHeaderLines(text) {
   return String(text || '').split(/\r?\n/).map((l) => { const i = l.indexOf(':'); return i > 0 ? { name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() } : null; }).filter((x) => x && x.name);
 }

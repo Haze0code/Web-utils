@@ -1,4 +1,4 @@
-// Module Rapport : lance Technologies, Sécurité, SEO, Performance et Accessibilité, puis produit un rapport HTML.
+// Report module: runs Technologies, Security, SEO, Performance and Accessibility, then produces an HTML report.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab, hostOf, isInjectable } from '../../core/page.js';
 import { parseHtml } from '../../core/parse.js';
@@ -17,26 +17,26 @@ export async function peek() { return null; }
 
 const PARTS = [
   ['tech', 'Technologies'],
-  ['security', 'Sécurité'],
-  ['seo', 'Référencement (SEO)'],
+  ['security', 'Security'],
+  ['seo', 'Search engine optimization (SEO)'],
   ['perf', 'Performance'],
-  ['a11y', 'Accessibilité'],
+  ['a11y', 'Accessibility'],
 ];
 
 async function techSection(tab) {
   const [inj, resp] = await Promise.all([runInPage(tab.id, collectInPage, [globalPaths(), 1_500_000], 'MAIN'), fetchHeaders(tab.url)]);
   const res = detect({ ...inj, doc: parseHtml(inj.html), headers: resp.headers }).filter((r) => !r.implied);
-  return { title: 'Technologies', facts: res.map((r) => [r.name + (r.version ? ' ' + r.version : ''), CATEGORIES[r.category] + ' · ' + r.confidence + ' %']), findings: [] };
+  return { title: 'Technologies', facts: res.map((r) => [r.name + (r.version ? ' ' + r.version : ''), CATEGORIES[r.category] + ' · ' + r.confidence + '%']), findings: [] };
 }
 
-const withGoto = (list, id, name) => list.map((f) => ({ ...f, goto: f.goto || { id, label: 'Ouvrir ' + name } }));
+const withGoto = (list, id, name) => list.map((f) => ({ ...f, goto: f.goto || { id, label: 'Open ' + name } }));
 
 const RUN = {
   tech: techSection,
-  security: async (tab) => { const r = await analyseSecurity(tab); return { title: 'Sécurité', score: r.score, findings: withGoto(r.all, 'security', 'Sécurité') }; },
-  seo: async (tab) => { const r = await analyseSeo(tab); return { title: 'Référencement (SEO)', score: r.score, facts: [['Titre', r.d.title], ['Description', r.d.description], ['Canonique', r.d.canonical], ['Mots', String(r.d.words)]], findings: withGoto(r.list, 'seo', 'SEO') }; },
-  perf: async (tab) => { const r = await analysePerf(tab); const p = r.p; const f = (v) => (v == null ? '—' : Math.round(v) + ' ms'); return { title: 'Performance', score: r.score, facts: [['LCP', f(p.lcp)], ['CLS', p.cls.toFixed(3)], ['INP', f(p.inp)], ['TTFB', f(p.nav && p.nav.ttfb)], ['Chargement', f(p.nav && p.nav.load)], ['Requêtes', String(p.resources.length + 1)]], findings: withGoto(r.list, 'perf', 'Performance') }; },
-  a11y: async (tab) => { const r = await analyseA11y(tab); return { title: 'Accessibilité', score: r.score, findings: r.list.map((f) => ({ sev: f.sev, title: f.title, fix: [f.ref, f.fix].filter(Boolean).join(' · '), where: f.items.map((i) => ({ sel: i.sel, label: i.extra || '' })), goto: { id: 'a11y', label: 'Ouvrir Accessibilité' } })) }; },
+  security: async (tab) => { const r = await analyseSecurity(tab); return { title: 'Security', score: r.score, findings: withGoto(r.all, 'security', 'Security') }; },
+  seo: async (tab) => { const r = await analyseSeo(tab); return { title: 'Search engine optimization (SEO)', score: r.score, facts: [['Title', r.d.title], ['Description', r.d.description], ['Canonical', r.d.canonical], ['Words', String(r.d.words)]], findings: withGoto(r.list, 'seo', 'SEO') }; },
+  perf: async (tab) => { const r = await analysePerf(tab); const p = r.p; const f = (v) => (v == null ? '—' : Math.round(v) + ' ms'); return { title: 'Performance', score: r.score, facts: [['LCP', f(p.lcp)], ['CLS', p.cls.toFixed(3)], ['INP', f(p.inp)], ['TTFB', f(p.nav && p.nav.ttfb)], ['Loading', f(p.nav && p.nav.load)], ['Requests', String(p.resources.length + 1)]], findings: withGoto(r.list, 'perf', 'Performance') }; },
+  a11y: async (tab) => { const r = await analyseA11y(tab); return { title: 'Accessibility', score: r.score, findings: r.list.map((f) => ({ sev: f.sev, title: f.title, fix: [f.ref, f.fix].filter(Boolean).join(' · '), where: f.items.map((i) => ({ sel: i.sel, label: i.extra || '' })), goto: { id: 'a11y', label: 'Open Accessibility' } })) }; },
 };
 
 export function mount(root, ctx) {
@@ -46,19 +46,19 @@ export function mount(root, ctx) {
 
   function render() {
     clear(el);
-    add(el, card('Contenu du rapport', null, h('div', { class: 'stack' }, PARTS.map(([id, l]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.on.has(id), disabled: st.running, onchange: (e) => (e.target.checked ? st.on.add(id) : st.on.delete(id)) }), l, st.progress[id] ? h('span', { class: 'stats' }, ' · ' + st.progress[id]) : null))),
-      btn(st.running ? 'Analyse en cours…' : 'Générer le rapport', run, { kind: 'primary', ic: 'play', disabled: st.running || !st.on.size }),
-      small('Lit la page ouverte, ses en-têtes, ses scripts, /robots.txt et le sitemap (sans cookies).')));
+    add(el, card('Report contents', null, h('div', { class: 'stack' }, PARTS.map(([id, l]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.on.has(id), disabled: st.running, onchange: (e) => (e.target.checked ? st.on.add(id) : st.on.delete(id)) }), l, st.progress[id] ? h('span', { class: 'stats' }, ' · ' + st.progress[id]) : null))),
+      btn(st.running ? 'Analyzing…' : 'Generate report', run, { kind: 'primary', ic: 'play', disabled: st.running || !st.on.size }),
+      small('Reads the open page, its headers, its scripts, /robots.txt and the sitemap (without cookies).')));
     const r = st.result;
     if (!r) return;
     const scored = r.sections.filter((s) => s.score != null);
     add(el, statsRow(...scored.map((s) => stat(s.score, s.title.replace(/ \(.*\)$/, '')))));
-    r.sections.filter((s) => s.error).forEach((s) => add(el, notice(s.title + ' : ' + s.error, 'error')));
-    add(el, card('Rapport prêt', hostOf(r.url), h('div', { class: 'row wrap' },
-      btn('Télécharger (HTML)', () => download(fileStem(hostOf(r.url), 'rapport') + '.html', r.html, 'text/html'), { kind: 'primary', ic: 'download' }),
-      btn('Ouvrir pour imprimer en PDF', () => { const u = URL.createObjectURL(new Blob([r.html], { type: 'text/html' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); })),
-      small('Dans l\'onglet ouvert : Ctrl+P puis « Enregistrer au format PDF ».')));
-    // Constats consultables ici : « Où ? » montre l'élément dans la page, ouvre le fichier ou mène à l'outil concerné.
+    r.sections.filter((s) => s.error).forEach((s) => add(el, notice(s.title + ': ' + s.error, 'error')));
+    add(el, card('Report ready', hostOf(r.url), h('div', { class: 'row wrap' },
+      btn('Download (HTML)', () => download(fileStem(hostOf(r.url), 'report') + '.html', r.html, 'text/html'), { kind: 'primary', ic: 'download' }),
+      btn('Open to print as PDF', () => { const u = URL.createObjectURL(new Blob([r.html], { type: 'text/html' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); })),
+      small('In the new tab: Ctrl+P, then "Save as PDF".')));
+    // Findings can be browsed here: "Where?" shows the element in the page, opens the file or leads to the right tool.
     const withF = r.sections.filter((s) => !s.error && s.findings && s.findings.length);
     if (!withF.length) return;
     if (!withF.some((s) => s.title === st.part)) st.part = withF[0].title;
@@ -69,7 +69,7 @@ export function mount(root, ctx) {
 
   async function run() {
     const tab = await getActiveTab();
-    if (!tab || !isInjectable(tab.url)) return ctx.toast('Ouvre une page web ordinaire', 'error');
+    if (!tab || !isInjectable(tab.url)) return ctx.toast('Open an ordinary web page', 'error');
     st.running = true;
     st.result = null;
     st.progress = {};
@@ -77,9 +77,9 @@ export function mount(root, ctx) {
     const sections = [];
     for (const [id, label] of PARTS) {
       if (!st.on.has(id)) continue;
-      st.progress[id] = 'en cours…';
+      st.progress[id] = 'in progress…';
       render();
-      try { sections.push(await RUN[id](tab)); st.progress[id] = 'fait'; } catch (e) { sections.push({ title: label, error: (e && e.message) || String(e) }); st.progress[id] = 'erreur'; }
+      try { sections.push(await RUN[id](tab)); st.progress[id] = 'done'; } catch (e) { sections.push({ title: label, error: (e && e.message) || String(e) }); st.progress[id] = 'error'; }
       render();
     }
     const at = new Date();

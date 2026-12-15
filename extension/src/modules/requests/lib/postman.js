@@ -1,15 +1,15 @@
-// Import et export de collections Postman (format 2.1). Fonctions pures.
+// Import and export of Postman collections (format 2.1). Pure functions.
 import { blankDraft, splitQuery, METHODS } from './draft.js';
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-// Postman écrit {{var}} : même syntaxe que Web-utils, rien à convertir.
+// Postman writes {{var}}: same syntax as Web-utils, nothing to convert.
 const rawUrl = (u) => (typeof u === 'string' ? u : (u && (u.raw || [((u.protocol ? u.protocol + '://' : '') + [].concat(u.host || []).join('.')), [].concat(u.path || []).join('/')].filter(Boolean).join('/'))) || '');
 
 function itemToDraft(item, folder) {
   const r = item.request || {};
   const d = blankDraft();
   d.id = newId();
-  d.name = (folder ? folder + ' / ' : '') + (item.name || 'Requête');
+  d.name = (folder ? folder + ' / ' : '') + (item.name || 'Request');
   d.method = METHODS.includes(String(r.method || 'GET').toUpperCase()) ? String(r.method || 'GET').toUpperCase() : 'GET';
   const url = rawUrl(r.url);
   const { base, params } = splitQuery(url);
@@ -35,10 +35,10 @@ function itemToDraft(item, folder) {
 
 const tryParse = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 
-/** Collection Postman -> { drafts, vars, name, skipped }. */
+/** Postman collection -> { drafts, vars, name, skipped }. */
 export function importPostman(json) {
   const c = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!c || !c.info || !Array.isArray(c.item)) throw new Error('Ce fichier n\'est pas une collection Postman (2.0 ou 2.1).');
+  if (!c || !c.info || !Array.isArray(c.item)) throw new Error('This file is not a Postman collection (2.0 or 2.1).');
   const drafts = [];
   let skipped = 0;
   const walk = (items, folder) => {
@@ -53,14 +53,14 @@ export function importPostman(json) {
   return { name: c.info.name || 'Collection', drafts, vars, skipped };
 }
 
-/** Environnement Postman (fichier séparé) -> { name, vars }. */
+/** Postman environment (separate file) -> { name, vars }. */
 export function importPostmanEnv(json) {
   const e = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!e || !Array.isArray(e.values)) throw new Error('Pas un environnement Postman.');
-  return { name: e.name || 'Environnement', vars: Object.fromEntries(e.values.filter((v) => v.key && v.enabled !== false).map((v) => [v.key, String(v.value ?? '')])) };
+  if (!e || !Array.isArray(e.values)) throw new Error('Not a Postman environment.');
+  return { name: e.name || 'Environment', vars: Object.fromEntries(e.values.filter((v) => v.key && v.enabled !== false).map((v) => [v.key, String(v.value ?? '')])) };
 }
 
-/** Requêtes enregistrées -> collection Postman 2.1 (les secrets d'authentification sont retirés). */
+/** Saved requests -> Postman 2.1 collection (authentication secrets are removed). */
 export function exportPostman(drafts, name = 'Web-utils', { keepSecrets = false } = {}) {
   const item = drafts.map((d) => {
     const q = d.params.filter((p) => p.k).map((p) => ({ key: p.k, value: p.v, disabled: !p.on }));

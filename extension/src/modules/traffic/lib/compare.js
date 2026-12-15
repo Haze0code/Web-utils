@@ -1,4 +1,4 @@
-// Comparaison de deux sessions de capture : endpoints apparus, disparus, statuts et durées qui changent.
+// Comparison of two capture sessions: endpoints added, gone, statuses and durations that change.
 import { endpointKey } from './analysis.js';
 
 function index(recs) {
@@ -18,7 +18,7 @@ function index(recs) {
 
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
-/** a = session de référence (ancienne), b = nouvelle. */
+/** a = reference session (old), b = new one. */
 export function compareSessions(a, b) {
   const A = index(a), B = index(b);
   const added = [], removed = [], changed = [];

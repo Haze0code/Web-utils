@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Banc d'essai Web-utils</title>
+  <title>Web-utils test bench</title>
   <style>
     body { margin: 0; font: 13px system-ui, sans-serif; background: #222; color: #ddd; display: grid; grid-template-columns: 1fr 380px; grid-template-rows: auto 1fr; height: 100vh; }
     header { grid-column: 1 / -1; padding: 8px 12px; display: flex; gap: 8px; align-items: center; background: #111; }
@@ -13,19 +13,19 @@
 </head>
 <body>
   <header>
-    Page cible :
+    Target page:
     <button data-src="/site/">quotes (10 pages)</button>
     <button data-src="/books/">books</button>
-    <button data-src="/synthetic/">synthétique</button>
-    <button data-src="/entreprise/">entreprise</button>
-    <button data-src="/infinite/?mode=inner">défilement interne</button>
-    <button data-src="/infinite/?mode=page">défilement page</button>
-    <button data-src="/api-site/">site avec API</button>
-    <button id="sim">Simuler du trafic</button>
+    <button data-src="/synthetic/">synthetic</button>
+    <button data-src="/entreprise/">company</button>
+    <button data-src="/infinite/?mode=inner">inner scroll</button>
+    <button data-src="/infinite/?mode=page">page scroll</button>
+    <button data-src="/api-site/">site with an API</button>
+    <button id="sim">Simulate traffic</button>
     <span id="url"></span>
   </header>
-  <iframe id="target" src="/site/" title="Page cible"></iframe>
-  <iframe id="panel" src="/tests/harness/panel-host.html" title="Panneau"></iframe>
+  <iframe id="target" src="/site/" title="Target page"></iframe>
+  <iframe id="panel" src="/tests/harness/panel-host.html" title="Panel"></iframe>
   <script>
     document.getElementById('sim').onclick = () => document.getElementById('panel').contentWindow.__simulate();
     for (const b of document.querySelectorAll('button[data-src]')) b.onclick = () => (document.getElementById('target').src = b.dataset.src);

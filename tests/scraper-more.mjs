@@ -1,5 +1,5 @@
-// Scraper : page Accor Arena réelle (images en fond CSS, liens répétés, colonnes rares), normalisation prix/dates,
-// et chargement par défilement (scroll infini, liste virtualisée, bouton « charger plus »).
+// Scraper: real Accor Arena page (CSS background images, repeated links, rare columns), price/date normalization,
+// and loading by scrolling (infinite scroll, virtualized list, "load more" button).
 import { JSDOM } from 'jsdom';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,10 +10,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const detDir = join(here, '..', 'extension', 'src', 'modules', 'scraper', 'detectors');
 const FILES = ['util.js', 'lists.js', 'tables.js', 'structured.js', 'elements.js', 'pagination.js', 'scroll.js', 'api.js'];
 let passed = 0, failed = 0;
-const check = (name, cond, extra = '') => (cond ? passed++ : (failed++, console.log('  ECHEC  ' + name + (extra ? '  ->  ' + extra : ''))));
+const check = (name, cond, extra = '') => (cond ? passed++ : (failed++, console.log('  FAIL  ' + name + (extra ? '  ->  ' + extra : ''))));
 const inject = (dom) => FILES.forEach((f) => dom.window.eval(readFileSync(join(detDir, f), 'utf8')));
 
-// Copie d'un site tiers, non publiée dans le dépôt : cette partie est sautée quand le fichier manque.
+// Copy of a third-party site, not published in the repository: this part is skipped when the file is missing.
 const ACCOR = join(here, 'fixtures', 'accorarena-programmation.html');
 console.log('Accor Arena (page réelle)' + (existsSync(ACCOR) ? '' : ' : page absente, tests sautés'));
 if (existsSync(ACCOR)) {
@@ -22,54 +22,54 @@ if (existsSync(ACCOR)) {
   inject(dom);
   const res = dom.window.__WU.detect();
   const top = res.suggestions.find((s) => s.kind === 'dom-list');
-  check('liste des 6 événements détectée', top && top.count === 6, top && top.label);
+  check('list of the 6 events detected', top && top.count === 6, top && top.label);
   const byName = Object.fromEntries(top.columns.map((c) => [c.name, c]));
   const names = top.columns.map((c) => c.name);
-  check('colonnes parlantes : titre, date, prix', ['titre', 'date', 'prix'].every((n) => names.includes(n)), names.join(','));
-  check('type prix et date reconnus', byName.prix && byName.prix.type === 'price' && byName.date && byName.date.type === 'date');
-  check('image de fond CSS lue (image_url, type image)', byName.image_url && byName.image_url.type === 'image' && byName.image_url.selected);
-  check('liens : lien de la fiche + réservation', byName.lien_url && byName.reservation_url && byName.lien_url.selected && byName.reservation_url.selected);
-  check('liens répétés (image/titre) décochés, pas trois fois la même colonne', top.columns.filter((c) => c.type === 'url' && c.selected).length === 2, names.join(','));
-  check('colonnes rares proposées mais décochées (Spotify, revente)', top.columns.some((c) => /spotify/.test(c.name) && !c.selected) && top.columns.some((c) => /stamp/.test(c.name) && !c.selected), names.join(','));
+  check('meaningful columns: title, date, price', ['title', 'date', 'price'].every((n) => names.includes(n)), names.join(','));
+  check('price and date types recognized', byName.price && byName.price.type === 'price' && byName.date && byName.date.type === 'date');
+  check('CSS background image read (image_url, image type)', byName.image_url && byName.image_url.type === 'image' && byName.image_url.selected);
+  check('links: item link + booking', byName.link_url && byName.booking_url && byName.link_url.selected && byName.booking_url.selected);
+  check('repeated links (image/title) unchecked, not the same column three times', top.columns.filter((c) => c.type === 'url' && c.selected).length === 2, names.join(','));
+  check('rare columns offered but unchecked (Spotify, resale)', top.columns.some((c) => /spotify/.test(c.name) && !c.selected) && top.columns.some((c) => /stamp/.test(c.name) && !c.selected), names.join(','));
   const rows = dom.window.__WU.extract(top.id).rows;
   const val = (r, n) => r[top.columns.find((c) => c.name === n).key];
-  check('6 lignes, 6 images distinctes en URL absolue', rows.length === 6 && new Set(rows.map((r) => val(r, 'image_url'))).size === 6 && rows.every((r) => /^https:\/\/www\.accorarena\.com\/uploads\//.test(val(r, 'image_url'))));
-  check('lien de réservation sur la billetterie', rows.every((r) => /^https:\/\/billetterie\.accorarena\.com\//.test(val(r, 'reservation_url'))));
-  check('titre et dates lus', val(rows[0], 'titre') === 'Orelsan' && val(rows[3], 'date') === '06 & 07 janvier 2027', val(rows[3], 'date'));
+  check('6 rows, 6 distinct images as absolute URLs', rows.length === 6 && new Set(rows.map((r) => val(r, 'image_url'))).size === 6 && rows.every((r) => /^https:\/\/www\.accorarena\.com\/uploads\//.test(val(r, 'image_url'))));
+  check('booking link to the ticket office', rows.every((r) => /^https:\/\/billetterie\.accorarena\.com\//.test(val(r, 'booking_url'))));
+  check('title and dates read', val(rows[0], 'title') === 'Orelsan' && val(rows[3], 'date') === '06 & 07 janvier 2027', val(rows[3], 'date'));
   const img = res.suggestions.find((s) => s.kind === 'images');
-  check('suggestion « Images » : les 6 fonds CSS', img && img.count === 6 && /fond CSS/.test(img.label), img && img.label);
+  check('"Images" suggestion: the 6 CSS backgrounds', img && img.count === 6 && /CSS background/.test(img.label), img && img.label);
 
-  // Normalisation
+  // Normalization
   const cols = top.columns.map((c) => ({ ...c }));
   const en = enrich(rows, cols);
   const row0 = en.rows[0];
   const k = (n) => en.columns.find((c) => c.name === n).key;
-  check('colonnes ajoutées : prix_valeur, prix_devise, date_debut, date_fin', ['prix_valeur', 'prix_devise', 'date_debut', 'date_fin'].every((n) => en.added.includes(n)), en.added.join(','));
-  check('Orelsan : 48 EUR, 2026-12-10 → 2026-12-28', row0[k('prix_valeur')] === '48' && row0[k('prix_devise')] === 'EUR' && row0[k('date_debut')] === '2026-12-10' && row0[k('date_fin')] === '2026-12-28');
-  check('Florent Pagny (sans prix) : valeur vide ; 6 → 7 janvier 2027', en.rows[3][k('prix_valeur')] === '' && en.rows[3][k('date_debut')] === '2027-01-06' && en.rows[3][k('date_fin')] === '2027-01-07');
+  check('columns added: price_value, price_currency, date_start, date_end', ['price_value', 'price_currency', 'date_start', 'date_end'].every((n) => en.added.includes(n)), en.added.join(','));
+  check('Orelsan : 48 EUR, 2026-12-10 → 2026-12-28', row0[k('price_value')] === '48' && row0[k('price_currency')] === 'EUR' && row0[k('date_start')] === '2026-12-10' && row0[k('date_end')] === '2026-12-28');
+  check('Florent Pagny (no price): empty value; January 6 → 7, 2027', en.rows[3][k('price_value')] === '' && en.rows[3][k('date_start')] === '2027-01-06' && en.rows[3][k('date_end')] === '2027-01-07');
 }
 
-console.log('Prix et dates');
+console.log('Prices and dates');
 {
   const p = (t) => parsePrice(t);
-  check('« À partir de : 48,00 € »', p('À partir de : 48,00 €').value === 48 && p('À partir de : 48,00 €').currency === 'EUR');
-  check('milliers et décimales', p('1 299,90 €').value === 1299.9 && p('$1,299.90').value === 1299.9 && p('$1,299.90').currency === 'USD' && p('1.299,90 €').value === 1299.9 && p('1,299').value === 1299 && p('12.5 £').value === 12.5);
-  check('gratuit, texte sans prix', p('Gratuit').value === 0 && p('Sur devis') === null && p('') === null);
+  check('"À partir de : 48,00 €"', p('À partir de : 48,00 €').value === 48 && p('À partir de : 48,00 €').currency === 'EUR');
+  check('thousands and decimals', p('1 299,90 €').value === 1299.9 && p('$1,299.90').value === 1299.9 && p('$1,299.90').currency === 'USD' && p('1.299,90 €').value === 1299.9 && p('1,299').value === 1299 && p('12.5 £').value === 12.5);
+  check('free, text without a price', p('Gratuit').value === 0 && p('Sur devis') === null && p('') === null);
   const d = (t) => parseDates(t);
-  check('jour unique', JSON.stringify(d('30 décembre 2026')) === '{"start":"2026-12-30","end":"","time":""}', JSON.stringify(d('30 décembre 2026')));
-  check('période « 10 au 28 décembre 2026 »', d('10 au 28 décembre 2026').start === '2026-12-10' && d('10 au 28 décembre 2026').end === '2026-12-28');
-  check('« 06 & 07 janvier 2027 »', d('06 & 07 janvier 2027').start === '2027-01-06' && d('06 & 07 janvier 2027').end === '2027-01-07');
-  check('à cheval sur deux mois et deux années', d('28 déc. – 3 janv. 2027').start === '2026-12-28' && d('28 déc. – 3 janv. 2027').end === '2027-01-03', JSON.stringify(d('28 déc. – 3 janv. 2027')));
-  check('heure : « Sam 5 avr. 2026 20h30 »', d('Sam 5 avr. 2026 20h30').start === '2026-04-05' && d('Sam 5 avr. 2026 20h30').time === '20:30', JSON.stringify(d('Sam 5 avr. 2026 20h30')));
-  check('anglais « March 3-5, 2026 »', d('March 3-5, 2026').start === '2026-03-03' && d('March 3-5, 2026').end === '2026-03-05');
-  check('ISO et JJ/MM/AAAA', d('2026-12-30T20:00').start === '2026-12-30' && d('30/12/2026').start === '2026-12-30');
-  check('sans année : MM-JJ (on ne devine pas)', d('12 mai').start === '05-12');
-  check('texte sans date : null', d('Bientôt disponible') === null && d('') === null);
+  check('single day', JSON.stringify(d('30 décembre 2026')) === '{"start":"2026-12-30","end":"","time":""}', JSON.stringify(d('30 décembre 2026')));
+  check('period "10 au 28 décembre 2026"', d('10 au 28 décembre 2026').start === '2026-12-10' && d('10 au 28 décembre 2026').end === '2026-12-28');
+  check('"06 & 07 janvier 2027"', d('06 & 07 janvier 2027').start === '2027-01-06' && d('06 & 07 janvier 2027').end === '2027-01-07');
+  check('spanning two months and two years', d('28 déc. – 3 janv. 2027').start === '2026-12-28' && d('28 déc. – 3 janv. 2027').end === '2027-01-03', JSON.stringify(d('28 déc. – 3 janv. 2027')));
+  check('time: "Sam 5 avr. 2026 20h30"', d('Sam 5 avr. 2026 20h30').start === '2026-04-05' && d('Sam 5 avr. 2026 20h30').time === '20:30', JSON.stringify(d('Sam 5 avr. 2026 20h30')));
+  check('English "March 3-5, 2026"', d('March 3-5, 2026').start === '2026-03-03' && d('March 3-5, 2026').end === '2026-03-05');
+  check('ISO and DD/MM/YYYY', d('2026-12-30T20:00').start === '2026-12-30' && d('30/12/2026').start === '2026-12-30');
+  check('without a year: MM-DD (not guessed)', d('12 mai').start === '05-12');
+  check('text without a date: null', d('Bientôt disponible') === null && d('') === null);
 }
 
-console.log('Défilement');
+console.log('Scrolling');
 {
-  // jsdom n'a pas de mise en page : on simule un viewport de 800 px, un défilement et une page qui grandit.
+  // jsdom has no layout: an 800 px viewport, scrolling and a growing page are simulated.
   function page(kind) {
     const dom = new JSDOM('<!doctype html><body><ul id="l"></ul><button id="more" style="display:none">Voir plus de résultats</button></body>', { url: 'https://ex.test/', runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window;
@@ -133,28 +133,28 @@ console.log('Défilement');
   };
 
   let r = await run('infinite');
-  check('scroll infini : 5 → 30 éléments', r.before === 5 && r.out.rows.length === 30, r.before + ' → ' + r.out.rows.length + ' ' + r.out.reason);
-  check('scroll infini : fin détectée, page remise en haut', r.out.reason === 'tout chargé' && r.w.scrollY === 0, r.out.reason);
+  check('infinite scroll: 5 → 30 elements', r.before === 5 && r.out.rows.length === 30, r.before + ' → ' + r.out.rows.length + ' ' + r.out.reason);
+  check('infinite scroll: end detected, page back at the top', r.out.reason === 'everything loaded' && r.w.scrollY === 0, r.out.reason);
 
   r = await run('virtual');
-  check('liste virtualisée : les 40 éléments sont cumulés (8 à la fois dans le DOM)', r.before === 8 && r.out.rows.length === 40 && r.out.virtualized === true, r.before + ' → ' + r.out.rows.length);
+  check('virtualized list: all 40 elements accumulated (8 at a time in the DOM)', r.before === 8 && r.out.rows.length === 40 && r.out.virtualized === true, r.before + ' → ' + r.out.rows.length);
   const titles = new Set(r.out.rows.map((x) => Object.values(x).find((v) => /^Item \d+$/.test(v))));
-  check('liste virtualisée : aucun doublon, éléments 1 à 40', titles.size === 40);
+  check('virtualized list: no duplicates, elements 1 to 40', titles.size === 40);
 
   r = await run('more');
-  check('bouton « Voir plus » : cliqué jusqu\'à épuisement (5 → 20)', r.out.rows.length === 20 && r.out.clicks === 3, r.out.rows.length + ' clics ' + r.out.clicks);
+  check('"Show more" button: clicked until exhausted (5 → 20)', r.out.rows.length === 20 && r.out.clicks === 3, r.out.rows.length + ' clics ' + r.out.clicks);
 
   r = await run('infinite', { maxMs: 60 });
-  check('durée maximale respectée', r.out.reason === 'durée maximale atteinte' && r.out.rows.length < 30, r.out.reason);
+  check('maximum duration respected', r.out.reason === 'maximum duration reached' && r.out.rows.length < 30, r.out.reason);
 
   const w = page('infinite');
   const s = w.__WU.detect().suggestions.find((x) => x.kind === 'dom-list');
   const p = w.__WU.harvest(s.id, { pause: 40 });
   setTimeout(() => w.__WU.stopHarvest(), 90);
   const stopped = await p;
-  check('arrêt demandé : interrompu proprement', stopped.reason === 'arrêté', stopped.reason);
-  check('état de progression lisible', typeof w.__WU.harvestStatus().rows === 'number');
+  check('stop requested: interrupted cleanly', stopped.reason === 'stopped', stopped.reason);
+  check('readable progress state', typeof w.__WU.harvestStatus().rows === 'number');
 }
 
-console.log(`\n${passed} vérifications réussies, ${failed} échec(s)`);
+console.log(`\n${passed} checks passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

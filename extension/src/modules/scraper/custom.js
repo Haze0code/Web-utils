@@ -1,4 +1,4 @@
-// Scraper : extraction par sélecteur personnalisé (CSS ou XPath) et pagination par motif d'URL.
+// Scraper: extraction by custom selector (CSS or XPath) and pagination by URL pattern.
 import { h, clear, icon } from '../../core/dom.js';
 import { getActiveTab, hostOf, isInjectable } from '../../core/page.js';
 import { parseHtml } from '../../core/parse.js';
@@ -10,9 +10,9 @@ import { toCsv } from '../../core/export.js';
 import { seg } from '../../core/ui.js';
 
 /**
- * Extraction autonome (injectable) : spec = { item, fields: [{ name, sel, attr }] }.
- * item : sélecteur des éléments répétés (CSS ou XPath). sel : sélecteur relatif (vide = l'élément lui-même).
- * attr : 'text' | 'html' | nom d'attribut (href, src…). Les URL relatives sont rendues absolues.
+ * Self-contained extraction (injectable): spec = { item, fields: [{ name, sel, attr }] }.
+ * item: selector of the repeated elements (CSS or XPath). sel: relative selector (empty = the element itself).
+ * attr: 'text' | 'html' | attribute name (href, src…). Relative URLs are made absolute.
  */
 export function extractCustom(spec, doc, baseUrl) {
   const d = doc || document;
@@ -32,18 +32,18 @@ export function extractCustom(spec, doc, baseUrl) {
     return v.trim();
   };
   const items = all(spec.item, d.documentElement || d);
-  const fields = spec.fields && spec.fields.length ? spec.fields : [{ name: 'texte', sel: '', attr: 'text' }];
-  return items.slice(0, 5000).map((it) => Object.fromEntries(fields.map((f) => [f.name || 'champ', val(all(f.sel, it)[0], f.attr)])));
+  const fields = spec.fields && spec.fields.length ? spec.fields : [{ name: 'text', sel: '', attr: 'text' }];
+  return items.slice(0, 5000).map((it) => Object.fromEntries(fields.map((f) => [f.name || 'field', val(all(f.sel, it)[0], f.attr)])));
 }
 
-/** Sélecteur générique pour « tous les éléments comme celui-ci » : retire le dernier :nth-child. */
+/** Generic selector for "all elements like this one": removes the last :nth-child. */
 export function generalize(css) {
   const parts = String(css).split(' > ');
   for (let i = parts.length - 1; i >= 0; i--) if (/:nth-child\(\d+\)$/.test(parts[i])) { parts[i] = parts[i].replace(/:nth-child\(\d+\)$/, ''); return parts.join(' > '); }
   return css;
 }
 
-/** URL des pages : motif avec {page} (ex. https://site.fr/liste?page={page}). */
+/** Page URLs: pattern with {page} (e.g. https://site.com/list?page={page}). */
 export function pageUrls(pattern, from, to, step = 1) {
   const out = [];
   const a = Math.max(0, +from || 1), b = Math.max(a, +to || a), s = Math.max(1, +step || 1);
@@ -52,18 +52,18 @@ export function pageUrls(pattern, from, to, step = 1) {
 }
 
 export function customScraper(ctx) {
-  const st = { item: '', fields: [{ name: 'texte', sel: '', attr: 'text' }], preview: null, pages: { on: false, pattern: '', from: 1, to: 5, step: 1 }, running: false, stop: false, rows: null, progress: '', error: '', view: 'table', gallery: {}, host: 'images' };
+  const st = { item: '', fields: [{ name: 'text', sel: '', attr: 'text' }], preview: null, pages: { on: false, pattern: '', from: 1, to: 5, step: 1 }, running: false, stop: false, rows: null, progress: '', error: '', view: 'table', gallery: {}, host: 'images' };
   const el = h('section', { class: 'card custom-scraper' });
 
-  async function tab() { const t = await getActiveTab(); if (!t || !isInjectable(t.url)) throw new Error('Ouvre une page web ordinaire.'); st.host = hostOf(t.url); return t; }
+  async function tab() { const t = await getActiveTab(); if (!t || !isInjectable(t.url)) throw new Error('Open an ordinary web page.'); st.host = hostOf(t.url); return t; }
   const colsOf = (rows) => Object.keys(rows[0] || {}).map((k) => ({ key: k, name: k }));
   const spec = () => ({ item: st.item.trim(), fields: st.fields.filter((f) => f.name.trim()) });
 
   async function pick() {
     try {
       const t = await tab();
-      ctx.toast('Clique sur un des éléments à extraire');
-      const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: pickElement, args: ['Clique sur un élément de la liste · Échap pour annuler'] });
+      ctx.toast('Click one of the elements to extract');
+      const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: pickElement, args: ['Click an item in the list · Esc to cancel'] });
       const p = r && r[0] && r[0].result;
       if (!p) return;
       st.item = generalize(p.css);
@@ -74,7 +74,7 @@ export function customScraper(ctx) {
   async function test() {
     st.error = '';
     try {
-      if (!st.item.trim()) throw new Error('Indique un sélecteur d\'éléments.');
+      if (!st.item.trim()) throw new Error('Enter an element selector.');
       const t = await tab();
       const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: extractCustom, args: [spec()] });
       st.preview = (r && r[0] && r[0].result) || [];
@@ -94,18 +94,18 @@ export function customScraper(ctx) {
         const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: extractCustom, args: [spec()] });
         st.rows = (r && r[0] && r[0].result) || [];
       } else {
-        if (!/\{page\}/.test(st.pages.pattern)) throw new Error('Le motif d\'URL doit contenir {page}.');
+        if (!/\{page\}/.test(st.pages.pattern)) throw new Error('The URL pattern must contain {page}.');
         const urls = pageUrls(st.pages.pattern, st.pages.from, st.pages.to, st.pages.step);
         for (let i = 0; i < urls.length && !st.stop; i++) {
-          st.progress = `Page ${i + 1} / ${urls.length} · ${st.rows.length} lignes`;
+          st.progress = `Page ${i + 1} / ${urls.length} · ${st.rows.length} rows`;
           render();
           try {
             const res = await fetch(urls[i], { credentials: 'include' });
             const doc = parseHtml(await res.text());
             const rows = extractCustom(spec(), doc, urls[i]).map((r) => ({ ...r, page_url: urls[i] }));
             st.rows.push(...rows);
-            if (!rows.length && i > 0) { st.progress = 'Page vide : arrêt.'; break; }
-          } catch (e) { st.error = 'Page ' + urls[i] + ' : ' + e.message; }
+            if (!rows.length && i > 0) { st.progress = 'Empty page: stopping.'; break; }
+          } catch (e) { st.error = 'Page ' + urls[i] + ': ' + e.message; }
           await new Promise((ok) => setTimeout(ok, 800));
         }
       }
@@ -118,41 +118,41 @@ export function customScraper(ctx) {
   function render() {
     clear(el);
     const field = (f, i) => h('div', { class: 'kvedit-row custom-field' },
-      h('input', { type: 'text', value: f.name, placeholder: 'Colonne', oninput: (e) => (f.name = e.target.value) }),
-      h('input', { type: 'text', class: 'mono', value: f.sel, placeholder: 'Sous-sélecteur (vide = élément)', oninput: (e) => (f.sel = e.target.value) }),
-      h('select', { onchange: (e) => (f.attr = e.target.value) }, [['text', 'Texte'], ['href', 'Lien (href)'], ['src', 'Image (src)'], ['html', 'HTML'], ['title', 'title'], ['alt', 'alt'], ['content', 'content'], ['datetime', 'datetime'], ['data-id', 'data-id']].map(([v, l]) => h('option', { value: v, selected: f.attr === v }, l))),
-      h('button', { class: 'icon-btn', title: 'Retirer', 'aria-label': 'Retirer', onclick: () => (st.fields.splice(i, 1), render()) }, '×'));
+      h('input', { type: 'text', value: f.name, placeholder: 'Column', oninput: (e) => (f.name = e.target.value) }),
+      h('input', { type: 'text', class: 'mono', value: f.sel, placeholder: 'Sub-selector (empty = element)', oninput: (e) => (f.sel = e.target.value) }),
+      h('select', { onchange: (e) => (f.attr = e.target.value) }, [['text', 'Text'], ['href', 'Link (href)'], ['src', 'Image (src)'], ['html', 'HTML'], ['title', 'title'], ['alt', 'alt'], ['content', 'content'], ['datetime', 'datetime'], ['data-id', 'data-id']].map(([v, l]) => h('option', { value: v, selected: f.attr === v }, l))),
+      h('button', { class: 'icon-btn', title: 'Remove', 'aria-label': 'Remove', onclick: () => (st.fields.splice(i, 1), render()) }, '×'));
     el.append(
-      h('div', { class: 'card-head' }, h('h2', null, 'Sélecteur personnalisé')),
-      h('p', { class: 'stats' }, 'Pour extraire exactement ce que tu veux : désigne les éléments répétés (cartes, lignes…), puis les colonnes à lire dans chacun. CSS ou XPath.'),
-      h('div', { class: 'row' }, h('input', { type: 'text', class: 'mono grow', value: st.item, placeholder: '.product-card  ou  //ul[@id="list"]/li', oninput: (e) => (st.item = e.target.value) }), h('button', { class: 'btn', onclick: pick }, icon('target', 14), 'Choisir')),
-      h('div', { class: 'kvedit' }, st.fields.map(field), h('button', { class: 'link-btn', onclick: () => (st.fields.push({ name: 'colonne ' + (st.fields.length + 1), sel: '', attr: 'text' }), render()) }, '+ Ajouter une colonne')),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.pages.on, onchange: (e) => ((st.pages.on = e.target.checked), render()) }), 'Plusieurs pages (motif d\'URL)'),
-      st.pages.on ? h('div', { class: 'stack' }, h('input', { type: 'text', class: 'mono', value: st.pages.pattern, placeholder: 'https://exemple.fr/produits?page={page}', oninput: (e) => (st.pages.pattern = e.target.value) }),
-        h('div', { class: 'opts3' }, ...[['from', 'De'], ['to', 'À'], ['step', 'Pas']].map(([k, l]) => h('label', { class: 'field' }, l, h('input', { type: 'number', min: 0, value: st.pages[k], oninput: (e) => (st.pages[k] = +e.target.value) })))),
-        h('p', { class: 'stats' }, 'Chaque page est téléchargée avec tes cookies, une toutes les 0,8 s (200 au plus). Le contenu ajouté par JavaScript après chargement n\'est pas vu.')) : null,
+      h('div', { class: 'card-head' }, h('h2', null, 'Custom selector')),
+      h('p', { class: 'stats' }, 'To extract exactly what you want: point to the repeated elements (cards, rows…), then the columns to read in each one. CSS or XPath.'),
+      h('div', { class: 'row' }, h('input', { type: 'text', class: 'mono grow', value: st.item, placeholder: '.product-card  or  //ul[@id="list"]/li', oninput: (e) => (st.item = e.target.value) }), h('button', { class: 'btn', onclick: pick }, icon('target', 14), 'Choose')),
+      h('div', { class: 'kvedit' }, st.fields.map(field), h('button', { class: 'link-btn', onclick: () => (st.fields.push({ name: 'column ' + (st.fields.length + 1), sel: '', attr: 'text' }), render()) }, '+ Add a column')),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.pages.on, onchange: (e) => ((st.pages.on = e.target.checked), render()) }), 'Several pages (URL pattern)'),
+      st.pages.on ? h('div', { class: 'stack' }, h('input', { type: 'text', class: 'mono', value: st.pages.pattern, placeholder: 'https://example.com/products?page={page}', oninput: (e) => (st.pages.pattern = e.target.value) }),
+        h('div', { class: 'opts3' }, ...[['from', 'From'], ['to', 'To'], ['step', 'Step']].map(([k, l]) => h('label', { class: 'field' }, l, h('input', { type: 'number', min: 0, value: st.pages[k], oninput: (e) => (st.pages[k] = +e.target.value) })))),
+        h('p', { class: 'stats' }, 'Each page is downloaded with your cookies, one every 0.8 s (200 at most). Content added by JavaScript after loading is not seen.')) : null,
       st.error ? h('p', { class: 'notice error' }, icon('alert'), h('span', null, st.error)) : null,
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: test, disabled: st.running }, 'Tester sur cette page'), st.running ? h('button', { class: 'btn danger', onclick: () => (st.stop = true) }, icon('stop'), 'Arrêter') : h('button', { class: 'btn primary', onclick: run }, icon('play'), 'Extraire')),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: test, disabled: st.running }, 'Test on this page'), st.running ? h('button', { class: 'btn danger', onclick: () => (st.stop = true) }, icon('stop'), 'Stop') : h('button', { class: 'btn primary', onclick: run }, icon('play'), 'Extract')),
       st.progress ? h('p', { class: 'stats' }, st.progress) : null,
-      st.preview && !st.rows ? table(st.preview, 5, st.preview.length + ' élément(s) trouvé(s) sur cette page') : null,
+      st.preview && !st.rows ? table(st.preview, 5, st.preview.length + ' element(s) found on this page') : null,
       st.rows && !st.running ? h('div', { class: 'stack' }, results(), st.rows.length ? h('div', { class: 'row' },
         h('button', { class: 'btn grow', onclick: async () => downloadCsv(fileStem(hostOf((await getActiveTab()).url), 'selection'), st.rows) }, icon('download'), 'CSV'),
         h('button', { class: 'btn grow', onclick: async () => downloadJson(fileStem(hostOf((await getActiveTab()).url), 'selection'), st.rows) }, icon('download'), 'JSON'),
-        h('button', { class: 'btn grow', onclick: () => copyTsv(st.rows).then(() => ctx.toast('Copié pour un tableur')) }, icon('copy'), 'Copier')) : null) : null,
+        h('button', { class: 'btn grow', onclick: () => copyTsv(st.rows).then(() => ctx.toast('Copied for a spreadsheet')) }, icon('copy'), 'Copy')) : null) : null,
     );
   }
 
-  /** Résultats : tableau, ou photos quand une colonne en contient. */
+  /** Results: table, or photos when a column contains some. */
   function results() {
     const imgs = st.rows.length ? imagesOfRows(st.rows, colsOf(st.rows)) : [];
-    if (!imgs.length) return table(st.rows, 20, st.rows.length + ' ligne(s) extraite(s)');
-    const withFiles = (files) => [{ name: 'tableau.csv', content: '\ufeff' + toCsv(st.rows.map((row, i) => ({ ...row, fichier_image: imgs.filter((x) => x.rows.includes(i) && files.has(x.url)).map((x) => 'images/' + files.get(x.url)).join(' ') }))) }];
-    return h('div', { class: 'stack' }, seg([['table', 'Tableau'], ['gallery', 'Photos', imgs.length]], st.view, (v) => ((st.view = v), render())),
-      st.view === 'gallery' ? gallery(imgs, ctx, { host: st.host, extra: withFiles, state: st.gallery }) : table(st.rows, 20, st.rows.length + ' ligne(s) extraite(s)'));
+    if (!imgs.length) return table(st.rows, 20, st.rows.length + ' row(s) extracted');
+    const withFiles = (files) => [{ name: 'table.csv', content: '\ufeff' + toCsv(st.rows.map((row, i) => ({ ...row, image_file: imgs.filter((x) => x.rows.includes(i) && files.has(x.url)).map((x) => 'images/' + files.get(x.url)).join(' ') }))) }];
+    return h('div', { class: 'stack' }, seg([['table', 'Table'], ['gallery', 'Photos', imgs.length]], st.view, (v) => ((st.view = v), render())),
+      st.view === 'gallery' ? gallery(imgs, ctx, { host: st.host, extra: withFiles, state: st.gallery }) : table(st.rows, 20, st.rows.length + ' row(s) extracted'));
   }
 
   function table(rows, limit, caption) {
-    if (!rows.length) return h('p', { class: 'notice' }, 'Aucun élément ne correspond.');
+    if (!rows.length) return h('p', { class: 'notice' }, 'No matching element.');
     const cols = Object.keys(rows[0]);
     const pics = new Set(imageColumns(rows, colsOf(rows)).map((c) => c.key));
     const imgs = imagesOfRows(rows, colsOf(rows));
@@ -161,7 +161,7 @@ export function customScraper(ctx) {
   }
 
   render();
-  // Tableau ou liste choisi par le menu clic droit « Scraper ce tableau ou cette liste ».
+  // Table or list chosen through the "Scrape this table or list" context menu.
   chrome.storage.local.get('scraper:pendingCustom').then(async (r) => {
     const p = r['scraper:pendingCustom'];
     if (!p) return;

@@ -1,4 +1,4 @@
-// Studio image, vues « Favicons » et « Image de partage » : préremplies avec la page ouverte.
+// Image studio, "Favicons" and "Share image" views: prefilled with the open page.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab, isInjectable } from '../../core/page.js';
 import { add, btn, copy, runInPage, small } from '../../core/ui.js';
@@ -7,7 +7,7 @@ import { ICON_SET, iconTags, makeIco, manifest, shareTags, wrapText } from './li
 
 export const toPng = (canvas) => encodeCanvas(canvas);
 
-/** Titre, description, icône et couleur de la page (fonction autonome). */
+/** Title, description, icon and color of the page (self-contained function). */
 export function pageIdentity() {
   const m = (s) => (document.querySelector(s) || {}).content || '';
   const size = (l) => (/svg/i.test(l.type || l.href) ? 9999 : parseInt((l.getAttribute('sizes') || '').split('x')[0], 10) || (/apple/i.test(l.rel) ? 180 : 16));
@@ -23,7 +23,7 @@ export function pageIdentity() {
 }
 async function identity() {
   const t = await getActiveTab();
-  if (!t || !isInjectable(t.url)) throw new Error('Ouvre une page web ordinaire.');
+  if (!t || !isInjectable(t.url)) throw new Error('Open an ordinary web page.');
   return { ...(await runInPage(t.id, pageIdentity)), tabId: t.id };
 }
 
@@ -35,7 +35,7 @@ async function iconCanvas(f, size, { maskable = false, opaque = false } = {}) {
   g.imageSmoothingQuality = 'high';
   const solid = maskable || opaque || f.fill || !f.src;
   if (solid) {
-    // iPhone et Android arrondissent eux-mêmes : on leur donne un carré plein.
+    // iPhone and Android round the corners themselves: give them a full square.
     const r = maskable || opaque ? 0 : (size * f.round) / 100;
     g.fillStyle = f.bg;
     g.beginPath();
@@ -43,7 +43,7 @@ async function iconCanvas(f, size, { maskable = false, opaque = false } = {}) {
     g.fill();
     if (r) g.clip();
   }
-  // Zone sûre d'une icône « maskable » : le système peut rogner 10 % de chaque côté, en rond.
+  // Safe area of a "maskable" icon: the system may crop 10% on each side, in a circle.
   const pad = Math.max(maskable ? 0.18 : 0, solid ? f.pad / 100 : 0) * size, inner = size - pad * 2;
   if (f.src) {
     if (!f.drawn || f.drawn.blob !== f.src) f.drawn = { blob: f.src, ...(await drawBlob(f.src)) };
@@ -69,7 +69,7 @@ export function faviconView({ st, ctx, body, guard, dropZone, show, zipUp, bytes
   const prev = h('div', { class: 'icons-preview' });
   const redraw = debounce(guard(async () => {
     const parts = [];
-    for (const [label, size, o, cls] of [['Onglet', 16, {}, ''], ['32 px', 32, {}, ''], ['iPhone', 180, { opaque: true }, 'ic-big ic-ios'], ['Android', 512, { maskable: true }, 'ic-big ic-round']]) {
+    for (const [label, size, o, cls] of [['Tab', 16, {}, ''], ['32 px', 32, {}, ''], ['iPhone', 180, { opaque: true }, 'ic-big ic-ios'], ['Android', 512, { maskable: true }, 'ic-big ic-round']]) {
       const c = await iconCanvas(f, size, o);
       c.className = cls;
       parts.push(h('figure', null, c, h('figcaption', null, label)));
@@ -79,35 +79,35 @@ export function faviconView({ st, ctx, body, guard, dropZone, show, zipUp, bytes
   }), 60);
   const set = (k) => (v) => { f[k] = v; redraw(); };
   const solid = !f.src || f.fill;
-  add(body, dropZone(f.src ? 'Changer de logo' : 'Choisir un logo', 'image/*', false),
+  add(body, dropZone(f.src ? 'Change logo' : 'Choose a logo', 'image/*', false),
     h('div', { class: 'row wrap' },
-      btn('Reprendre l\'icône de la page', guard(async () => { const p = await identity(); f.src = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); f.name ||= p.site; show('favicon'); }), { ic: 'refresh' }),
-      f.src ? btn('Utiliser des lettres', () => { f.src = null; show('favicon'); }) : null),
+      btn('Use the page\'s icon', guard(async () => { const p = await identity(); f.src = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); f.name ||= p.site; show('favicon'); }), { ic: 'refresh' }),
+      f.src ? btn('Use letters', () => { f.src = null; show('favicon'); }) : null),
     h('section', { class: 'card' }, prev,
-      f.src ? check('Ajouter un fond de couleur', f.fill, (v) => { f.fill = v; show('favicon'); }) : null,
+      f.src ? check('Add a background color', f.fill, (v) => { f.fill = v; show('favicon'); }) : null,
       h('div', { class: 'opts' },
-        f.src ? null : field('Lettres', h('input', { type: 'text', maxlength: 3, value: f.text, placeholder: 'W', oninput: (e) => set('text')(e.target.value) })),
-        f.src ? null : color('Couleur du texte', f.fg, set('fg')),
-        color(solid ? 'Fond' : 'Fond (iPhone et Android)', f.bg, set('bg')),
-        field('Nom du site', h('input', { type: 'text', value: f.name, placeholder: 'Mon site', oninput: (e) => (f.name = e.target.value) }))),
-      solid ? range('Marge', f.pad, 0, 35, set('pad'), ' %') : null,
-      solid ? range('Arrondi', f.round, 0, 50, set('round'), ' %') : null),
+        f.src ? null : field('Letters', h('input', { type: 'text', maxlength: 3, value: f.text, placeholder: 'W', oninput: (e) => set('text')(e.target.value) })),
+        f.src ? null : color('Text color', f.fg, set('fg')),
+        color(solid ? 'Background' : 'Background (iPhone and Android)', f.bg, set('bg')),
+        field('Site name', h('input', { type: 'text', value: f.name, placeholder: 'My site', oninput: (e) => (f.name = e.target.value) }))),
+      solid ? range('Margin', f.pad, 0, 35, set('pad'), '%') : null,
+      solid ? range('Rounding', f.round, 0, 50, set('round'), '%') : null),
     h('div', { class: 'row wrap' },
-      btn('Télécharger le jeu complet', guard(async () => {
+      btn('Download the full set', guard(async () => {
         const files = [], ico = [];
         for (const [name, size] of ICON_SET) {
           const b = await toPng(await iconCanvas(f, size, { maskable: /maskable/.test(name), opaque: /apple/.test(name) }));
           files.push([name, b]);
           if (size <= 48) ico.push({ size, png: await bytesOf(b) });
         }
-        await zipUp([['favicon.ico', new Blob([makeIco(ico)], { type: 'image/x-icon' })], ...files, ['site.webmanifest', manifest({ name: f.name || 'Mon site', color: f.bg })], ['balises.html', iconTags(f.bg)]], 'favicons');
+        await zipUp([['favicon.ico', new Blob([makeIco(ico)], { type: 'image/x-icon' })], ...files, ['site.webmanifest', manifest({ name: f.name || 'My site', color: f.bg })], ['tags.html', iconTags(f.bg)]], 'favicons');
       }), { kind: 'primary', ic: 'download' }),
-      btn('Copier les balises', () => copy(ctx, iconTags(f.bg), 'Balises copiées'), { ic: 'copy' })),
-    small('L\'archive contient favicon.ico, les PNG de 16 à 512 px, le manifeste et les balises à coller dans <head>. Dépose les fichiers à la racine du site.'));
+      btn('Copy tags', () => copy(ctx, iconTags(f.bg), 'Tags copied'), { ic: 'copy' })),
+    small('The archive contains favicon.ico, PNGs from 16 to 512 px, the manifest and the tags to paste into <head>. Put the files at the root of the site.'));
   redraw();
 }
 
-// ---------- Image de partage (Open Graph) ----------
+// ---------- Share image (Open Graph) ----------
 async function drawShare(c, o) {
   const g = c.getContext('2d'), W = (c.width = 1200), H = (c.height = 630), M = 80;
   g.fillStyle = o.bg;
@@ -149,15 +149,15 @@ async function drawShare(c, o) {
       const k = 44 / Math.max(l.width, l.height);
       g.drawImage(l, sx, H - M - 34, l.width * k, l.height * k);
       sx += 62;
-    } catch { /* logo illisible : on s'en passe */ }
+    } catch { /* unreadable logo: do without it */ }
   }
   g.fillText(o.site, sx, H - M - 2);
 }
 
 export function shareView({ st, ctx, body, guard, dropZone, show, saveBlob, debounce, field, select, color, range }) {
   const o = st.og;
-  const c = h('canvas', { class: 'share-canvas', role: 'img', 'aria-label': 'Aperçu de l\'image de partage' });
-  // Chaque rendu se fait à part puis est copié : deux rendus rapprochés ne peuvent pas se mélanger.
+  const c = h('canvas', { class: 'share-canvas', role: 'img', 'aria-label': 'Share image preview' });
+  // Each rendering is done aside then copied: two renderings close together cannot mix.
   let run = 0;
   const render = async () => { const t = h('canvas'); await drawShare(t, o); return t; };
   const redraw = debounce(guard(async () => { const mine = ++run, t = await render(); if (mine === run) { c.width = t.width; c.height = t.height; c.getContext('2d').drawImage(t, 0, 0); } }), 60);
@@ -168,24 +168,24 @@ export function shareView({ st, ctx, body, guard, dropZone, show, saveBlob, debo
     Object.assign(o, { title: p.title, desc: p.desc, site: p.site, url: p.url, logo: null });
     if (/^#[0-9a-f]{6}$/i.test(p.color)) {
       o.bg = p.color;
-      // Texte noir sur un fond clair, blanc sinon.
+      // Black text on a light background, white otherwise.
       const [r, v, b] = [1, 3, 5].map((i) => parseInt(p.color.slice(i, i + 2), 16));
       o.fg = r * 0.299 + v * 0.587 + b * 0.114 > 150 ? '#0a0a0a' : '#ffffff';
     }
-    try { o.logo = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); } catch { /* pas d'icône */ }
+    try { o.logo = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); } catch { /* no icon */ }
     if (st.view === 'share') show('share');
   };
-  const imageUrl = () => { try { return new URL('/partage.png', o.url).href; } catch { return 'https://exemple.fr/partage.png'; } };
+  const imageUrl = () => { try { return new URL('/share.png', o.url).href; } catch { return 'https://example.com/share.png'; } };
   add(body, c,
     h('div', { class: 'row wrap' },
-      btn('Télécharger (PNG)', guard(async () => saveBlob((clean(o.site) || 'site') + '-partage.png', await toPng(await render()))), { kind: 'primary', ic: 'download' }),
-      btn('Copier les balises', () => copy(ctx, shareTags({ ...o, image: imageUrl() }), 'Balises copiées'), { ic: 'copy' }),
-      btn('Reprendre la page', guard(prefill), { ic: 'refresh' })),
-    h('section', { class: 'card' }, text('title', 'Titre'), text('desc', 'Description', true),
-      h('div', { class: 'opts' }, text('site', 'Nom du site'), field('Alignement', select([['left', 'À gauche'], ['center', 'Centré']], o.align, set('align'))), color('Fond', o.bg, set('bg')), color('Texte', o.fg, set('fg')))),
-    dropZone(o.photo ? 'Changer la photo de fond' : 'Ajouter une photo de fond', 'image/*', false),
-    o.photo ? h('section', { class: 'card' }, range('Voile sur la photo', o.veil, 0, 90, set('veil'), ' %'), btn('Retirer la photo', () => { o.photo = null; show('share'); })) : null,
-    small('1200 × 630 px, la taille attendue par Facebook, LinkedIn, X, WhatsApp et Discord. Les balises supposent le fichier à la racine du site, sous le nom partage.png.'));
+      btn('Download (PNG)', guard(async () => saveBlob((clean(o.site) || 'site') + '-share.png', await toPng(await render()))), { kind: 'primary', ic: 'download' }),
+      btn('Copy tags', () => copy(ctx, shareTags({ ...o, image: imageUrl() }), 'Tags copied'), { ic: 'copy' }),
+      btn('Use the page', guard(prefill), { ic: 'refresh' })),
+    h('section', { class: 'card' }, text('title', 'Title'), text('desc', 'Description', true),
+      h('div', { class: 'opts' }, text('site', 'Site name'), field('Alignment', select([['left', 'Left'], ['center', 'Centered']], o.align, set('align'))), color('Background', o.bg, set('bg')), color('Text', o.fg, set('fg')))),
+    dropZone(o.photo ? 'Change background photo' : 'Add a background photo', 'image/*', false),
+    o.photo ? h('section', { class: 'card' }, range('Overlay on the photo', o.veil, 0, 90, set('veil'), '%'), btn('Remove photo', () => { o.photo = null; show('share'); })) : null,
+    small('1200 × 630 px, the size expected by Facebook, LinkedIn, X, WhatsApp and Discord. The tags assume the file is at the root of the site, named share.png.'));
   redraw();
-  if (!o.filled) { o.filled = true; prefill().catch(() => { o.title ||= 'Titre de la page'; if (st.view === 'share') show('share'); }); }
+  if (!o.filled) { o.filled = true; prefill().catch(() => { o.title ||= 'Page title'; if (st.view === 'share') show('share'); }); }
 }

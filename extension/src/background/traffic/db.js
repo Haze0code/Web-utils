@@ -1,4 +1,4 @@
-// Stockage IndexedDB du module Trafic. Partagé par le service worker (écriture) et le panneau (lecture).
+// IndexedDB storage of the Traffic module. Shared by the service worker (writes) and the panel (reads).
 export const DB_NAME = 'web-utils-traffic';
 export const DB_VERSION = 1;
 
@@ -32,7 +32,7 @@ export function openDb() {
       resolve(db);
     };
     req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('Ouverture de la base bloquée par une autre connexion.'));
+    req.onblocked = () => reject(new Error('Opening the database is blocked by another connection.'));
   });
   dbPromise.catch(() => {
     dbPromise = null;
@@ -40,7 +40,7 @@ export function openDb() {
   return dbPromise;
 }
 
-/** Exécute `work(tx)` dans une transaction ; `work` peut renvoyer une valeur ou une IDBRequest. */
+/** Runs `work(tx)` in a transaction; `work` may return a value or an IDBRequest. */
 async function run(storeNames, mode, work) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
@@ -48,7 +48,7 @@ async function run(storeNames, mode, work) {
     let result;
     tx.oncomplete = () => resolve(result && typeof result === 'object' && 'readyState' in result && 'result' in result ? result.result : result);
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error('Transaction annulée.'));
+    tx.onabort = () => reject(tx.error || new Error('Transaction cancelled.'));
     try {
       result = work(tx);
     } catch (e) {
@@ -91,7 +91,7 @@ export const clearAll = () =>
     for (const s of STORES) tx.objectStore(s).clear();
   });
 
-/** Supprime des requêtes et tout ce qui s'y rattache (corps, frames WebSocket). */
+/** Deletes requests and everything attached to them (bodies, WebSocket frames). */
 export function deleteRequests(ids) {
   if (!ids.length) return Promise.resolve();
   return run(['requests', 'bodies', 'frames'], 'readwrite', (tx) => {
@@ -112,14 +112,14 @@ export function deleteRequests(ids) {
   });
 }
 
-/** Supprime une session entière (requêtes, corps, frames, fiche de session). */
+/** Deletes a whole session (requests, bodies, frames, session record). */
 export async function deleteSession(sessionId) {
   const ids = await getKeysByIndex('requests', 'bySession', sessionId);
   for (let i = 0; i < ids.length; i += 500) await deleteRequests(ids.slice(i, i + 500));
   await run(['sessions'], 'readwrite', (tx) => tx.objectStore('sessions').delete(sessionId));
 }
 
-/** Garde au plus `max` requêtes dans la session : les plus anciennes sont supprimées (l'id commence par l'heure). */
+/** Keeps at most `max` requests in the session: the oldest are deleted (the id starts with the time). */
 export async function trimSession(sessionId, max) {
   const ids = (await getKeysByIndex('requests', 'bySession', sessionId)).sort();
   const extra = ids.length - max;

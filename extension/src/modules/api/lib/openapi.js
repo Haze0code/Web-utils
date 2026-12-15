@@ -1,11 +1,11 @@
-// Exports : OpenAPI 3.0 (JSON / YAML), collection Postman 2.1, TypeScript. Les exemples sont expurgés des secrets.
+// Exports: OpenAPI 3.0 (JSON / YAML), Postman 2.1 collection, TypeScript. Secrets are stripped from the examples.
 import { toOas30, toTypeScript } from './infer.js';
 
 const SECRET_KEY = /(token|secret|password|passwd|pwd|authorization|api[_-]?key|apikey|session|cookie|credential|signature|otp|csrf|xsrf|jwt)/i;
 const JWT = /^eyJ[\w-]+\.[\w-]+\.?[\w-]*$/;
-export const MASK = '[masqué]';
+export const MASK = '[redacted]';
 
-/** Remplace les valeurs sensibles d'un exemple (clés évocatrices, JWT, « Bearer … »). */
+/** Replaces the sensitive values of an example (telling keys, JWT, "Bearer …"). */
 export function scrub(value, key = '') {
   if (value == null) return value;
   if (Array.isArray(value)) return value.map((v) => scrub(v, key));
@@ -24,7 +24,7 @@ export function scrubText(text) {
   }
 }
 
-/** Retire des schémas les exemples et énumérations de champs sensibles (jeton, mot de passe…). */
+/** Removes examples and enumerations of sensitive fields (token, password…) from the schemas. */
 export function scrubSchema(s, key = '') {
   if (!s || typeof s !== 'object') return s;
   const out = { ...s };
@@ -42,16 +42,16 @@ export function scrubSchema(s, key = '') {
 const camel = (s) => s.replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c ? c.toUpperCase() : ''));
 const opId = (e) => e.method.toLowerCase() + camel(e.path).replace(/^./, (c) => c.toUpperCase());
 const tagOf = (path) => (path.split('/').filter((s) => s && !/^(api|rest|v\d+|\{.*\})$/i.test(s))[0] || 'default');
-const STATUS_TEXT = { 200: 'OK', 201: 'Créé', 204: 'Sans contenu', 301: 'Redirection', 302: 'Redirection', 304: 'Non modifié', 400: 'Requête invalide', 401: 'Non authentifié', 403: 'Interdit', 404: 'Introuvable', 409: 'Conflit', 422: 'Entité invalide', 429: 'Trop de requêtes', 500: 'Erreur serveur', 502: 'Passerelle invalide', 503: 'Indisponible' };
+const STATUS_TEXT = { 200: 'OK', 201: 'Created', 204: 'No content', 301: 'Redirect', 302: 'Redirect', 304: 'Not modified', 400: 'Bad request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not found', 409: 'Conflict', 422: 'Unprocessable entity', 429: 'Too many requests', 500: 'Server error', 502: 'Bad gateway', 503: 'Unavailable' };
 const clsOf = (s) => (s >= 500 ? '5xx' : s >= 400 ? '4xx' : s >= 300 ? '3xx' : '2xx');
 
-/** OpenAPI 3.0 d'un hôte. model : résultat de buildModel ; opts : { host, title } */
+/** OpenAPI 3.0 of a host. model: result of buildModel; opts: { host, title } */
 export function toOpenApi(model, { host, title } = {}) {
   const eps = model.endpoints.filter((e) => !host || e.host === host);
   const first = eps[0];
   const doc = {
     openapi: '3.0.3',
-    info: { title: title || (host ? 'API ' + host : 'API observée'), version: '0.0.0', description: 'Document généré à partir du trafic observé avec Web-utils. Il décrit ce qui a été vu, pas nécessairement toute l\'API.' },
+    info: { title: title || (host ? 'API ' + host : 'Observed API'), version: '0.0.0', description: 'Document generated from traffic observed with Web-utils. It describes what was seen, not necessarily the whole API.' },
     servers: first ? [{ url: first.origin }] : [],
     paths: {},
   };
@@ -69,7 +69,7 @@ export function toOpenApi(model, { host, title } = {}) {
     if (e.protocol === 'websocket') continue;
     const item = (doc.paths[e.path] = doc.paths[e.path] || {});
     const op = { operationId: opId(e), tags: [tagOf(e.path)], summary: `${e.method} ${e.path}`, parameters: [], responses: {} };
-    if (e.protocol === 'graphql') op.description = 'Point d\'entrée GraphQL. Opérations observées : ' + (e.graphql.join(', ') || 'inconnues') + '.';
+    if (e.protocol === 'graphql') op.description = 'GraphQL endpoint. Observed operations: ' + (e.graphql.join(', ') || 'unknown') + '.';
     for (const p of e.pathParams) op.parameters.push({ name: p.name, in: 'path', required: true, schema: { type: p.type }, ...(p.values[0] ? { example: p.values[0] } : {}) });
     for (const p of e.query) op.parameters.push({ name: p.name, in: 'query', required: p.required, schema: { type: p.type }, ...(p.values[0] && !/token|key|secret|sig/i.test(p.name) ? { example: p.values[0] } : {}) });
     for (const h of e.customHeaders.filter((h) => h.always && !/token|key|secret|auth|cookie/i.test(h.name))) op.parameters.push({ name: h.name, in: 'header', required: false, schema: { type: 'string' } });
@@ -86,21 +86,21 @@ export function toOpenApi(model, { host, title } = {}) {
       if (!code) continue;
       const cls = clsOf(+code);
       const schema = e.responses[cls];
-      const r = { description: STATUS_TEXT[code] || 'Réponse ' + code };
+      const r = { description: STATUS_TEXT[code] || 'Response ' + code };
       if (schema) {
         const example = cls === '2xx' && e.examples.response[0] ? scrubText(e.examples.response[0]) : undefined;
         r.content = { [e.contentType ? e.contentType.split(';')[0] : 'application/json']: { schema: toOas30(scrubSchema(schema)), ...(example !== undefined ? { example } : {}) } };
       }
       op.responses[code] = r;
     }
-    if (!Object.keys(op.responses).length) op.responses.default = { description: 'Réponse' };
+    if (!Object.keys(op.responses).length) op.responses.default = { description: 'Response' };
     if (authed && Object.keys(schemes).length) op.security = Object.keys(schemes).slice(0, 1).map((k) => ({ [k]: [] }));
     item[e.method.toLowerCase()] = op;
   }
   return doc;
 }
 
-/** Collection Postman 2.1 : un dossier par ressource, variables {{baseUrl}} et {{token}} (jamais de secret réel). */
+/** Postman 2.1 collection: one folder per resource, {{baseUrl}} and {{token}} variables (never a real secret). */
 export function toPostman(model, { host, title } = {}) {
   const eps = model.endpoints.filter((e) => (!host || e.host === host) && e.protocol !== 'websocket');
   const baseUrl = eps[0] ? eps[0].origin : '';
@@ -129,7 +129,7 @@ export function toPostman(model, { host, title } = {}) {
   };
 }
 
-/** Interfaces TypeScript des réponses (2xx) et corps de requête de chaque endpoint. */
+/** TypeScript interfaces of the responses (2xx) and request bodies of each endpoint. */
 export function toTypes(model, { host } = {}) {
   const out = [];
   const used = new Set();
@@ -148,7 +148,7 @@ export function toTypes(model, { host } = {}) {
   return out.join('\n');
 }
 
-// ---------- YAML minimal (suffisant pour OpenAPI) ----------
+// ---------- Minimal YAML (enough for OpenAPI) ----------
 const plain = /^[A-Za-z_][\w./-]*$/;
 const scalar = (v) => {
   if (typeof v === 'string') return plain.test(v) && !/^(true|false|null|yes|no|on|off|~)$/i.test(v) ? v : JSON.stringify(v);

@@ -1,5 +1,5 @@
-// Certificats et sous-domaines via les journaux Certificate Transparency (crt.sh).
-// Ce sont les certificats émis pour le domaine, pas forcément celui servi à l'instant (illisible depuis une extension).
+// Certificates and subdomains through the Certificate Transparency logs (crt.sh).
+// These are the certificates issued for the domain, not necessarily the one served right now (unreadable from an extension).
 const MAX_ENTRIES = 5000;
 
 const utc = (s) => (s && !/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s + 'Z' : s);
@@ -40,7 +40,7 @@ export function parseCerts(rows, domain, now = Date.now()) {
 function issuerName(dn) {
   const o = /(?:^|,\s*)O=([^,]+)/.exec(dn || '');
   const cn = /(?:^|,\s*)CN=([^,]+)/.exec(dn || '');
-  return (o && o[1].replace(/^"|"$/g, '')) || (cn && cn[1]) || dn || 'Inconnu';
+  return (o && o[1].replace(/^"|"$/g, '')) || (cn && cn[1]) || dn || 'Unknown';
 }
 
 async function getJson(url, { fetchImpl, timeoutMs }) {
@@ -56,7 +56,7 @@ async function getJson(url, { fetchImpl, timeoutMs }) {
   }
 }
 
-/** crt.sh est parfois lent ou saturé : un nouvel essai, puis une erreur explicite. */
+/** crt.sh is sometimes slow or overloaded: one retry, then an explicit error. */
 export async function fetchCerts(domain, { fetchImpl = globalThis.fetch, timeoutMs = 25000, now } = {}) {
   const urls = [`https://crt.sh/?q=${encodeURIComponent('%.' + domain)}&output=json`, `https://crt.sh/?q=${encodeURIComponent(domain)}&output=json`];
   let lastError;
@@ -69,5 +69,5 @@ export async function fetchCerts(domain, { fetchImpl = globalThis.fetch, timeout
     }
   }
   const timeout = lastError && /abort/i.test(lastError.name + lastError.message);
-  throw new Error('crt.sh ne répond pas' + (timeout ? ' à temps' : ' (' + ((lastError && lastError.message) || 'erreur') + ')') + '. Le service est souvent saturé ; réessaie dans un moment (les domaines très grands peuvent dépasser le délai).');
+  throw new Error('crt.sh is not responding' + (timeout ? ' in time' : ' (' + ((lastError && lastError.message) || 'error') + ')') + '. The service is often overloaded; try again in a while (very large domains may exceed the time limit).');
 }

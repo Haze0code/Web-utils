@@ -1,4 +1,4 @@
-// Formulaires : collecte et actions dans la page (fonctions autonomes), données de test (fonctions pures).
+// Forms: collection and actions in the page (self-contained functions), test data (pure functions).
 
 export function collectForms() {
   const labelOf = (el) => {
@@ -18,7 +18,7 @@ export function collectForms() {
   return { url: location.href, forms, orphans: orphans.length };
 }
 
-/** Remplit un formulaire : values = { indexDuChamp: valeur | true/false pour les cases }. */
+/** Fills in a form: values = { fieldIndex: value | true/false for checkboxes }. */
 export function fillForm(formIndex, values) {
   const f = document.forms[formIndex];
   if (!f) return false;
@@ -41,14 +41,14 @@ export function fillForm(formIndex, values) {
   return n;
 }
 
-/** Affiche ou masque les champs cachés (type=hidden) de toute la page. */
+/** Shows or hides the hidden fields (type=hidden) of the whole page. */
 export function revealHidden(on) {
   if (on) {
     for (const el of document.querySelectorAll('input[type=hidden]')) {
       el.dataset.wuHidden = '1';
       el.type = 'text';
       el.style.outline = '2px dashed #e5484d';
-      el.title = 'Champ caché : ' + (el.name || el.id || '(sans nom)');
+      el.title = 'Hidden field: ' + (el.name || el.id || '(unnamed)');
     }
     return document.querySelectorAll('[data-wu-hidden]').length;
   }
@@ -66,14 +66,14 @@ export function highlightForm(i) {
   return true;
 }
 
-// ---------- Données de test ----------
+// ---------- Test data ----------
 const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
-const FIRST = ['Camille', 'Louis', 'Inès', 'Hugo', 'Léa', 'Noah', 'Chloé', 'Jules'];
-const LAST = ['Martin', 'Bernard', 'Dubois', 'Durand', 'Lefèvre', 'Moreau', 'Garnier', 'Roux'];
-const CITY = [['Paris', '75011'], ['Lyon', '69003'], ['Nantes', '44000'], ['Lille', '59000'], ['Bordeaux', '33000']];
-const STREET = ['rue des Lilas', 'avenue de la République', 'boulevard Voltaire', 'rue du Moulin'];
+const FIRST = ['Alice', 'Adam', 'Maya', 'Hugo', 'Nora', 'Noah', 'Emma', 'Leo'];
+const LAST = ['Smith', 'Garcia', 'Martin', 'Johnson', 'Kim', 'Brown', 'Wilson', 'Clark'];
+const CITY = [['New York', '10001'], ['Chicago', '60601'], ['San Francisco', '94103'], ['Boston', '02108'], ['Austin', '78701']];
+const STREET = ['Maple Street', 'Station Road', 'Park Avenue', 'Oak Lane'];
 
-/** Valeur plausible pour un champ, d'après son type, son nom, son autocomplete et ses contraintes. */
+/** Plausible value for a field, from its type, name, autocomplete and constraints. */
 export function testValue(field, rand = Math.random) {
   const k = (field.name + ' ' + field.id + ' ' + field.autocomplete + ' ' + field.label + ' ' + field.placeholder).toLowerCase();
   const t = field.type;
@@ -83,7 +83,7 @@ export function testValue(field, rand = Math.random) {
   if (field.options && field.options.length) { const o = field.options.find((x) => x.value && !/^(choisir|select|--)/i.test(x.text)); return o ? o.value : field.options[0].value; }
   if (t === 'email' || /e-?mail|courriel/.test(k)) return `test+${num(100, 999)}@example.com`;
   if (t === 'password' || /pass|mot de passe|mdp/.test(k)) return 'Test-' + Math.random().toString(36).slice(2, 10) + '!9';
-  if (t === 'tel' || /phone|tel|mobile|portable/.test(k)) return '06' + num(10000000, 99999999);
+  if (t === 'tel' || /phone|tel|mobile|portable/.test(k)) return '(212) 555-01' + num(10, 99);
   if (t === 'url' || /website|site|url/.test(k)) return 'https://example.com';
   if (t === 'date') return new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   if (t === 'datetime-local') return new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16);
@@ -97,19 +97,19 @@ export function testValue(field, rand = Math.random) {
   if (/^(name|nom)\b|full.?name|nom complet|\bname\b/.test(k)) return first + ' ' + last;
   if (/zip|postal|cp\b|code postal/.test(k)) return zip;
   if (/city|ville|locality/.test(k)) return city;
-  if (/country|pays/.test(k)) return 'France';
+  if (/country|pays/.test(k)) return 'United States';
   if (/address|adresse|street|rue/.test(k)) return num(1, 120) + ' ' + pick(STREET, rand);
-  if (/company|société|societe|entreprise|organization/.test(k)) return 'Exemple SARL';
+  if (/company|société|societe|entreprise|organization/.test(k)) return 'Example Inc.';
   if (/siret/.test(k)) return '73282932000074';
   if (/user|login|pseudo|identifiant/.test(k)) return 'test_' + num(1000, 9999);
   if (/search|recherche|\bq\b/.test(k)) return 'test';
-  if (field.tag === 'textarea' || /message|comment|description/.test(k)) return 'Message de test envoyé avec Web-utils.';
+  if (field.tag === 'textarea' || /message|comment|description/.test(k)) return 'Test message sent with Web-utils.';
   let v = 'Test';
   if (field.maxlength && v.length > field.maxlength) v = v.slice(0, field.maxlength);
   return v;
 }
 
-/** Valeurs de test pour tous les champs modifiables. */
+/** Test values for all editable fields. */
 export function testValues(form, rand) {
   const out = {};
   for (const f of form.fields) {
@@ -120,7 +120,7 @@ export function testValues(form, rand) {
   return out;
 }
 
-/** Brouillon pour le module Requêtes à partir d'un formulaire (valeurs actuelles de la page). */
+/** Draft for the Requests module from a form (current values of the page). */
 export function formToDraft(form, base) {
   const d = base;
   d.method = form.method === 'post' ? 'POST' : 'GET';

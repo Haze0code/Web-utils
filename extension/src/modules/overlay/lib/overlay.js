@@ -1,6 +1,6 @@
-// Maquette, grille et règle : fonctions injectées dans la page (autonomes) et conversions de couleurs (pures).
+// Overlay, grid and ruler: functions injected into the page (self-contained) and color conversions (pure).
 
-/** Pose (ou met à jour) une image en transparence par-dessus la page. o = null pour la retirer. */
+/** Sets (or updates) a transparent image over the page. o = null to remove it. */
 export function setOverlay(o) {
   let wrap = document.getElementById('__wu_overlay');
   if (!o) { if (wrap) wrap.remove(); return false; }
@@ -18,7 +18,7 @@ export function setOverlay(o) {
   return true;
 }
 
-/** Grille de colonnes (comme Bootstrap / Figma). g = null pour la retirer. */
+/** Column grid (like Bootstrap / Figma). g = null to remove it. */
 export function setGrid(g) {
   let el = document.getElementById('__wu_grid');
   if (!g) { if (el) el.remove(); return false; }
@@ -30,7 +30,7 @@ export function setGrid(g) {
   return true;
 }
 
-/** Règle : survol = dimensions, marges et espacements de l'élément ; glisser = distance ; Échap = terminer. */
+/** Ruler: hover = size, margins and padding of the element; drag = distance; Escape = finish. */
 export function startRuler() {
   return new Promise((resolve) => {
     const mk = (css) => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;' + css; document.documentElement.appendChild(d); return d; };
@@ -39,7 +39,7 @@ export function startRuler() {
     const label = mk('background:#111;color:#fff;font:12px/1.4 ui-monospace,monospace;padding:3px 6px;border-radius:4px;white-space:pre');
     const line = mk('height:0;border-top:2px solid #e5484d;transform-origin:0 0;display:none');
     const help = mk('left:50%;bottom:16px;transform:translateX(-50%);background:#111;color:#fff;font:13px system-ui,sans-serif;padding:8px 12px;border-radius:6px');
-    help.textContent = 'Survole pour mesurer un élément · glisse pour mesurer une distance · Échap pour terminer';
+    help.textContent = 'Hover to measure an element · drag to measure a distance · Esc to finish';
     let drag = null;
     const px = (v) => Math.round(parseFloat(v) || 0);
     const move = (e) => {
@@ -57,7 +57,7 @@ export function startRuler() {
       const s = getComputedStyle(el);
       Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
       Object.assign(margin.style, { left: r.left - px(s.marginLeft) + 'px', top: r.top - px(s.marginTop) + 'px', width: r.width + px(s.marginLeft) + px(s.marginRight) + 'px', height: r.height + px(s.marginTop) + px(s.marginBottom) + 'px' });
-      label.textContent = `${el.tagName.toLowerCase()}  ${Math.round(r.width)} × ${Math.round(r.height)}\nmarge ${px(s.marginTop)} ${px(s.marginRight)} ${px(s.marginBottom)} ${px(s.marginLeft)}\nespacement ${px(s.paddingTop)} ${px(s.paddingRight)} ${px(s.paddingBottom)} ${px(s.paddingLeft)}\n${s.fontSize} ${s.fontFamily.split(',')[0]}`;
+      label.textContent = `${el.tagName.toLowerCase()}  ${Math.round(r.width)} × ${Math.round(r.height)}\nmargin ${px(s.marginTop)} ${px(s.marginRight)} ${px(s.marginBottom)} ${px(s.marginLeft)}\npadding ${px(s.paddingTop)} ${px(s.paddingRight)} ${px(s.paddingBottom)} ${px(s.paddingLeft)}\n${s.fontSize} ${s.fontFamily.split(',')[0]}`;
       Object.assign(label.style, { left: Math.min(innerWidth - 220, r.left) + 'px', top: (r.bottom + 6 > innerHeight - 70 ? r.top - 70 : r.bottom + 6) + 'px' });
     };
     const down = (e) => { e.preventDefault(); drag = { x: e.clientX, y: e.clientY }; };
@@ -81,7 +81,7 @@ export function startRuler() {
   });
 }
 
-// ---------- Couleurs ----------
+// ---------- Colors ----------
 export function hexToRgb(hex) {
   const x = hex.replace('#', '');
   const v = x.length === 3 ? x.split('').map((c) => c + c).join('') : x.slice(0, 6);
@@ -105,5 +105,5 @@ export function rgbToHsl([r, g, b]) {
 export function colorFormats(hex) {
   const rgb = hexToRgb(hex);
   const [hh, s, l] = rgbToHsl(rgb);
-  return [['HEX', hex.toLowerCase()], ['RGB', `rgb(${rgb.join(', ')})`], ['HSL', `hsl(${hh}, ${s}%, ${l}%)`], ['Variable CSS', `--couleur: ${hex.toLowerCase()};`]];
+  return [['HEX', hex.toLowerCase()], ['RGB', `rgb(${rgb.join(', ')})`], ['HSL', `hsl(${hh}, ${s}%, ${l}%)`], ['CSS variable', `--color: ${hex.toLowerCase()};`]];
 }

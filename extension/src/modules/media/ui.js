@@ -1,4 +1,4 @@
-// Module Médias : images, vidéos, audio, icônes, polices et SVG de la page, avec aperçu et téléchargement en lot.
+// Media module: images, videos, audio, icons, fonts and SVG of the page, with preview and batch download.
 import { h, clear } from '../../core/dom.js';
 import { hostOf } from '../../core/page.js';
 import { download, downloadCsv, fileStem } from '../../core/export.js';
@@ -10,54 +10,54 @@ import { gallery } from '../../core/gallery.js';
 export async function peek() { return null; }
 
 export function mount(root, ctx) {
-  // Lecteur en tête du module : vidéo ou musique de la page, image dans l'image.
+  // Player at the top of the module: video or music of the page, picture-in-picture.
   const player = mediaPlayer(ctx);
   root.append(player.el);
   const ui = { kind: 'image', sel: new Set(), filter: '', minW: 0, noVariants: true, gallery: {} };
   const tool = pageTool(root, ctx, {
     cls: 'media',
-    label: 'Lister les médias',
+    label: 'List media',
     collect: async (tab) => ({ ...(await runInPage(tab.id, collectMedia, [3000])), host: hostOf(tab.url) }),
     render(body, d) {
       const all = [...d.items, ...d.svgs];
       const count = (k) => all.filter((x) => x.kind === k).length;
-      add(body, statsRow(stat(count('image'), 'images'), stat(count('video') + count('audio'), 'vidéos / audio'), stat(count('svg'), 'SVG'), stat(fmtBytes(d.items.reduce((n, x) => n + (x.bytes || 0), 0)), 'mesurés')));
+      add(body, statsRow(stat(count('image'), 'images'), stat(count('video') + count('audio'), 'videos / audio'), stat(count('svg'), 'SVG'), stat(fmtBytes(d.items.reduce((n, x) => n + (x.bytes || 0), 0)), 'measured')));
       add(body, seg(Object.keys(KIND_LABELS).map((k) => [k, KIND_LABELS[k], count(k)]), ui.kind, (v) => ((ui.kind = v), ui.sel.clear(), tool.api.redraw())));
       const grid = h('div', { class: 'media-grid' });
       const bar = h('div', { class: 'row wrap' });
-      add(body, h('div', { class: 'row filters' }, h('input', { type: 'search', placeholder: 'Filtrer par URL ou texte alternatif…', value: ui.filter, oninput: (e) => ((ui.filter = e.target.value.toLowerCase()), draw()) }),
-        ui.kind === 'image' ? h('select', { onchange: (e) => ((ui.minW = +e.target.value), draw()) }, [[0, 'Toutes tailles'], [100, '≥ 100 px'], [300, '≥ 300 px'], [800, '≥ 800 px']].map(([v, l]) => h('option', { value: v, selected: ui.minW === v }, l))) : null,
-        ui.kind === 'image' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.noVariants, onchange: (e) => ((ui.noVariants = e.target.checked), draw()) }), 'Masquer les variantes srcset') : null), bar, grid);
+      add(body, h('div', { class: 'row filters' }, h('input', { type: 'search', placeholder: 'Filter by URL or alt text…', value: ui.filter, oninput: (e) => ((ui.filter = e.target.value.toLowerCase()), draw()) }),
+        ui.kind === 'image' ? h('select', { onchange: (e) => ((ui.minW = +e.target.value), draw()) }, [[0, 'All sizes'], [100, '≥ 100 px'], [300, '≥ 300 px'], [800, '≥ 800 px']].map(([v, l]) => h('option', { value: v, selected: ui.minW === v }, l))) : null,
+        ui.kind === 'image' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.noVariants, onchange: (e) => ((ui.noVariants = e.target.checked), draw()) }), 'Hide srcset variants') : null), bar, grid);
       const list = () => all.filter((x) => x.kind === ui.kind && (!ui.filter || (x.url + ' ' + (x.alt || x.label || '')).toLowerCase().includes(ui.filter)) && (!ui.minW || (x.w || 0) >= ui.minW) && !(ui.noVariants && x.variant));
-      const csvBtn = (items) => btn('Liste CSV', () => downloadCsv(fileStem(d.host, 'medias'), items.map((x) => ({ Type: x.kind, URL: x.url.startsWith('data:') ? '(data URI)' : x.url, Largeur: x.w || '', Hauteur: x.h || '', Poids: x.bytes || '', Alt: x.alt || '' }))), { ic: 'download' });
+      const csvBtn = (items) => btn('CSV list', () => downloadCsv(fileStem(d.host, 'media'), items.map((x) => ({ Type: x.kind, URL: x.url.startsWith('data:') ? '(data URI)' : x.url, Width: x.w || '', Height: x.h || '', Weight: x.bytes || '', Alt: x.alt || '' }))), { ic: 'download' });
       function draw() {
         const items = list();
         clear(grid);
         clear(bar);
-        add(bar, h('span', { class: 'stats grow' }, items.length + ' élément(s) · ' + ui.sel.size + ' sélectionné(s)'),
-          btn('Tout sélectionner', () => { items.forEach((x) => ui.sel.add(x.url)); draw(); }),
-          btn('Télécharger la sélection', () => dl(items.filter((x) => ui.sel.has(x.url))), { kind: 'primary', ic: 'download', disabled: !ui.sel.size }),
+        add(bar, h('span', { class: 'stats grow' }, items.length + ' item(s) · ' + ui.sel.size + ' selected'),
+          btn('Select all', () => { items.forEach((x) => ui.sel.add(x.url)); draw(); }),
+          btn('Download selection', () => dl(items.filter((x) => ui.sel.has(x.url))), { kind: 'primary', ic: 'download', disabled: !ui.sel.size }),
           csvBtn(items));
-        if (ui.kind === 'video') add(bar, btn('Outil Vidéos', () => ctx.open('videos'), { ic: 'video', title: 'Qualités, flux découpés, son seul' }));
-        // Images, icônes et SVG : galerie commune (aperçu en grand, sélection, ZIP, retouche).
+        if (ui.kind === 'video') add(bar, btn('Videos tool', () => ctx.open('videos'), { ic: 'video', title: 'Qualities, segmented streams, sound only' }));
+        // Images, icons and SVG: shared gallery (large preview, selection, ZIP, editing).
         const pictures = ['image', 'icon', 'svg'].includes(ui.kind);
         grid.className = pictures ? 'stack' : 'media-grid';
         if (pictures) {
           clear(bar);
-          add(bar, h('span', { class: 'stats grow' }, items.length + ' élément(s)'), csvBtn(items));
+          add(bar, h('span', { class: 'stats grow' }, items.length + ' item(s)'), csvBtn(items));
           const pics = items.map((x) => (x.kind === 'svg' ? { url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x.svg), svg: x.svg, title: x.label || '', w: x.w, h: x.h } : { url: x.url, title: x.alt || '', w: x.w, h: x.h, bytes: x.bytes }));
-          return add(grid, items.length ? gallery(pics, ctx, { host: d.host, state: (ui.gallery[ui.kind] ||= { naming: 'file' }) }) : notice('Aucun élément.'));
+          return add(grid, items.length ? gallery(pics, ctx, { host: d.host, state: (ui.gallery[ui.kind] ||= { naming: 'file' }) }) : notice('No items.'));
         }
-        if (!items.length) return add(grid, notice('Aucun élément.'));
+        if (!items.length) return add(grid, notice('No items.'));
         for (const x of items.slice(0, 400)) {
           const on = ui.sel.has(x.url);
-          const thumb = x.kind === 'font' ? h('span', { class: 'media-ph' }, 'Aa') : h('span', { class: 'media-ph' }, x.kind === 'video' ? 'Vidéo' : 'Audio');
+          const thumb = x.kind === 'font' ? h('span', { class: 'media-ph' }, 'Aa') : h('span', { class: 'media-ph' }, x.kind === 'video' ? 'Video' : 'Audio');
           add(grid, h('div', { class: 'media-item' + (on ? ' on' : '') },
             h('button', { class: 'media-thumb', title: x.url.startsWith('data:') ? 'data URI' : x.url, onclick: () => (on ? ui.sel.delete(x.url) : ui.sel.add(x.url), draw()) }, thumb),
             h('div', { class: 'media-meta' }, h('small', { class: 'mono' }, x.w ? x.w + '×' + x.h : ''), h('small', null, x.bytes ? fmtBytes(x.bytes) : ''), x.css ? h('small', null, 'CSS') : null),
-            h('div', { class: 'media-actions' }, x.kind !== 'svg' ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', class: 'link-btn' }, 'Ouvrir') : null, h('button', { class: 'link-btn', onclick: () => (x.kind === 'svg' ? copy(ctx, x.svg, 'SVG copié') : copy(ctx, x.url, 'URL copiée')) }, x.kind === 'svg' ? 'Copier' : 'URL'))));
+            h('div', { class: 'media-actions' }, x.kind !== 'svg' ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', class: 'link-btn' }, 'Open') : null, h('button', { class: 'link-btn', onclick: () => (x.kind === 'svg' ? copy(ctx, x.svg, 'SVG copied') : copy(ctx, x.url, 'URL copied')) }, x.kind === 'svg' ? 'Copy' : 'URL'))));
         }
-        if (items.length > 400) add(grid, small('Affichage limité à 400 éléments ; le téléchargement prend toute la sélection.'));
+        if (items.length > 400) add(grid, small('Display limited to 400 items; the download takes the whole selection.'));
       }
       async function dl(items) {
         const names = uniqueNames(items.map((x, i) => (x.kind === 'svg' ? `web-utils/${d.host}/svg-${i + 1}.svg` : fileNameFor(x, d.host, i))));
@@ -68,13 +68,13 @@ export function mount(root, ctx) {
             if (x.kind === 'svg') download(names[i].split('/').pop(), x.svg, 'image/svg+xml');
             else await chrome.downloads.download({ url: x.url, filename: names[i], conflictAction: 'uniquify' });
             ok++;
-          } catch { /* URL refusée */ }
+          } catch { /* URL refused */ }
         }
-        ctx.toast(ok + ' téléchargement(s) lancé(s) dans Téléchargements/web-utils/' + d.host);
+        ctx.toast(ok + ' download(s) started in Downloads/web-utils/' + d.host);
       }
       draw();
     },
-    foot: 'Les fichiers sont téléchargés depuis leur adresse d\'origine, dans le dossier Téléchargements/web-utils. Respecte les droits d\'auteur des contenus.',
+    foot: 'Files are downloaded from their original address, into the Downloads/web-utils folder. Respect the copyright of the content.',
   });
   return { unmount() { player.stop(); tool.unmount(); } };
 }

@@ -1,5 +1,5 @@
-// Simule les API chrome.* utilisées par le panneau et le service worker, autour de l'iframe cible de la page parente.
-// Le faux débogueur rejoue un scénario de trafic réaliste quand le réseau est activé sur l'onglet.
+// Simulates the chrome.* APIs used by the panel and the service worker, around the parent page's target iframe.
+// The fake debugger replays a realistic traffic scenario when the network is enabled on the tab.
 (function () {
   const frame = () => window.parent.document.getElementById('target');
   const updated = new Set();
@@ -11,7 +11,7 @@
     return { id: 1, active: true, incognito: false, url: w.location.href, title: w.document.title };
   };
 
-  // ---------- Messagerie interne (runtime) ----------
+  // ---------- Internal messaging (runtime) ----------
   const msgListeners = new Set();
   const runtime = {
     id: 'mock-extension',
@@ -33,7 +33,7 @@
       }),
   };
 
-  // ---------- Débogueur simulé ----------
+  // ---------- Simulated debugger ----------
   const dbgEvent = new Set();
   const attached = new Set();
   const BODIES = {};
@@ -92,7 +92,7 @@
       emit('Network.webSocketFrameReceived', { requestId: ws, response: { opcode: 1, payloadData: JSON.stringify({ price: 100 + i }) } });
     }
   }
-  window.__simulate = () => (attached.size ? simulate() : Promise.resolve('aucun onglet attaché'));
+  window.__simulate = () => (attached.size ? simulate() : Promise.resolve('no tab attached'));
 
   // ---------- chrome.* ----------
   const store = {};
@@ -152,7 +152,7 @@
   };
 })();
 
-// ---------- Réseau simulé pour le module Réseau (aucun service externe n'est contacté) ----------
+// ---------- Simulated network for the Network module (no external service is contacted) ----------
 (function () {
   const realFetch = window.fetch.bind(window);
   const j = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
@@ -193,17 +193,17 @@
     }
     if (u.host === 'crt.sh') return j(certs);
     if (u.host === 'rdap.org') {
-      return j({ ldhName: 'EXAMPLE.COM', status: ['client delete prohibited'], secureDNS: { delegationSigned: true }, events: [{ eventAction: 'registration', eventDate: '1995-08-14T04:00:00Z' }, { eventAction: 'expiration', eventDate: '2027-01-02T04:00:00Z' }, { eventAction: 'last changed', eventDate: '2024-08-14T07:01:34Z' }], entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'Registrar de démonstration']]] }], nameservers: [{ ldhName: 'A.IANA-SERVERS.NET' }] });
+      return j({ ldhName: 'EXAMPLE.COM', status: ['client delete prohibited'], secureDNS: { delegationSigned: true }, events: [{ eventAction: 'registration', eventDate: '1995-08-14T04:00:00Z' }, { eventAction: 'expiration', eventDate: '2027-01-02T04:00:00Z' }, { eventAction: 'last changed', eventDate: '2024-08-14T07:01:34Z' }], entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'Demo registrar']]] }], nameservers: [{ ldhName: 'A.IANA-SERVERS.NET' }] });
     }
     return realFetch(url, opts);
   };
 })();
 
-// ---------- API ajoutées pour les nouveaux modules (cookies, téléchargements, alarmes, captures…) ----------
+// ---------- APIs added for the other modules (cookies, downloads, alarms, captures…) ----------
 (function () {
   const c = window.chrome;
   const frame = () => window.parent.document.getElementById('target');
-  // Événements de stockage
+  // Storage events
   const storageListeners = new Set();
   const rawSet = c.storage.local.set;
   const rawGet = c.storage.local.get;
@@ -224,7 +224,7 @@
   c.downloads = { download: async (o) => void (window.__downloads ||= []).push(o) };
   c.tabs.create = async (o) => void (window.__opened ||= []).push(o.url);
 
-  // Cookies : bocal en mémoire, rempli pour l'hôte de la page cible.
+  // Cookies: in-memory jar, filled for the target page's host.
   const host = () => { try { return frame().contentWindow.location.hostname; } catch { return 'localhost'; } };
   const day = 86400, now = () => Math.floor(Date.now() / 1000);
   let jar = null;
@@ -261,15 +261,15 @@
     onChanged: { addListener: (f) => cookieListeners.add(f), removeListener: (f) => cookieListeners.delete(f) },
   };
 
-  // Images : capture d'écran simulée (dessin de la page cible sur un canevas).
+  // Images: simulated screenshot (target page drawn on a canvas).
   const fakeShot = (w = 900, h = 1400) => {
     const cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
     const g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#111'; g.font = '600 32px system-ui'; g.fillText('Capture simulée : ' + (frame().contentWindow.document.title || 'page'), 30, 60);
+    g.fillStyle = '#111'; g.font = '600 32px system-ui'; g.fillText('Simulated capture: ' + (frame().contentWindow.document.title || 'page'), 30, 60);
     g.font = '18px system-ui';
-    for (let i = 0; i < 30; i++) { g.fillStyle = i % 2 ? '#ddd' : '#eee'; g.fillRect(30, 100 + i * 42, w - 60, 30); g.fillStyle = '#333'; g.fillText('Ligne de contenu ' + (i + 1), 40, 121 + i * 42); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = i % 2 ? '#ddd' : '#eee'; g.fillRect(30, 100 + i * 42, w - 60, 30); g.fillStyle = '#333'; g.fillText('Content line ' + (i + 1), 40, 121 + i * 42); }
     return cv.toDataURL('image/png');
   };
   c.tabs.captureVisibleTab = async () => fakeShot(900, 600);

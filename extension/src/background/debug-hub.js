@@ -1,11 +1,11 @@
-// Partage du débogueur Chrome entre les fonctions du service worker (Trafic, Mock, Captures).
-// Chrome n'accepte qu'une attache par onglet et par extension : chaque fonction « prend » l'onglet,
-// l'attache réelle n'a lieu qu'au premier preneur et le détachement qu'au dernier.
+// Shares the Chrome debugger between the service worker features (Traffic, Mock, Capture).
+// Chrome accepts a single attach per tab and per extension: each feature "takes" the tab,
+// the real attach only happens for the first taker and the detach for the last one.
 export class DebugHub {
   constructor(api = globalThis.chrome) {
     this.c = api;
-    this.owners = new Map(); // tabId -> Set(nom)
-    this.pending = new Map(); // tabId -> Promise d'attache en cours
+    this.owners = new Map(); // tabId -> Set(name)
+    this.pending = new Map(); // tabId -> Promise of the attach in progress
     this.detachListeners = new Set();
   }
 
@@ -37,7 +37,7 @@ export class DebugHub {
     s.delete(owner);
     if (s.size) return;
     this.owners.delete(tabId);
-    try { await this.c.debugger.detach({ tabId }); } catch { /* déjà détaché */ }
+    try { await this.c.debugger.detach({ tabId }); } catch { /* already detached */ }
   }
 
   send(tabId, method, params) { return this.c.debugger.sendCommand({ tabId }, method, params); }

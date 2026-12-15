@@ -1,4 +1,4 @@
-// Images : reconnaissance d'adresses, noms de fichiers, version d'origine, lecture des octets. Sans interface.
+// Images: address recognition, file names, original version, reading bytes. No interface.
 import { runInPage } from './ui.js';
 import { makeZip } from './zip.js';
 
@@ -7,14 +7,14 @@ const MIME_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 
 
 export const isHttp = (u) => /^https?:\/\//i.test(String(u || ''));
 export const isDataImage = (u) => /^data:image\//i.test(String(u || ''));
-/** L'adresse désigne-t-elle une image à coup sûr (extension ou data URI) ? */
+/** Does the address point to an image for certain (extension or data URI)? */
 export function looksLikeImage(u) {
   if (isDataImage(u)) return true;
   if (!isHttp(u)) return false;
   try { return IMG_EXT.test(new URL(u).pathname); } catch { return false; }
 }
 
-/** Colonnes d'un résultat de scraping qui contiennent des images : type « image », ou valeurs qui en sont presque toutes. */
+/** Columns of a scraping result that contain images: "image" type, or values that almost all are. */
 export function imageColumns(rows, columns) {
   return columns.filter((c) => {
     const vals = rows.slice(0, 200).map((r) => r[c.key]).filter(Boolean).map(String);
@@ -24,15 +24,15 @@ export function imageColumns(rows, columns) {
   });
 }
 
-/** Colonne la plus parlante pour nommer une ligne (titre, nom, texte court). */
+/** Most meaningful column to name a row (title, name, short text). */
 export function titleColumn(rows, columns) {
   const texts = columns.filter((c) => (!c.type || c.type === 'text') && rows.some((r) => r[c.key] && !isHttp(r[c.key])));
   return texts.find((c) => /titre|nom|title|name|alt|produit|libell/i.test(c.name || c.key)) || texts[0] || null;
 }
 
 /**
- * Images d'un résultat, sans doublon : [{ url, title, link, row, rows, column }].
- * link : page liée à la ligne (fiche produit, article), pour pouvoir y aller depuis la photo.
+ * Images of a result, without duplicates: [{ url, title, link, row, rows, column }].
+ * link: page linked to the row (product page, article), so you can go there from the photo.
  */
 export function imagesOfRows(rows, columns) {
   const cols = imageColumns(rows, columns);
@@ -53,8 +53,8 @@ export function imagesOfRows(rows, columns) {
 }
 
 /**
- * Adresses possibles de l'image d'origine, de la plus probable à la moins probable (sans l'adresse de départ).
- * Beaucoup de sites servent une vignette dont la taille est écrite dans l'adresse.
+ * Possible addresses of the original image, from most to least likely (without the starting address).
+ * Many sites serve a thumbnail whose size is written in the address.
  */
 export function originalCandidates(url) {
   if (!isHttp(url)) return [];
@@ -69,43 +69,43 @@ export function originalCandidates(url) {
   if (/_(\d{2,4}x\d{0,4}|x\d{2,4})(_crop_\w+)?(@\dx)?(?=\.\w+$)/.test(u.pathname)) put(path(u.pathname.replace(/_(\d{2,4}x\d{0,4}|x\d{2,4})(_crop_\w+)?(@\dx)?(?=\.\w+$)/, '')).href);
   // Cloudinary : /upload/w_300,h_200,c_fill/…
   if (/\/upload\/(?:[a-z]{1,3}_[^/]+\/)+/.test(u.pathname)) put(path(u.pathname.replace(/(\/upload\/)(?:[a-z]{1,3}_[^/]+\/)+/, '$1')).href);
-  // Wikimedia : /thumb/a/ab/Nom.jpg/300px-Nom.jpg
+  // Wikimedia: /thumb/a/ab/Name.jpg/300px-Name.jpg
   const wiki = /^(.*)\/thumb(\/.+\.\w+)\/\d+px-[^/]+$/.exec(u.pathname);
   if (wiki) put(path(wiki[1] + wiki[2]).href);
   // Next.js : /_next/image?url=…&w=640
-  if (/\/_next\/image/.test(u.pathname) && u.searchParams.get('url')) { try { put(new URL(u.searchParams.get('url'), u.origin).href); } catch { /* adresse illisible */ } }
-  // Paramètres de taille
+  if (/\/_next\/image/.test(u.pathname) && u.searchParams.get('url')) { try { put(new URL(u.searchParams.get('url'), u.origin).href); } catch { /* unreadable address */ } }
+  // Size parameters
   const v = new URL(u);
   let removed = 0;
   for (const k of [...v.searchParams.keys()]) if (/^(w|h|width|height|size|resize|fit|crop|quality|q|dpr|imwidth|imheight|sw|sh)$/i.test(k)) { v.searchParams.delete(k); removed++; }
-  // Une adresse signée (jeton, signature) cesse de fonctionner dès qu'on y touche.
+  // A signed address (token, signature) stops working as soon as it is changed.
   if (removed && !/[?&](s|sig|signature|token|hmac|x-amz-signature)=/i.test(u.search)) put(v.href);
   return [...out];
 }
 
 export const clean = (s, max = 80) => String(s || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[. ]+$/, '').replace(/^[. ]+/, '');
 
-/** Extension du fichier : le type réel prime, sinon l'adresse. */
+/** File extension: the real type comes first, otherwise the address. */
 export function extFor(url, mime = '') {
   const m = String(mime).split(';')[0].trim().toLowerCase();
   if (MIME_EXT[m]) return MIME_EXT[m];
   if (isDataImage(url)) return MIME_EXT[/^data:([^;,]+)/i.exec(url)[1].toLowerCase()] || 'png';
-  try { const e = IMG_EXT.exec(new URL(url).pathname); if (e) return e[1].toLowerCase().replace(/jpeg|jfif/, 'jpg'); } catch { /* adresse illisible */ }
+  try { const e = IMG_EXT.exec(new URL(url).pathname); if (e) return e[1].toLowerCase().replace(/jpeg|jfif/, 'jpg'); } catch { /* unreadable address */ }
   return 'jpg';
 }
 
-/** Nom sans extension. mode : 'title' (texte de la ligne), 'file' (nom d'origine), 'number'. */
+/** Name without extension. mode: 'title' (row text), 'file' (original name), 'number'. */
 export function baseName(item, i, mode = 'title', total = 100) {
   const num = String(i + 1).padStart(String(total).length, '0');
   if (mode === 'number') return num;
   if (mode === 'title' && clean(item.title)) return clean(item.title);
   if (!isDataImage(item.url)) {
-    try { const b = clean(decodeURIComponent(new URL(item.url).pathname.split('/').filter(Boolean).pop() || '').replace(IMG_EXT, '')); if (b) return b; } catch { /* nom illisible */ }
+    try { const b = clean(decodeURIComponent(new URL(item.url).pathname.split('/').filter(Boolean).pop() || '').replace(IMG_EXT, '')); if (b) return b; } catch { /* unreadable name */ }
   }
   return 'image-' + num;
 }
 
-/** Noms uniques sans tenir compte de la casse (Windows ne la distingue pas). */
+/** Unique names regardless of case (Windows does not tell them apart). */
 export function dedupeNames(names) {
   const seen = new Set();
   return names.map((n) => {
@@ -117,7 +117,7 @@ export function dedupeNames(names) {
   });
 }
 
-/** Type d'image d'après les premiers octets (l'adresse et l'en-tête du serveur mentent parfois). */
+/** Image type from the first bytes (the address and the server header sometimes lie). */
 export function sniff(b) {
   const at = (i, s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
   if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
@@ -132,7 +132,7 @@ export function sniff(b) {
   return '';
 }
 
-/** Lecture dans la page (fonction autonome) : certains sites refusent les images demandées d'ailleurs que chez eux. */
+/** Read from within the page (self-contained function): some sites refuse images requested from elsewhere. */
 export async function readInPage(url) {
   try {
     const r = await fetch(url, { credentials: 'include' });
@@ -151,13 +151,13 @@ async function direct(url) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const bytes = new Uint8Array(await r.arrayBuffer());
   const type = sniff(bytes);
-  if (!type) throw new Error('ce n\'est pas une image');
+  if (!type) throw new Error('this is not an image');
   return { bytes, type, url };
 }
 
-/** Octets d'une image : { bytes, type, url }. original : tente d'abord la version non réduite. */
+/** Bytes of an image: { bytes, type, url }. original: tries the full-size version first. */
 export async function loadImageBytes(url, { tabId = null, original = false } = {}) {
-  if (original) for (const c of originalCandidates(url)) { try { return { ...(await direct(c)), upgraded: true }; } catch { /* on essaie la suivante */ } }
+  if (original) for (const c of originalCandidates(url)) { try { return { ...(await direct(c)), upgraded: true }; } catch { /* try the next one */ } }
   let why;
   try { return await direct(url); } catch (e) { why = e; }
   if (tabId != null && isHttp(url)) {
@@ -166,30 +166,30 @@ export async function loadImageBytes(url, { tabId = null, original = false } = {
       const bytes = Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0));
       const type = sniff(bytes);
       if (type) return { bytes, type, url };
-    } catch { /* la page n'y arrive pas non plus */ }
+    } catch { /* the page cannot do it either */ }
   }
-  throw new Error('Image illisible : ' + why.message);
+  throw new Error('Unreadable image: ' + why.message);
 }
 
 export const toBlob = (r) => new Blob([r.bytes], { type: r.type });
 
-/** Exécute fn sur chaque élément, n à la fois. */
+/** Runs fn on each element, n at a time. */
 export async function pool(items, n, fn) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } }));
 }
 
-/** Enregistre un Blob dans Téléchargements, sous-dossiers compris. */
+/** Saves a Blob to Downloads, subfolders included. */
 export async function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   try { await chrome.downloads.download({ url, filename, conflictAction: 'uniquify' }); } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
 }
 
 /**
- * Télécharge un lot d'images.
- * opts : { host, naming, original, as: 'files' | 'zip', tabId, extra: [{ name, content }], onProgress, stopped, zipName }
- * extra : fichiers joints à l'archive, ou fonction qui reçoit la table adresse -> nom de fichier.
- * Renvoie { ok, failed: [{ url, error }], files: Map(adresse -> nom) }.
+ * Downloads a batch of images.
+ * opts: { host, naming, original, as: 'files' | 'zip', tabId, extra: [{ name, content }], onProgress, stopped, zipName }
+ * extra: files added to the archive, or a function that receives the address -> file name map.
+ * Returns { ok, failed: [{ url, error }], files: Map(address -> name) }.
  */
 export async function downloadImages(items, opts = {}) {
   const { host = 'images', naming = 'title', original = false, as = 'files', tabId = null, extra = null, onProgress = () => {}, stopped = () => false, zipName = '' } = opts;
@@ -201,7 +201,7 @@ export async function downloadImages(items, opts = {}) {
     if (stopped()) return;
     try {
       const r = await loadImageBytes(it.url, { tabId, original });
-      // Le nom est fixé à l'arrivée : l'extension dépend du type réel du fichier.
+      // The name is set on arrival: the extension depends on the real file type.
       const name = baseName(it, i, naming, items.length) + '.' + extFor(it.url, r.type);
       taken.push(name);
       const unique = dedupeNames(taken).pop();
@@ -219,7 +219,7 @@ export async function downloadImages(items, opts = {}) {
   return { ok: files.size, failed, files };
 }
 
-/** Copie une image dans le presse-papiers (Chrome n'y accepte que le PNG). */
+/** Copies an image to the clipboard (Chrome only accepts PNG there). */
 export async function copyImage(blob) {
   let png = blob;
   if (blob.type !== 'image/png') {
@@ -230,8 +230,8 @@ export async function copyImage(blob) {
 }
 
 /**
- * Encode un canevas. Chrome reporte toBlob() aux moments d'inactivité (jusqu'à une seconde par image) :
- * les images petites ou moyennes passent par toDataURL(), immédiat.
+ * Encodes a canvas. Chrome postpones toBlob() to idle moments (up to a second per image):
+ * small and medium images go through toDataURL(), which is immediate.
  */
 export async function encodeCanvas(canvas, type = 'image/png', quality) {
   if (canvas.width * canvas.height <= 1_500_000) {
@@ -239,15 +239,15 @@ export async function encodeCanvas(canvas, type = 'image/png', quality) {
     const cut = url.indexOf(',');
     if (cut > 0 && url.length > 10) return new Blob([Uint8Array.from(atob(url.slice(cut + 1)), (c) => c.charCodeAt(0))], { type: /^data:([^;,]+)/.exec(url)[1] });
   }
-  return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('encodage impossible (image trop grande ?)'))), type, quality));
+  return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('could not encode (image too large?)'))), type, quality));
 }
 
-/** Dessine un Blob (SVG compris) sur un canevas à sa taille réelle. */
+/** Draws a Blob (SVG included) on a canvas at its real size. */
 export async function drawBlob(blob) {
   const url = URL.createObjectURL(blob);
   try {
     const img = new Image();
-    await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('image illisible')); img.src = url; });
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('unreadable image')); img.src = url; });
     const canvas = document.createElement('canvas');
     canvas.width = img.naturalWidth || 512;
     canvas.height = img.naturalHeight || 512;

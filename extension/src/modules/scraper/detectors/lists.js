@@ -1,7 +1,7 @@
-// Détecteur de listes de blocs répétés (cartes, résultats, produits, lignes de "div").
-// Principe : parmi les enfants d'un même parent, on regroupe ceux de même balise, puis on garde
-// ceux dont la structure interne ressemble à la structure majoritaire (similarité de Dice sur les
-// chemins de balises). Cela tolère les éléments optionnels et les classes d'état (odd/even, active).
+// Detector of lists of repeated blocks (cards, results, products, "div" rows).
+// Principle: among the children of one parent, those with the same tag are grouped, then only
+// those whose inner structure resembles the majority structure are kept (Dice similarity on the
+// tag paths). This tolerates optional elements and state classes (odd/even, active).
 (function () {
   const WU = globalThis.__WU;
   const MIN_ITEMS = 3;
@@ -45,12 +45,12 @@
     return template;
   }
 
-  // Champs d'un élément-item : Map clé -> { attr, value, el }.
-  // La clé est un chemin relatif stable : balise + première classe stable, avec rang si répété.
+  // Fields of an item element: Map key -> { attr, value, el }.
+  // The key is a stable relative path: tag + first stable class, with a rank if repeated.
   function collectFields(item) {
     const out = new Map();
-    let bgBudget = 40; // nombre maximal de styles calculés par élément (coût)
-    // En mode « fusion » (frères répétés à classe stable, ex. les tags), les valeurs d'une même colonne sont jointes.
+    let bgBudget = 40; // maximum number of computed styles per element (cost)
+    // In "merge" mode (repeated siblings with a stable class, e.g. tags), the values of one column are joined.
     const emit = (key, attr, value, el, merge) => {
       if (value == null || value === '') return;
       const prev = out.get(key);
@@ -71,7 +71,7 @@
         return;
       }
       if (t === 'video' && el.getAttribute('poster')) emit(base + '@src', 'src', WU.absUrl(el.getAttribute('poster')), el, merge);
-      // Image de fond (background-image) : très courante sur les cartes, invisible pour un simple <img>.
+      // Background image (background-image): very common on cards, invisible to a simple <img>.
       if (t !== 'a' && bgBudget > 0 && !WU.SKIP.has(t) && t !== 'svg' && (el.children.length === 0 || WU.IMG_CLASS.test(el.className || '') || /url\(/i.test(el.getAttribute('style') || ''))) {
         if (el.children.length === 0 ? WU.fullText(el).length < 2 : true) {
           bgBudget--;
@@ -88,7 +88,7 @@
       }
       emit(base + '@text', 'text', WU.ownText(el), el, merge);
 
-      // Segment de chaque enfant : balise + première classe stable (+ type de contenu fort si aucune classe).
+      // Segment of each child: tag + first stable class (+ strong content type if there is no class).
       const kids = [];
       const totals = new Map();
       for (const c of el.children) {
@@ -108,7 +108,7 @@
         const n = (counts.get(seg) || 0) + 1;
         counts.set(seg, n);
         if (WU.isHidden(c)) continue;
-        const group = !!cls && totals.get(seg) > 1; // frères répétés à classe stable : une seule colonne
+        const group = !!cls && totals.get(seg) > 1; // repeated siblings with a stable class: a single column
         visit(c, base + '/' + seg + (!group && n > 1 ? '#' + n : ''), merge || group);
       }
     };
@@ -150,7 +150,7 @@
     const maps = keep.map(collectFields);
     const n = maps.length;
 
-    // Colonnes : clés présentes dans au moins 40 % des éléments, dans l'ordre d'apparition.
+    // Columns: keys present in at least 40% of the elements, in order of appearance.
     const stats = new Map();
     maps.forEach((m) => {
       for (const [key, f] of m) {
@@ -165,14 +165,14 @@
     const all = [...stats.values()];
     let cols = all.filter((s) => s.filled / n >= 0.4).sort((a, b) => a.order - b.order);
     if (!cols.length) return null;
-    // Si trop de colonnes, on garde les plus remplies.
+    // If there are too many columns, keep the fullest ones.
     if (cols.length > MAX_COLUMNS) {
       cols = cols
         .sort((a, b) => b.filled - a.filled || a.order - b.order)
         .slice(0, MAX_COLUMNS)
         .sort((a, b) => a.order - b.order);
     }
-    // Colonnes rares (présentes sur quelques éléments seulement : badge, lien Spotify…) : proposées mais décochées.
+    // Rare columns (present on a few elements only: badge, Spotify link…): offered but unchecked.
     const sparse = all
       .filter((s) => !cols.includes(s))
       .sort((a, b) => b.filled - a.filled || a.order - b.order)
@@ -184,7 +184,7 @@
     const valuesOf = (c) => maps.map((m) => (m.has(c.key) ? m.get(c.key).value : ''));
     let names = cols.map((c) => WU.semName(c, valuesOf(c), WU.guessName(c.el, c.attr, stop)));
 
-    // Colonnes dont toutes les valeurs sont identiques à une colonne précédente (même lien sur l'image, le titre…) : on garde la première.
+    // Columns whose values are all identical to an earlier column (same link on the image, the title…): the first is kept.
     const dupOf = new Map();
     const seenVals = new Map();
     cols.forEach((c, i) => {
@@ -193,18 +193,18 @@
       if (seenVals.has(sig)) dupOf.set(i, seenVals.get(sig));
       else seenVals.set(sig, i);
     });
-    // Un lien partagé par plusieurs éléments de la carte est « le » lien de la fiche.
-    for (const first of new Set(dupOf.values())) if (cols[first].attr === 'href') names[first] = 'lien_url';
+    // A link shared by several elements of the card is "the" link of the item.
+    for (const first of new Set(dupOf.values())) if (cols[first].attr === 'href') names[first] = 'link_url';
     names = WU.uniqueNames(names);
     const columns = cols.map((c, i) => ({
       key: c.key,
       name: names[i],
       attr: c.attr,
       off: dupOf.has(i) || !!c.sparse,
-      note: dupOf.has(i) ? 'identique à ' + names[dupOf.get(i)] : c.sparse ? 'rempli sur ' + c.filled + ' élément' + (c.filled > 1 ? 's' : '') + ' sur ' + n : '',
+      note: dupOf.has(i) ? 'same as ' + names[dupOf.get(i)] : c.sparse ? 'filled on ' + c.filled + ' item' + (c.filled > 1 ? 's' : '') + ' of ' + n : '',
     }));
 
-    // Mesures de qualité.
+    // Quality measurements.
     const texts = keep.map((el) => WU.fullText(el));
     const avgLen = texts.reduce((s, t) => s + t.length, 0) / n;
     if (avgLen < 2) return null;
@@ -260,7 +260,7 @@
 
     candidates.sort((a, b) => b.score - a.score);
 
-    // Dédoublonnage : on écarte les sous-listes d'un élément d'une meilleure liste.
+    // Deduplication: sub-lists of an element of a better list are discarded.
     const accepted = [];
     for (const c of candidates) {
       const nested = accepted.some((a) => a.items.some((it) => it !== c.parent && it.contains(c.parent)));
@@ -287,7 +287,7 @@
       const conf = c.score;
       return WU.makeSource({
         kind: 'dom-list',
-        label: 'Liste · ' + c.count + ' éléments · ' + c.ncore + ' colonnes',
+        label: 'List · ' + c.count + ' items · ' + c.ncore + ' colonnes',
         confidence: conf,
         hint: itemShort,
         signature: 'dom-list:' + itemSel + ':' + c.columns.filter((x) => !x.off || !/^rempli/.test(x.note)).map((x) => x.key).join('|'),

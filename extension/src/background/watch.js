@@ -1,5 +1,5 @@
-// Surveillance de pages : relecture périodique (chrome.alarms), extraction par sélecteur CSS dans un
-// document hors écran (DOMParser indisponible dans le service worker), notification en cas de changement.
+// Page monitoring: periodic re-reading (chrome.alarms), extraction by CSS selector in an
+// offscreen document (DOMParser is unavailable in the service worker), notification when something changes.
 import { digestText, extractChange, webhookBody } from '../modules/watch/lib/watch.js';
 
 const KEY = 'watch:items';
@@ -21,7 +21,7 @@ export class WatchService {
       if (it) this.c.tabs.create({ url: it.url });
       this.c.notifications.clear(id);
     });
-    // Surveillances restaurées depuis Réglages : on reprend la liste et on replanifie.
+    // Monitors restored from Settings: take the list back and reschedule.
     this.c.storage.onChanged.addListener((ch, area) => {
       if (area !== 'local' || !ch[KEY] || JSON.stringify(ch[KEY].newValue || []) === this.saved) return;
       this.items = ch[KEY].newValue || [];
@@ -66,8 +66,8 @@ export class WatchService {
         await this.save();
         return { items: this.items };
       case 'watch:check': await this.check(msg.id); return { items: this.items };
-      case 'watch:testWebhook': await this.sendWebhook({ url: msg.url || 'https://exemple.fr', label: 'Test Web-utils', webhook: msg.webhook, selector: '' }, { at: Date.now(), added: ['Ceci est un test de Web-utils.'], removed: [] }); return { ok: true, items: this.items };
-      default: return { error: 'commande inconnue' };
+      case 'watch:testWebhook': await this.sendWebhook({ url: msg.url || 'https://exemple.fr', label: 'Web-utils test', webhook: msg.webhook, selector: '' }, { at: Date.now(), added: ['This is a test from Web-utils.'], removed: [] }); return { ok: true, items: this.items };
+      default: return { error: 'unknown command' };
     }
   }
 
@@ -94,7 +94,7 @@ export class WatchService {
         it.history.unshift({ at: now, ...extractChange(prev.value, value) });
         it.history = it.history.slice(0, MAX_HISTORY);
         it.unseen = (it.unseen || 0) + 1;
-        if (!silent) this.c.notifications.create(PREFIX + it.id + '|' + now, { type: 'basic', iconUrl: this.c.runtime.getURL('src/assets/icon-128.png'), title: 'Changement détecté', message: (it.label || it.url).slice(0, 120), priority: 1 }, () => void this.c.runtime.lastError);
+        if (!silent) this.c.notifications.create(PREFIX + it.id + '|' + now, { type: 'basic', iconUrl: this.c.runtime.getURL('src/assets/icon-128.png'), title: 'Change detected', message: (it.label || it.url).slice(0, 120), priority: 1 }, () => void this.c.runtime.lastError);
         if (!silent && it.webhook) this.sendWebhook(it, it.history[0]).catch((e) => (it.webhookError = String((e && e.message) || e)));
       }
       it.last = { hash, value: value.slice(0, 20000), at: now };
@@ -103,17 +103,17 @@ export class WatchService {
     this.c.runtime.sendMessage({ type: 'watch:changed' }).catch(() => {});
   }
 
-  /** Prévient un service externe choisi par l'utilisateur (Discord, Slack ou adresse quelconque). */
+  /** Notifies an external service chosen by the user (Discord, Slack or any address). */
   async sendWebhook(it, change) {
     const r = await fetch(it.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(webhookBody(it, change)), credentials: 'omit' });
-    if (!r.ok) throw new Error('webhook : HTTP ' + r.status);
+    if (!r.ok) throw new Error('webhook: HTTP ' + r.status);
     it.webhookError = '';
   }
 
   async select(html, selector, url) {
     await this.ensureOffscreen();
     const r = await this.c.runtime.sendMessage({ type: 'offscreen:select', html, selector, url });
-    if (!r || r.error) throw new Error((r && r.error) || 'extraction impossible');
+    if (!r || r.error) throw new Error((r && r.error) || 'extraction failed');
     return r.text;
   }
 
@@ -123,7 +123,7 @@ export class WatchService {
       const ctxs = await this.c.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [this.c.runtime.getURL(path)] });
       if (ctxs.length) return;
     }
-    if (!this.creating) this.creating = this.c.offscreen.createDocument({ url: path, reasons: ['DOM_PARSER'], justification: 'Lire une page surveillée avec un sélecteur CSS.' }).catch((e) => { if (!/single offscreen/i.test(String(e && e.message))) throw e; }).finally(() => (this.creating = null));
+    if (!this.creating) this.creating = this.c.offscreen.createDocument({ url: path, reasons: ['DOM_PARSER'], justification: 'Read a watched page with a CSS selector.' }).catch((e) => { if (!/single offscreen/i.test(String(e && e.message))) throw e; }).finally(() => (this.creating = null));
     await this.creating;
   }
 }

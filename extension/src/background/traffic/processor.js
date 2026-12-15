@@ -1,6 +1,6 @@
-// Transforme les événements CDP « Network.* » en enregistrements de requêtes.
-// Différences voulues avec Trace : redirections correctes, en-têtes réels (cookies) via les ExtraInfo,
-// corps limités par taille et par type, mémoire libérée dès qu'une requête est terminée.
+// Turns "Network.*" CDP events into request records.
+// Deliberate design: correct redirects, real headers (cookies) through the ExtraInfo events,
+// bodies limited by size and type, memory freed as soon as a request is finished.
 
 const TEXT_MIME = /json|xml|text\/|javascript|ecmascript|html|css|x-www-form-urlencoded|graphql|svg|yaml|csv/i;
 const SKIP_URL = /^(data:|blob:|about:|chrome:|chrome-extension:|devtools:)/i;
@@ -9,7 +9,7 @@ const MAX_FRAMES_STORED = 2000;
 const FRAME_PREVIEW = 4096;
 
 let seq = 0;
-/** Les ids commencent par l'heure : trier les ids revient à trier par date. */
+/** Ids start with the time: sorting ids means sorting by date. */
 export function newId(ts) {
   return 'r' + ts.toString(36).padStart(9, '0') + (seq++ % 1679616).toString(36).padStart(4, '0');
 }
@@ -53,8 +53,8 @@ const headerOf = (headers, name) => {
 
 export class NetworkProcessor {
   /**
-   * store : { request(rec), body(b), frame(f) }
-   * send(debuggee, method, params) : exécute une commande CDP
+   * store: { request(rec), body(b), frame(f) }
+   * send(debuggee, method, params): runs a CDP command
    */
   constructor({ store, send, getSessionId, getConfig, now = Date.now }) {
     this.store = store;
@@ -108,7 +108,7 @@ export class NetworkProcessor {
         return this.onFrame(key, method.endsWith('Sent') ? 'sent' : 'received', p);
       case 'Network.webSocketFrameError': {
         const rec = this.live.get(key);
-        if (rec) (rec.failureText = p.errorMessage || 'erreur WebSocket'), this.store.request(rec);
+        if (rec) (rec.failureText = p.errorMessage || 'WebSocket error'), this.store.request(rec);
         return;
       }
       case 'Network.eventSourceMessageReceived':
@@ -234,7 +234,7 @@ export class NetworkProcessor {
   onFailed(key, p) {
     const rec = this.live.get(key);
     if (!rec) return;
-    rec.failureText = p.errorText || 'échec';
+    rec.failureText = p.errorText || 'failed';
     rec.canceled = !!p.canceled;
     rec.blockedReason = p.blockedReason || '';
     rec.completedAt = this.now();
@@ -249,7 +249,7 @@ export class NetworkProcessor {
     this.extra.delete(key);
   }
 
-  // ---------- Corps ----------
+  // ---------- Bodies ----------
   async fetchPostData(ctx, rec) {
     const gen = this.generation;
     try {
@@ -259,7 +259,7 @@ export class NetworkProcessor {
         this.store.request(rec);
       }
     } catch {
-      /* corps indisponible (binaire, trop gros) */
+      /* body unavailable (binary, too big) */
     }
   }
 
@@ -365,7 +365,7 @@ export class NetworkProcessor {
     this.store.request(rec);
   }
 
-  /** Messages Server-Sent Events : rangés comme des trames reçues (opcode « sse »). */
+  /** Server-Sent Events messages: stored like received frames (opcode "sse"). */
   onSse(key, p) {
     const rec = this.live.get(key);
     if (!rec) return;
@@ -385,14 +385,14 @@ export class NetworkProcessor {
     this.release(key);
   }
 
-  // ---------- Cycle de vie ----------
-  /** Attend (au plus `timeoutMs`) que les corps en cours de récupération soient écrits. */
+  // ---------- Life cycle ----------
+  /** Waits (at most `timeoutMs`) for the bodies being fetched to be written. */
   async drain(timeoutMs = 2000) {
     const t0 = Date.now();
     while ((this.bodyQueue.length || this.bodyActive) && Date.now() - t0 < timeoutMs) await new Promise((r) => setTimeout(r, 40));
   }
 
-  /** À l'arrêt : les requêtes encore ouvertes sont marquées incomplètes. */
+  /** On stop: requests still open are marked incomplete. */
   finalize() {
     for (const rec of this.live.values()) {
       rec.incomplete = true;

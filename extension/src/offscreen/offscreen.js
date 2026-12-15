@@ -1,4 +1,4 @@
-// Document hors écran : analyse du HTML d'une page surveillée (DOMParser), à la demande du service worker.
+// Offscreen document: parses the HTML of a monitored page (DOMParser), at the service worker's request.
 import { parseHtml } from '../core/parse.js';
 import { selectText } from '../modules/watch/lib/watch.js';
 

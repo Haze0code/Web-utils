@@ -1,11 +1,11 @@
-// Exports : CSV (avec BOM pour Excel), JSON, TSV pour le presse-papiers.
+// Exports: CSV (with BOM for Excel), JSON, TSV for the clipboard.
 
-/** Noms finaux (uniques) des colonnes sélectionnées. */
+/** Final (unique) names of the selected columns. */
 export function columnNames(columns) {
   return uniqueNames(columns.filter((c) => c.selected).map((c) => (c.name || c.key).trim() || c.key));
 }
 
-/** Applique le choix de colonnes : [{key, name, selected}] -> lignes { nom: valeur }. */
+/** Applies the column choice: [{key, name, selected}] -> rows { name: value }. */
 export function shapeRows(rows, columns) {
   const cols = columns.filter((c) => c.selected);
   const names = columnNames(columns);
@@ -23,7 +23,7 @@ function uniqueNames(names) {
 
 function csvCell(v) {
   let s = String(v ?? '');
-  // Neutralise les formules interprétées par Excel / Sheets (=, +, -, @) tout en gardant les nombres négatifs.
+  // Neutralizes formulas interpreted by Excel / Sheets (=, +, -, @) while keeping negative numbers.
   if (/^[=+@]/.test(s) || /^-(?![\d.,])/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }

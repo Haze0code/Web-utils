@@ -1,11 +1,11 @@
-// Édition en direct : fonctions injectées dans la page (autonomes).
+// Live editing: functions injected into the page (self-contained).
 
 export function setDesignMode(on) {
   document.designMode = on ? 'on' : 'off';
   return document.designMode === 'on';
 }
 
-/** Mode « supprimer » : survol = cadre, clic = masquer l'élément, Échap = terminer. Renvoie le nombre masqué. */
+/** "Delete" mode: hover = frame, click = hide the element, Escape = finish. Returns the number hidden. */
 export function startZap(mode) {
   return new Promise((resolve) => {
     const removed = (window.__wuZapped ||= []);
@@ -13,7 +13,7 @@ export function startZap(mode) {
     Object.assign(box.style, { position: 'fixed', zIndex: 2147483647, pointerEvents: 'none', border: '2px solid #e5484d', background: 'rgba(229,72,77,.12)', borderRadius: '2px' });
     const tip = document.createElement('div');
     Object.assign(tip.style, { position: 'fixed', zIndex: 2147483647, left: '50%', bottom: '16px', transform: 'translateX(-50%)', background: '#111', color: '#fff', font: '13px system-ui,sans-serif', padding: '8px 12px', borderRadius: '6px', pointerEvents: 'none' });
-    tip.textContent = (mode === 'isolate' ? 'Clique sur l\'élément à garder seul' : 'Clique pour masquer un élément') + ' · Échap pour terminer';
+    tip.textContent = (mode === 'isolate' ? 'Click the element to keep on its own' : 'Click to hide an element') + ' · Esc to finish';
     document.documentElement.append(box, tip);
     let cur = null;
     const move = (e) => {
@@ -29,7 +29,7 @@ export function startZap(mode) {
       e.stopPropagation();
       if (!cur) return;
       if (mode === 'isolate') {
-        // Masque tout sauf l'élément et ses ancêtres.
+        // Hides everything except the element and its ancestors.
         let el = cur;
         while (el && el !== document.body) {
           for (const sib of el.parentElement ? el.parentElement.children : []) if (sib !== el && sib !== box && sib !== tip && !/^(SCRIPT|STYLE|LINK|META)$/.test(sib.tagName)) hide(sib);
@@ -68,7 +68,7 @@ export function undoZap(all) {
 
 export const zapCount = () => (window.__wuZapped || []).length;
 
-/** HTML de la page telle que modifiée (sans les scripts, pour un fichier autonome lisible). */
+/** HTML of the page as modified (without the scripts, for a readable standalone file). */
 export function pageHtml(stripScripts) {
   const doc = document.documentElement.cloneNode(true);
   if (stripScripts) doc.querySelectorAll('script').forEach((s) => s.remove());
@@ -79,7 +79,7 @@ export function pageHtml(stripScripts) {
   return '<!doctype html>\n' + doc.outerHTML;
 }
 
-/** Remplace tous les textes correspondant à `find` par `repl` (nœuds texte uniquement). */
+/** Replaces all texts matching `find` with `repl` (text nodes only). */
 export function replaceText(find, repl, regex) {
   if (!find) return 0;
   let re;

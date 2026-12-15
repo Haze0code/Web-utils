@@ -1,4 +1,4 @@
-// Sondes simples sur le site audité : robots.txt, sitemap, security.txt, et téléchargement de quelques pages utiles.
+// Simple probes on the audited site: robots.txt, sitemap, security.txt, and download of a few useful pages.
 async function get(url, { fetchImpl, timeoutMs = 7000 }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -36,7 +36,7 @@ export async function probeSite(origin, { fetchImpl = globalThis.fetch } = {}) {
   };
 }
 
-/** Télécharge des pages (HTML) et les renvoie sous forme de texte ; les échecs sont ignorés. */
+/** Downloads pages (HTML) and returns them as text; failures are ignored. */
 export async function fetchPages(urls, { fetchImpl = globalThis.fetch, limit = 5 } = {}) {
   const picked = [...new Set(urls)].slice(0, limit);
   const res = await Promise.all(picked.map((u) => get(u, { fetchImpl, timeoutMs: 8000 })));

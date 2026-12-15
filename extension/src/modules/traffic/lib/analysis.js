@@ -1,9 +1,9 @@
-// Analyse d'une liste de requêtes : filtres, domaines (1re partie / tiers), endpoints d'API.
+// Analysis of a list of requests: filters, domains (first party / third party), API endpoints.
 import { typeGroup, statusClass, getHeader } from './format.js';
 
 const SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'or', 'ne']);
 
-/** Domaine enregistrable approximatif (sans liste des suffixes publics) : « cdn.exemple.co.uk » -> « exemple.co.uk ». */
+/** Approximate registrable domain (without the public suffix list): "cdn.example.co.uk" -> "example.co.uk". */
 export function registrableDomain(host) {
   if (!host || /^[\d.]+$/.test(host) || host.includes(':')) return host || '';
   const parts = host.toLowerCase().split('.');
@@ -21,7 +21,7 @@ export function hostOf(url) {
   }
 }
 
-/** Vrai si la requête vise un autre domaine que celui de la page affichée dans l'onglet. */
+/** True if the request targets a domain other than that of the page shown in the tab. */
 export function isThirdParty(rec) {
   const top = registrableDomain(hostOf(rec.topUrl));
   const dom = registrableDomain(rec.domain);
@@ -44,7 +44,7 @@ export function domainStats(recs) {
   const map = new Map();
   for (const r of recs) {
     let d = map.get(r.domain);
-    if (!d) map.set(r.domain, (d = { domain: r.domain || '(inconnu)', key: r.domain, count: 0, bytes: 0, errors: 0, third: isThirdParty(r), types: new Set() }));
+    if (!d) map.set(r.domain, (d = { domain: r.domain || '(unknown)', key: r.domain, count: 0, bytes: 0, errors: 0, third: isThirdParty(r), types: new Set() }));
     d.count++;
     d.bytes += r.encodedLength || 0;
     if (r.failureText || (r.status != null && r.status >= 400)) d.errors++;
@@ -55,7 +55,7 @@ export function domainStats(recs) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Remplace les segments variables d'un chemin : /users/42/orders/9f1c… -> /users/{id}/orders/{hash}. */
+/** Replaces the variable segments of a path: /users/42/orders/9f1c… -> /users/{id}/orders/{hash}. */
 export function normalizePath(pathname) {
   return (
     pathname
@@ -81,7 +81,7 @@ export function endpointKey(rec) {
   }
 }
 
-/** Vrai pour les appels qui ressemblent à une API (Fetch/XHR, ou réponse JSON). */
+/** True for calls that look like an API (Fetch/XHR, or JSON response). */
 export function isApiCall(rec) {
   if (rec.resourceType === 'Fetch' || rec.resourceType === 'XHR') return true;
   return /json|graphql/i.test(rec.mimeType || '') && rec.resourceType !== 'Document';
@@ -95,7 +95,7 @@ export function endpointStats(recs) {
     let e = map.get(key);
     if (!e) map.set(key, (e = { key, method: r.method, count: 0, statuses: new Map(), totalMs: 0, timed: 0, bytes: 0, sample: r, hasBody: false }));
     e.count++;
-    const s = r.failureText ? 'échec' : String(r.status ?? '…');
+    const s = r.failureText ? 'failed' : String(r.status ?? '…');
     e.statuses.set(s, (e.statuses.get(s) || 0) + 1);
     if (r.durationMs != null) (e.totalMs += r.durationMs), e.timed++;
     e.bytes += r.encodedLength || 0;
@@ -106,7 +106,7 @@ export function endpointStats(recs) {
     .sort((a, b) => b.count - a.count);
 }
 
-/** Filtres de la liste. f : { text, type, status, domain, endpoint, party } */
+/** Filters of the list. f: { text, type, status, domain, endpoint, party } */
 export function applyFilters(recs, f = {}) {
   const text = (f.text || '').trim().toLowerCase();
   return recs.filter((r) => {

@@ -1,6 +1,6 @@
-// Commandes vers le service d'arrière-plan, avec un message clair quand il ne répond pas
-// (extension mise à jour sans rechargement, service redémarré, erreur au démarrage).
-export const BG_DOWN = 'Le service d\'arrière-plan de Web-utils ne répond pas. Recharge l\'extension dans chrome://extensions, puis rouvre le panneau.';
+// Commands to the background service, with a clear message when it does not answer
+// (extension updated without reloading, service restarted, startup error).
+export const BG_DOWN = 'The Web-utils background service is not responding. Reload the extension in chrome://extensions, then reopen the panel.';
 
 export async function bgCommand(type, payload = {}) {
   let r;
@@ -11,6 +11,6 @@ export async function bgCommand(type, payload = {}) {
     throw new Error(/receiving end|could not establish|message port closed/i.test(m) ? BG_DOWN : m);
   }
   if (r == null) throw new Error(BG_DOWN);
-  if (r.error) throw new Error(r.error === 'commande inconnue' || r.error === 'message-inconnu' ? BG_DOWN : r.error);
+  if (r.error) throw new Error(r.error === 'unknown command' || r.error === 'message-inconnu' ? BG_DOWN : r.error);
   return r;
 }

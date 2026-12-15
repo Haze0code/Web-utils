@@ -1,14 +1,14 @@
-// Menu contextuel (clic droit) : copier le sélecteur, capturer l'élément, scraper le tableau, analyser un lien.
+// Context menu (right click): copy the selector, capture the element, scrape the table, analyze a link.
 import { captureShot } from './shots.js';
 import { ctxInfo } from '../modules/scraper/lib/ctx.js';
 
 const ITEMS = [
-  ['wu-selector', 'Copier le sélecteur CSS', ['all']],
-  ['wu-capture', 'Capturer cet élément', ['all']],
-  ['wu-table', 'Scraper ce tableau ou cette liste', ['all']],
-  ['wu-link', 'Ouvrir ce lien dans Requêtes', ['link']],
-  ['wu-image', 'Retoucher cette image', ['image']],
-  ['wu-panel', 'Ouvrir Web-utils', ['page', 'selection', 'image', 'link']],
+  ['wu-selector', 'Copy CSS selector', ['all']],
+  ['wu-capture', 'Capture this element', ['all']],
+  ['wu-table', 'Scrape this table or list', ['all']],
+  ['wu-link', 'Open this link in Requests', ['link']],
+  ['wu-image', 'Edit this image', ['image']],
+  ['wu-panel', 'Open Web-utils', ['page', 'selection', 'image', 'link']],
 ];
 
 export function setupMenus(api = globalThis.chrome, hub) {
@@ -23,12 +23,12 @@ export function setupMenus(api = globalThis.chrome, hub) {
 
   const openPanel = async (tab, moduleId) => {
     await c.storage.local.set({ 'panel:open': { id: moduleId, at: Date.now() } });
-    try { await c.sidePanel.open({ tabId: tab.id }); } catch { /* déjà ouvert ou refusé */ }
+    try { await c.sidePanel.open({ tabId: tab.id }); } catch { /* already open or refused */ }
   };
 
   c.contextMenus.onClicked.addListener(async (info, tab) => {
     if (!tab || tab.id == null) return;
-    // sidePanel.open doit être appelé tout de suite (geste utilisateur) : on ouvre d'abord, on calcule ensuite.
+    // sidePanel.open must be called right away (user gesture): open first, compute afterwards.
     const needsPanel = info.menuItemId !== 'wu-selector';
     const opening = needsPanel ? c.sidePanel.open({ tabId: tab.id }).catch(() => {}) : null;
     const target = { tabId: tab.id, frameIds: [info.frameId || 0] };
@@ -44,7 +44,7 @@ export function setupMenus(api = globalThis.chrome, hub) {
         try {
           const shot = await captureShot(hub, { tabId: tab.id, clip: r.rect });
           await c.storage.local.set({ 'capture:pending': { dataUrl: shot.dataUrl, at: Date.now(), title: tab.title || '', url: tab.url || '' } });
-        } catch { /* débogueur indisponible */ }
+        } catch { /* debugger unavailable */ }
         await opening;
         return openPanel(tab, 'capture');
       }

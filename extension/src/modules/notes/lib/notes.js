@@ -1,4 +1,4 @@
-// Notes par site : clé de site, recherche, export Markdown. Fonctions pures.
+// Notes per site: site key, search, Markdown export. Pure functions.
 export const NOTES_KEY = 'notes:all';
 
 export function hostKey(url) {
@@ -7,7 +7,7 @@ export function hostKey(url) {
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** Sites dont le nom, les notes ou les repères contiennent la recherche, avec un extrait. */
+/** Sites whose name, notes or bookmarks contain the search, with an excerpt. */
 export function searchNotes(all, q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   return Object.entries(all)
@@ -24,5 +24,5 @@ export function searchNotes(all, q) {
 }
 
 export function toMarkdown(all) {
-  return Object.entries(all).filter(([, n]) => n && (n.text || (n.links || []).length)).map(([host, n]) => [`## ${host}`, n.text ? n.text.trim() : '', (n.links || []).length ? '### Repères\n' + n.links.map((l) => `- [${l.title.replace(/[[\]]/g, '')}](${l.url})`).join('\n') : ''].filter(Boolean).join('\n\n')).join('\n\n') + '\n';
+  return Object.entries(all).filter(([, n]) => n && (n.text || (n.links || []).length)).map(([host, n]) => [`## ${host}`, n.text ? n.text.trim() : '', (n.links || []).length ? '### Bookmarks\n' + n.links.map((l) => `- [${l.title.replace(/[[\]]/g, '')}](${l.url})`).join('\n') : ''].filter(Boolean).join('\n\n')).join('\n\n') + '\n';
 }

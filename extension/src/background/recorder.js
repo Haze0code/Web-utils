@@ -1,4 +1,4 @@
-// Enregistreur d'actions : garde le scénario dans le stockage et réinjecte l'écouteur après chaque navigation.
+// Action recorder: keeps the scenario in storage and reinjects the listener after each navigation.
 import { pushStep, startRecorder, stopRecorder } from '../modules/recorder/lib/record.js';
 
 const KEY = 'rec:state';
@@ -31,10 +31,10 @@ export class Recorder {
   }
 
   async inject(tabId) {
-    try { await this.c.scripting.executeScript({ target: { tabId }, func: startRecorder }); } catch { /* page interdite */ }
+    try { await this.c.scripting.executeScript({ target: { tabId }, func: startRecorder }); } catch { /* forbidden page */ }
   }
 
-  /** Étape envoyée par la page enregistrée (script de contenu). */
+  /** Step sent by the recorded page (content script). */
   step(tabId, step) {
     if (!this.s.recording || tabId !== this.s.tabId || !step || typeof step.type !== 'string') return;
     const clean = { type: step.type, selector: String(step.selector || '').slice(0, 500), at: Date.now() };
@@ -56,11 +56,11 @@ export class Recorder {
       }
       case 'rec:stop':
         this.s.recording = false;
-        try { await this.c.scripting.executeScript({ target: { tabId: this.s.tabId }, func: stopRecorder }); } catch { /* onglet fermé */ }
+        try { await this.c.scripting.executeScript({ target: { tabId: this.s.tabId }, func: stopRecorder }); } catch { /* tab closed */ }
         this.save();
         return this.s;
       case 'rec:setSteps': this.s.steps = Array.isArray(msg.steps) ? msg.steps : []; this.save(); return this.s;
-      default: return { error: 'commande inconnue' };
+      default: return { error: 'unknown command' };
     }
   }
 }

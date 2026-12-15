@@ -1,11 +1,11 @@
-// Fonctions injectées dans la page (autonomes : aucune référence extérieure).
+// Functions injected into the page (self-contained: no outside reference).
 
-/** Inventaire du stockage de l'origine : localStorage, sessionStorage, IndexedDB, Cache API, service workers. */
+/** Inventory of the origin's storage: localStorage, sessionStorage, IndexedDB, Cache API, service workers. */
 export async function collectStorage(maxValue) {
   const cut = (v) => (v == null ? '' : v.length > maxValue ? v.slice(0, maxValue) : v);
   const kv = (s) => {
     const out = [];
-    try { for (let i = 0; i < s.length; i++) { const k = s.key(i); const v = s.getItem(k) || ''; out.push({ key: k, value: cut(v), size: k.length + v.length, truncated: v.length > maxValue }); } } catch { /* stockage bloqué */ }
+    try { for (let i = 0; i < s.length; i++) { const k = s.key(i); const v = s.getItem(k) || ''; out.push({ key: k, value: cut(v), size: k.length + v.length, truncated: v.length > maxValue }); } } catch { /* storage blocked */ }
     return out;
   };
   const res = { origin: location.origin, local: kv(window.localStorage), session: kv(window.sessionStorage), idb: [], caches: [], workers: [], quota: null, errors: [] };
@@ -14,7 +14,7 @@ export async function collectStorage(maxValue) {
     for (const d of dbs) {
       const info = { name: d.name, version: d.version, stores: [] };
       try {
-        const db = await new Promise((ok, ko) => { const r = indexedDB.open(d.name); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); r.onupgradeneeded = () => { r.transaction.abort(); ko(new Error('base absente')); }; });
+        const db = await new Promise((ok, ko) => { const r = indexedDB.open(d.name); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); r.onupgradeneeded = () => { r.transaction.abort(); ko(new Error('database missing')); }; });
         for (const name of db.objectStoreNames) {
           const tx = db.transaction(name, 'readonly');
           const os = tx.objectStore(name);
@@ -26,25 +26,25 @@ export async function collectStorage(maxValue) {
       } catch (e) { info.error = String(e && e.message || e); }
       res.idb.push(info);
     }
-  } catch (e) { res.errors.push('IndexedDB : ' + (e && e.message || e)); }
+  } catch (e) { res.errors.push('IndexedDB: ' + (e && e.message || e)); }
   try {
     if (self.caches) for (const name of await caches.keys()) {
       const c = await caches.open(name);
       const reqs = await c.keys();
       res.caches.push({ name, count: reqs.length, urls: reqs.slice(0, 50).map((r) => r.url) });
     }
-  } catch (e) { res.errors.push('Cache : ' + (e && e.message || e)); }
+  } catch (e) { res.errors.push('Cache: ' + (e && e.message || e)); }
   try {
     if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) {
       const w = r.active || r.waiting || r.installing;
       res.workers.push({ scope: r.scope, script: w ? w.scriptURL : '', state: w ? w.state : '' });
     }
-  } catch (e) { res.errors.push('Service workers : ' + (e && e.message || e)); }
-  try { if (navigator.storage && navigator.storage.estimate) { const q = await navigator.storage.estimate(); res.quota = { usage: q.usage, quota: q.quota, persisted: navigator.storage.persisted ? await navigator.storage.persisted() : null }; } } catch { /* indisponible */ }
+  } catch (e) { res.errors.push('Service workers: ' + (e && e.message || e)); }
+  try { if (navigator.storage && navigator.storage.estimate) { const q = await navigator.storage.estimate(); res.quota = { usage: q.usage, quota: q.quota, persisted: navigator.storage.persisted ? await navigator.storage.persisted() : null }; } } catch { /* unavailable */ }
   return res;
 }
 
-/** Opérations d'écriture demandées par l'utilisateur. */
+/** Write operations requested by the user. */
 export async function storageOp(op) {
   const area = op.area === 'session' ? sessionStorage : localStorage;
   switch (op.type) {

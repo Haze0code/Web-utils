@@ -1,7 +1,7 @@
-// Découpe les morceaux d'un flux en images et en sons élémentaires, sans réencodage.
-// Deux formats : MPEG-TS (H.264 + AAC) et MP4 fragmenté (tout codec, la description d'origine est recopiée).
-// Chaque lecteur appelle onConfig(piste, { kind, scale, entry, width, height }) puis onSample(piste, { dts, pts, dur, key, data }).
-// Les temps sont dans l'échelle « scale » de la piste.
+// Splits the segments of a stream into elementary images and sounds, without re-encoding.
+// Two formats: MPEG-TS (H.264 + AAC) and fragmented MP4 (any codec, the original description is copied).
+// Each reader calls onConfig(track, { kind, scale, entry, width, height }) then onSample(track, { dts, pts, dur, key, data }).
+// Times are in the track's "scale" unit.
 import { avcEntry, aacEntry } from './mp4.js';
 
 export class Unsupported extends Error {}
@@ -10,18 +10,18 @@ const concat = (a, b) => { if (!a.length) return b; if (!b.length) return a; con
 const EMPTY = new Uint8Array(0);
 
 // ---------- H.264 ----------
-/** Débuts des unités NAL d'un flux « Annex B » : [{ code, start }], code = position du séparateur 00 00 01. */
+/** Starts of the NAL units of an "Annex B" stream: [{ code, start }], code = position of the 00 00 01 separator. */
 export function nalStarts(b) {
   const out = [], n = b.length;
   for (let i = 2; i < n; ) {
-    // Recherche rapide : un octet > 1 ne peut pas terminer un séparateur.
+    // Fast search: a byte > 1 cannot end a separator.
     if (b[i] > 1) i += 3;
     else if (b[i] === 1) { if (!b[i - 1] && !b[i - 2]) { out.push({ code: i - 2, start: i + 1 }); i += 3; } else i++; } else i++;
   }
   return out;
 }
 
-/** Nombre « Exp-Golomb » lu au début de l'octet p. */
+/** "Exp-Golomb" number read at the start of byte p. */
 function ueAt(b, p) {
   let i = p * 8, z = 0;
   const bit = () => { const v = (b[i >> 3] >> (7 - (i & 7))) & 1; i++; return v || 0; };
@@ -31,7 +31,7 @@ function ueAt(b, p) {
   return 2 ** z - 1 + v;
 }
 
-/** Dimensions affichées d'après le SPS : { width, height, sar: [l, h] }. */
+/** Display dimensions from the SPS: { width, height, sar: [w, h] }. */
 export function parseSps(nal) {
   const b = [];
   for (let i = 1; i < nal.length; i++) { if (i > 2 && nal[i] === 3 && !nal[i - 1] && !nal[i - 2]) continue; b.push(nal[i]); }
@@ -66,7 +66,7 @@ export function parseSps(nal) {
 }
 
 const RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
-/** En-tête ADTS en p : { size, head, rate, config } ou null. */
+/** ADTS header at p: { size, head, rate, config } or null. */
 export function adts(b, p) {
   if (p + 7 > b.length || b[p] !== 0xff || (b[p + 1] & 0xf6) !== 0xf0) return null;
   const type = (b[p + 2] >> 6) + 1, fi = (b[p + 2] >> 2) & 15, ch = ((b[p + 2] & 1) << 2) | (b[p + 3] >> 6);
@@ -82,13 +82,13 @@ export class TsReader {
     Object.assign(this, { onConfig, onSample, audioOnly, pmt: -1, pids: new Map(), tail: EMPTY, sps: new Map(), pps: new Map(), dirty: false, asig: '', aac: EMPTY, aacTime: null, last: null, scaleA: 0, es: EMPTY, marks: [], au: null, vt: null, step: 3600 });
   }
 
-  /** Nouvelle séquence : les horloges repartent de zéro. */
+  /** New sequence: the clocks start again from zero. */
   reset() { Object.assign(this, { last: null, aac: EMPTY, aacTime: null, es: EMPTY, marks: [], au: null, vt: null }); }
 
   push(chunk) {
     const b = concat(this.tail, chunk);
     let p = 0;
-    // Calage : trois octets de synchronisation à 188 octets d'écart.
+    // Alignment: three sync bytes 188 bytes apart.
     while (p < b.length && !(b[p] === 0x47 && (p + 188 >= b.length || b[p + 188] === 0x47))) p++;
     for (; p + 188 <= b.length; p += 188) { if (b[p] !== 0x47) { while (p < b.length && b[p] !== 0x47) p++; if (p + 188 > b.length) break; } this.packet(b, p); }
     this.tail = b.slice(p);
@@ -96,7 +96,7 @@ export class TsReader {
 
   packet(b, p) {
     const pid = ((b[p + 1] & 31) << 8) | b[p + 2], start = b[p + 1] & 64, af = (b[p + 3] >> 4) & 3;
-    if (b[p + 3] & 0xc0) throw new Unsupported('chiffré');
+    if (b[p + 3] & 0xc0) throw new Unsupported('encrypted');
     if (!(af & 1)) return;
     let q = p + 4, rai = 0;
     if (af & 2) { if (b[q]) rai = b[q + 1] & 64; q += 1 + b[q]; }
@@ -115,7 +115,7 @@ export class TsReader {
         i += 5 + (((b[i + 3] & 15) << 8) | b[i + 4]);
       }
       const have = [...this.pids.values()].map((s) => s.kind);
-      // Codec que l'on ne sait pas ranger dans un MP4 : l'appelant gardera le format d'origine.
+      // Codec we cannot store in an MP4: the caller will keep the original format.
       if (other && !have.includes(other) && !(this.audioOnly && other === 'video')) throw new Unsupported('codec');
       return;
     }
@@ -136,7 +136,7 @@ export class TsReader {
     const f = b[7] >> 6, head = 9 + b[8], len = (b[4] << 8) | b[5];
     let pts = f & 2 ? ts(9) : null, dts = f === 3 ? ts(14) : pts;
     if (pts != null) {
-      // Compteur sur 33 bits : il revient à zéro toutes les 26 heures, parfois en plein milieu d'un flux.
+      // 33-bit counter: it goes back to zero every 26 hours, sometimes right in the middle of a stream.
       if (this.last == null) this.last = dts;
       const near = (v) => v + Math.round((this.last - v) / WRAP) * WRAP;
       dts = near(dts); pts = near(pts);
@@ -147,8 +147,8 @@ export class TsReader {
   }
 
   /**
-   * Les paquets ne suivent pas toujours les images : la fin d'une image peut arriver avec la suivante. On lit donc un flux
-   * continu, coupé d'après son contenu ; l'heure d'un paquet vaut pour la première image qui y commence.
+   * Packets do not always follow the images: the end of an image may arrive with the next one. So a continuous stream
+   * is read and cut according to its content; a packet's time applies to the first image that starts in it.
    */
   video(body, dts, pts, rai) {
     if (dts != null) this.marks.push({ at: this.es.length, dts, pts, rai });
@@ -164,7 +164,7 @@ export class TsReader {
     if (!e) return;
     n = n.subarray(0, e);
     const t = n[0] & 31, slice = t === 1 || t === 5 || t === 2;
-    // Nouvelle image : séparateur, en-tête après des tranches, ou première tranche (first_mb_in_slice = 0).
+    // New image: separator, header after slices, or first slice (first_mb_in_slice = 0).
     if (t === 9 || (this.au && this.au.sliced && ([6, 7, 8].includes(t) || (slice && n[1] & 128)))) this.image();
     if (t === 9 || t === 12) return;
     if (!this.au) {
@@ -183,7 +183,7 @@ export class TsReader {
     const a = this.au;
     this.au = null;
     if (!a || !a.sliced || !this.sps.size || !this.pps.size) { if (a && a.m) this.marks.unshift(a.m); return; }
-    // Plusieurs images dans un paquet : seule la première est datée, les autres suivent au même rythme.
+    // Several images in one packet: only the first is dated, the others follow at the same pace.
     let { dts, pts, rai } = a.m || {};
     if (dts == null) { if (this.vt == null) return; dts = pts = this.vt + this.step; }
     if (this.vt != null && dts > this.vt && dts - this.vt < 90000) this.step = dts - this.vt;
@@ -198,7 +198,7 @@ export class TsReader {
   param(map, id, n) {
     const old = map.get(id);
     if (old && old.length === n.length && old.every((x, i) => x === n[i])) return;
-    // Nouveau SPS : les PPS de l'ancienne séquence ne valent plus.
+    // New SPS: the PPS of the old sequence no longer apply.
     if (map === this.sps && old) this.pps.clear();
     map.set(id, n.slice());
     this.dirty = true;
@@ -214,7 +214,7 @@ export class TsReader {
       if (p + h.size > b.length) break;
       const sig = h.rate + '|' + h.config;
       if (sig !== this.asig) { if (this.scaleA && this.scaleA !== h.rate) { if (time != null) time = Math.round((time * h.rate) / this.scaleA); } this.asig = sig; this.scaleA = h.rate; this.onConfig('audio', { kind: 'audio', scale: h.rate, entry: aacEntry(h) }); }
-      // Le temps annoncé vaut pour la première trame qui commence dans ce paquet. Les petits écarts d'arrondi sont lissés.
+      // The announced time applies to the first frame that starts in this packet. Small rounding gaps are smoothed out.
       place();
       if (time != null) { this.onSample('audio', { dts: time, pts: time, dur: 1024, key: true, data: b.slice(p + h.head, p + h.size) }); time += 1024; }
       p += h.size;
@@ -223,9 +223,9 @@ export class TsReader {
     this.aac = b.slice(p);
   }
 
-  /** Fin d'un morceau : l'image en cours peut se terminer dans le suivant. */
+  /** End of a segment: the current image may end in the next one. */
   end() { this.tail = EMPTY; }
-  /** Fin d'une séquence : tout ce qui reste est écrit. */
+  /** End of a sequence: everything left is written. */
   flush() {
     for (const s of this.pids.values()) { this.flushPes(s); s.open = false; }
     for (const s of nalStarts(this.es)) this.nal(this.es.subarray(s.start), s.code);
@@ -235,7 +235,7 @@ export class TsReader {
   }
 }
 
-// ---------- Son AAC brut (ADTS, avec étiquette ID3 d'horodatage) ----------
+// ---------- Raw AAC sound (ADTS, with an ID3 timestamp tag) ----------
 export class AdtsReader {
   constructor({ onConfig, onSample }) { this.ts = new TsReader({ onConfig, onSample, audioOnly: true }); this.next = null; }
   reset() { this.ts.reset(); this.next = null; }
@@ -249,13 +249,13 @@ export class AdtsReader {
     }
     this.ts.audio(b.subarray(p), pts ?? (this.ts.aacTime == null ? 0 : null));
   }
-  end() { /* trames entières */ }
-  flush() { /* trames entières */ }
+  end() { /* whole frames */ }
+  flush() { /* whole frames */ }
 }
 
-// ---------- MP4 fragmenté ----------
+// ---------- Fragmented MP4 ----------
 const str4 = (b, p) => String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]);
-/** Boîtes contenues entre from et to : [{ type, start, body, end }]. */
+/** Boxes contained between from and to: [{ type, start, body, end }]. */
 export function boxes(b, from = 0, to = b.length) {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
   for (let p = from; p + 8 <= to; ) {
@@ -278,7 +278,7 @@ export class Fmp4Reader {
     this.buf = concat(this.buf, chunk);
     let used = 0;
     for (const x of boxes(this.buf)) {
-      // mdat : on attend qu'il soit complet ; les autres boîtes aussi.
+      // mdat: wait until it is complete; the other boxes too.
       if (x.end > this.buf.length) break;
       if (x.type === 'moov') this.moov(this.buf, x);
       else if (x.type === 'moof') { this.moof = { bytes: this.buf.slice(x.start, x.end), size: x.end - x.start, parts: [] }; } else if (x.type === 'mdat' && this.moof) this.fragment(this.buf, x);
@@ -298,8 +298,8 @@ export class Fmp4Reader {
       const kind = type === 'vide' ? 'video' : type === 'soun' ? 'audio' : '';
       if (!kind || (this.only && kind !== this.only) || [...this.tracks].some(([i, t]) => t.kind === kind && i !== id)) continue;
       const e = boxes(b, sd.body + 8, sd.end)[0];
-      if (!e || /^enc[va]$/.test(e.type)) throw new Unsupported('chiffré');
-      // Décalage d'affichage déclaré par le fichier (edit list).
+      if (!e || /^enc[va]$/.test(e.type)) throw new Unsupported('encrypted');
+      // Display offset declared by the file (edit list).
       let shift = 0;
       const el = find(b, tk, 'edts', 'elst');
       if (el) { const n = v.getUint32(el.body + 4), w = b[el.body] ? 20 : 12; for (let i = 0; i < n; i++) { const p = el.body + 8 + i * w; const mt = w === 20 ? v.getInt32(p + 8) * 2 ** 32 + v.getUint32(p + 12) : v.getInt32(p + 4); if (mt >= 0) { shift = mt; break; } } }
@@ -312,13 +312,13 @@ export class Fmp4Reader {
 
   fragment(b, mdat) {
     const m = this.moof.bytes, v = new DataView(m.buffer, m.byteOffset, m.byteLength), moof = boxes(m)[0];
-    // Position du moof dans b : juste avant le mdat, à son décalage près.
+    // Position of the moof in b: just before the mdat, up to its offset.
     const shift = mdat.start - this.moof.size;
     for (const tf of boxes(m, moof.body, moof.end).filter((x) => x.type === 'traf')) {
       const parts = boxes(m, tf.body, tf.end), hd = parts.find((x) => x.type === 'tfhd'), td = parts.find((x) => x.type === 'tfdt');
       const t = hd && this.tracks.get(v.getUint32(hd.body + 4));
       if (!t) continue;
-      if (parts.some((x) => x.type === 'senc' || x.type === 'saiz')) throw new Unsupported('chiffré');
+      if (parts.some((x) => x.type === 'senc' || x.type === 'saiz')) throw new Unsupported('encrypted');
       const fl = v.getUint32(hd.body) & 0xffffff;
       let p = hd.body + 8;
       const d = { ...t.def };
@@ -332,7 +332,7 @@ export class Fmp4Reader {
       for (const r of parts.filter((x) => x.type === 'trun')) {
         const ver = m[r.body], f = v.getUint32(r.body) & 0xffffff, n = v.getUint32(r.body + 4);
         let q = r.body + 8, first = null;
-        // Décalage compté depuis le début du moof (cas des flux).
+        // Offset counted from the start of the moof (as in streams).
         if (f & 1) { off = shift + v.getInt32(q); q += 4; if (off < mdat.body || off > mdat.end) off = mdat.body; }
         if (f & 4) { first = v.getUint32(q); q += 4; }
         for (let i = 0; i < n; i++) {
@@ -341,7 +341,7 @@ export class Fmp4Reader {
           if (f & 0x200) { size = v.getUint32(q); q += 4; }
           if (f & 0x400) { flags = v.getUint32(q); q += 4; } else if (i === 0 && first != null) flags = first;
           if (f & 0x800) { cts = ver ? v.getInt32(q) : v.getUint32(q); q += 4; }
-          if (off + size > mdat.end) throw new Error('morceau incomplet');
+          if (off + size > mdat.end) throw new Error('incomplete segment');
           this.onSample(t.kind, { dts: dts - t.shift, pts: dts - t.shift + cts, dur, key: t.kind === 'audio' || !(flags & 0x10000), data: b.slice(off, off + size) });
           off += size; dts += dur;
         }
@@ -353,7 +353,7 @@ export class Fmp4Reader {
   flush() { this.buf = EMPTY; this.moof = null; }
 }
 
-/** Choisit le lecteur d'après les premiers octets. */
+/** Chooses the reader from the first bytes. */
 export function readerFor(b, opts) {
   if (b[0] === 0x47 || (b.length > 376 && [...b.subarray(0, 188)].some((x, i) => x === 0x47 && b[i + 188] === 0x47))) return new TsReader(opts);
   if (/^(ftyp|styp|moov|moof|sidx|free|emsg|prft)$/.test(str4(b, 4))) return new Fmp4Reader(opts);

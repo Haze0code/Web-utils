@@ -1,5 +1,5 @@
-// Collecte injectée dans la page (fonction autonome). Chaque élément en cause est accompagné d'un sélecteur
-// CSS, pour pouvoir le montrer ensuite dans la page.
+// Collection injected into the page (self-contained function). Each element at fault comes with a
+// CSS selector, so it can be shown in the page afterwards.
 export function collectSecurity(maxInline) {
   const path = (el) => {
     if (el.id && /^[A-Za-z][\w-]*$/.test(el.id) && document.querySelectorAll('#' + el.id).length === 1) return '#' + el.id;
@@ -21,7 +21,7 @@ export function collectSecurity(maxInline) {
     const u = s.src ? abs(s.src) : null;
     return { src: u ? u.href : '', external: !!u, crossSite: !!u && site(u.hostname) !== me, integrity: s.integrity || '', type: s.type || '', sel: path(s) };
   });
-  // Scripts écrits dans la page : gardés séparément pour situer un secret (script n°, ligne).
+  // Scripts written in the page: kept separately to locate a secret (script number, line).
   const inlineScripts = [];
   let budget = maxInline;
   for (const s of document.scripts) if (!s.src && budget > 0 && s.textContent.trim()) { const text = s.textContent.slice(0, budget); budget -= text.length; inlineScripts.push({ sel: path(s), text }); }

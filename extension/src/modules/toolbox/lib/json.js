@@ -1,7 +1,7 @@
-// JSON : mise en forme, minification, erreurs localisées, et requêtes JSONPath (sous-ensemble courant).
+// JSON: formatting, minification, located errors, and JSONPath queries (common subset).
 const NL = String.fromCharCode(10);
 
-/** Position (index) de la première erreur de syntaxe JSON, ou -1 si le texte est valide. */
+/** Position (index) of the first JSON syntax error, or -1 if the text is valid. */
 export function findJsonError(t) {
   let i = 0;
   const ws = () => { while (i < t.length && ' \t\n\r'.includes(t[i])) i++; };
@@ -9,7 +9,7 @@ export function findJsonError(t) {
   function str() {
     i++;
     while (i < t.length && t[i] !== '"') {
-      if (t.charCodeAt(i) === 92) i++; // antislash
+      if (t.charCodeAt(i) === 92) i++; // backslash
       else if (t[i] === '\n') return false;
       i++;
     }
@@ -96,7 +96,7 @@ class Cursor {
   peek(n = 1) { return this.s.slice(this.i, this.i + n); }
   eof() { return this.i >= this.s.length; }
   ws() { while (/\s/.test(this.s[this.i] || '')) this.i++; }
-  fail(msg) { throw new Error(`JSONPath : ${msg} (position ${this.i}).`); }
+  fail(msg) { throw new Error(`JSONPath: ${msg} (position ${this.i}).`); }
 }
 
 function readQuoted(c) {
@@ -106,7 +106,7 @@ function readQuoted(c) {
     if (c.s[c.i] === '\\') c.i++;
     out += c.s[c.i++];
   }
-  if (c.eof()) c.fail('guillemet non fermé');
+  if (c.eof()) c.fail('unclosed quote');
   c.i++;
   return out;
 }
@@ -116,7 +116,7 @@ function readLiteral(c) {
   const ch = c.s[c.i];
   if (ch === '"' || ch === "'") return { lit: readQuoted(c) };
   const m = /^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(c.s.slice(c.i));
-  if (!m) c.fail('valeur attendue');
+  if (!m) c.fail('value expected');
   c.i += m[0].length;
   return { lit: m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'null' ? null : Number(m[0]) };
 }
@@ -127,15 +127,15 @@ function parseAccessors(c) {
     if (c.peek() === '.' && c.peek(2) !== '..') {
       c.i++;
       const m = /^[\w$]+/.exec(c.s.slice(c.i));
-      if (!m) c.fail('nom attendu après « . »');
+      if (!m) c.fail('name expected after "."');
       acc.push(m[0]);
       c.i += m[0].length;
     } else if (c.peek() === '[') {
       c.i++;
       c.ws();
-      acc.push(/['"]/.test(c.s[c.i]) ? readQuoted(c) : parseInt(/^-?\d+/.exec(c.s.slice(c.i))?.[0] ?? c.fail('indice attendu'), 10));
+      acc.push(/['"]/.test(c.s[c.i]) ? readQuoted(c) : parseInt(/^-?\d+/.exec(c.s.slice(c.i))?.[0] ?? c.fail('index expected'), 10));
       c.ws();
-      if (c.s[c.i++] !== ']') c.fail('« ] » attendu');
+      if (c.s[c.i++] !== ']') c.fail('"]" expected');
     } else return acc;
   }
 }
@@ -146,7 +146,7 @@ function parseOperand(c) {
     c.i++;
     const e = parseOr(c);
     c.ws();
-    if (c.s[c.i++] !== ')') c.fail('« ) » attendue');
+    if (c.s[c.i++] !== ')') c.fail('")" expected');
     return e;
   }
   if (c.peek() === '!') {
@@ -199,12 +199,12 @@ function evalExpr(e, cur) {
   }
 }
 const truthy = (v) => v !== undefined && v !== null && v !== false && v !== 0 && v !== '';
-// Un test d'existence nu (`?(@.prix)`) vaut « la propriété existe ».
+// A bare existence test (`?(@.price)`) means "the property exists".
 const filterTruthy = (e, cur) => (e.at ? walk(cur, e.at) !== undefined : truthy(evalExpr(e, cur)));
 
 export function parseJsonPath(src) {
   const c = new Cursor(String(src).trim());
-  if (c.s[0] !== '$') c.fail('le chemin doit commencer par « $ »');
+  if (c.s[0] !== '$') c.fail('the path must start with "$"');
   c.i = 1;
   const steps = [];
   while (!c.eof()) {
@@ -213,7 +213,7 @@ export function parseJsonPath(src) {
       desc = true;
       c.i += 2;
     } else if (c.peek() === '.') c.i++;
-    else if (c.peek() !== '[') c.fail('« . » ou « [ » attendu');
+    else if (c.peek() !== '[') c.fail('"." or "[" expected');
     if (c.peek() === '*') {
       c.i++;
       steps.push({ desc, kind: 'wild' });
@@ -228,7 +228,7 @@ export function parseJsonPath(src) {
         c.i += 2;
         const expr = parseOr(c);
         c.ws();
-        if (c.s[c.i++] !== ')') c.fail('« ) » attendue');
+        if (c.s[c.i++] !== ')') c.fail('")" expected');
         step = { kind: 'filter', expr };
       } else {
         const items = [];
@@ -237,7 +237,7 @@ export function parseJsonPath(src) {
           if (/['"]/.test(c.s[c.i])) items.push({ name: readQuoted(c) });
           else {
             const m = /^(-?\d*)(?::(-?\d*))?(?::(-?\d*))?/.exec(c.s.slice(c.i));
-            if (!m || !m[0]) c.fail('indice, nom ou filtre attendu');
+            if (!m || !m[0]) c.fail('index, name or filter expected');
             c.i += m[0].length;
             if (m[2] !== undefined || m[3] !== undefined) items.push({ slice: [m[1] === '' ? null : +m[1], m[2] === '' || m[2] === undefined ? null : +m[2], m[3] ? +m[3] : 1] });
             else items.push({ index: +m[1] });
@@ -249,11 +249,11 @@ export function parseJsonPath(src) {
         step = { kind: 'union', items };
       }
       c.ws();
-      if (c.s[c.i++] !== ']') c.fail('« ] » attendu');
+      if (c.s[c.i++] !== ']') c.fail('"]" expected');
       steps.push({ desc, ...step });
     } else {
       const m = /^[\w$-]+/.exec(c.s.slice(c.i));
-      if (!m) c.fail('nom attendu');
+      if (!m) c.fail('name expected');
       c.i += m[0].length;
       steps.push({ desc, kind: 'union', items: [{ name: m[0] }] });
     }
@@ -291,7 +291,7 @@ function select(node, step) {
 
 const MAX_RESULTS = 1000;
 
-/** Renvoie [{ path, value }] ou lève une erreur de syntaxe lisible. */
+/** Returns [{ path, value }] or throws a readable syntax error. */
 export function queryJsonPath(data, src) {
   let nodes = [{ path: '$', value: data }];
   for (const step of parseJsonPath(src)) {

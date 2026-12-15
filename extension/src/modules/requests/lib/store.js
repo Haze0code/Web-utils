@@ -1,4 +1,4 @@
-// Persistance dans chrome.storage.local : historique (50 derniers envois), requêtes enregistrées, variables.
+// Persistence in chrome.storage.local: history (last 50 sent), saved requests, variables.
 const MAX_HISTORY = 50;
 const KEYS = { history: 'requests:history', saved: 'requests:saved', vars: 'requests:vars', draft: 'requests:draft', pending: 'requests:pending', envs: 'requests:envs' };
 
@@ -32,15 +32,15 @@ export async function deleteSaved(id) {
   await write(KEYS.saved, (await getSaved()).filter((x) => x.id !== id));
 }
 
-// Environnements : plusieurs jeux de variables ({{base}}, {{token}}…), un seul actif à la fois.
-// Les anciennes variables (requests:vars) deviennent l'environnement « Défaut ».
+// Environments: several sets of variables ({{base}}, {{token}}…), only one active at a time.
+// The old variables (requests:vars) become the "Default" environment.
 export async function getEnvs() {
   let e = await read(KEYS.envs, null);
   if (!e || !e.list) {
-    e = { active: 'Défaut', list: { Défaut: await read(KEYS.vars, {}) } };
+    e = { active: 'Default', list: { Default: await read(KEYS.vars, {}) } };
     await write(KEYS.envs, e);
   }
-  if (!e.list[e.active]) e.active = Object.keys(e.list)[0] || 'Défaut';
+  if (!e.list[e.active]) e.active = Object.keys(e.list)[0] || 'Default';
   if (!e.list[e.active]) e.list[e.active] = {};
   return e;
 }
@@ -53,11 +53,11 @@ export async function addSavedMany(drafts) {
   await write(KEYS.saved, [...drafts.filter((d) => !ids.has(d.id)).map((d) => ({ ...d, savedAt: Date.now() })), ...list]);
 }
 
-/** Dernier brouillon en cours d'édition, restauré à la réouverture du panneau. */
+/** Last draft being edited, restored when the panel is reopened. */
 export const getDraft = () => read(KEYS.draft, null);
 export const setDraft = (d) => write(KEYS.draft, d);
 
-/** Brouillon déposé par un autre module (ex. Trafic) ; lu une seule fois. */
+/** Draft dropped by another module (e.g. Traffic); read only once. */
 export const setPending = (d) => write(KEYS.pending, d);
 export async function takePending() {
   const d = await read(KEYS.pending, null);

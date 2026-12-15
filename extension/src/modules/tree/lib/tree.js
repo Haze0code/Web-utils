@@ -1,4 +1,4 @@
-// Arborescence : lecture complète des sitemaps, regroupement des adresses, arbre par adresse ou par clics. Sans interface.
+// Site tree: full reading of the sitemaps, grouping of addresses, tree by address or by clicks. No interface.
 import { parseRobots } from '../../seo/lib/seo.js';
 import { cleanLink } from '../../toolbox/lib/text.js';
 
@@ -6,7 +6,7 @@ export const FILE = /\.(pdf|zip|rar|7z|gz|jpe?g|png|gif|webp|avif|svg|ico|mp4|we
 const bare = (h) => h.replace(/^www\./, '');
 export const sameSite = (a, b) => { try { return bare(new URL(a).hostname) === bare(new URL(b).hostname); } catch { return false; } };
 
-/** Clé d'une page : sans domaine, ancre, barre finale ni paramètre de suivi. « /a » et « /a/ » sont la même page. */
+/** Key of a page: without domain, anchor, trailing slash or tracking parameter. "/a" and "/a/" are the same page. */
 export function keyOf(url) {
   const u = new URL(cleanLink(url).url);
   return (u.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/') + u.search;
@@ -17,7 +17,7 @@ const unescapeXml = (s) => s.replace(/^<!\[CDATA\[|\]\]>$/g, '').replace(/&lt;/g
 export const locs = (xml) => [...String(xml).matchAll(/<loc>\s*([\s\S]*?)\s*<\/loc>/gi)].map((m) => unescapeXml(m[1])).filter((u) => /^https?:\/\//i.test(u));
 
 const pause = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
-/** fetch patient : quand le site répond « trop de requêtes » (429) ou « occupé » (503), attend et réessaie, pour tous les appels en cours. */
+/** patient fetch: when the site answers "too many requests" (429) or "busy" (503), waits and retries, for all calls in progress. */
 export function politeFetch(fetchImpl = globalThis.fetch, { tries = 3, base = 2000, max = 15000, onWait = () => {} } = {}) {
   let until = 0;
   return async (url, opts = {}) => {
@@ -37,12 +37,12 @@ async function readXml(url, fetchImpl, signal) {
   const r = await fetchImpl(url, { credentials: 'omit', signal });
   if (!r.ok) return '';
   const b = new Uint8Array(await r.arrayBuffer());
-  // sitemap.xml.gz : compressé dans le fichier lui-même, le navigateur ne l'ouvre pas tout seul.
+  // sitemap.xml.gz: compressed in the file itself, the browser does not open it on its own.
   if (b[0] === 0x1f && b[1] === 0x8b) return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   return new TextDecoder().decode(b);
 }
 
-/** Toutes les adresses des sitemaps du site (index imbriqués compris). Renvoie { urls, maps, robots, truncated }. */
+/** All the addresses of the site's sitemaps (nested indexes included). Returns { urls, maps, robots, truncated }. */
 export async function readSitemaps(origin, { fetchImpl = globalThis.fetch, signal, maxMaps = 60, maxUrls = 50000, onProgress = () => {} } = {}) {
   const missed = new Set();
   const get = (u) => readXml(u, fetchImpl, signal).catch(() => '');
@@ -66,14 +66,14 @@ export async function readSitemaps(origin, { fetchImpl = globalThis.fetch, signa
     }
   }
   await walk([...declared]);
-  // Rien d'annoncé dans robots.txt : emplacements habituels, on s'arrête au premier qui répond.
+  // Nothing announced in robots.txt: usual locations, stopping at the first that answers.
   if (!maps.length) for (const p of ['/sitemap.xml', '/sitemap_index.xml', '/wp-sitemap.xml', '/sitemap.xml.gz']) { await walk([origin + p]); if (maps.length) break; }
-  // Emplacements essayés au hasard : leur absence n'est pas un manque.
+  // Locations tried at random: their absence is not a flaw.
   return { urls: [...urls], maps, robots, truncated, missed: declared.length || maps.length > 1 ? [...missed].filter((u) => maps.length || declared.includes(u)) : [] };
 }
 
-// ---------- Regroupement ----------
-/** Réunit sitemap et pages visitées : { pages: Map(clé -> fiche), subs: Map(domaine -> nb), start }. */
+// ---------- Grouping ----------
+/** Joins the sitemap and the visited pages: { pages: Map(key -> record), subs: Map(domain -> count), start }. */
 export function gather({ start, sitemap = [], crawled = [], accept = () => true }) {
   const pages = new Map(), subs = new Map();
   const put = (url, extra) => {
@@ -105,18 +105,18 @@ export function gather({ start, sitemap = [], crawled = [], accept = () => true 
   return { pages, subs, start };
 }
 
-// ---------- Arbres ----------
+// ---------- Trees ----------
 const node = (name, page = null) => ({ name, page, children: [], count: page ? 1 : 0 });
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
-const byName = (a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' });
+const byName = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' });
 
-/** Total des pages sous chaque nœud, puis tri : gros dossiers d'abord, pages par ordre naturel. */
+/** Total pages under each node, then sorting: big folders first, pages in natural order. */
 function finish(root, sort) {
   const go = (n) => { n.count = n.page ? 1 : 0; for (const c of n.children) { go(c); n.count += c.count; } if (sort) n.children.sort((a, b) => !!b.children.length - !!a.children.length || (a.children.length ? b.count - a.count : 0) || byName(a, b)); return n; };
   return go(root);
 }
 
-/** Arbre par adresse : chaque « / » est un niveau. Un dossier sans page propre a page = null. */
+/** Tree by address: each "/" is a level. A folder without a page of its own has page = null. */
 export function pathTree(pages, host) {
   const root = node(host);
   const index = new Map([['/', root]]);
@@ -134,10 +134,10 @@ export function pathTree(pages, host) {
   return finish(root, true);
 }
 
-/** Arbre par clics : chaque page est rangée sous la première qui y mène depuis le départ. Les autres vont dans « Sans lien trouvé ». */
+/** Tree by clicks: each page is placed under the first one that leads to it from the start. The others go into "No link found". */
 export function clickTree(pages, start, host) {
   let first;
-  try { first = pages.get(keyOf(start)); } catch { /* adresse illisible */ }
+  try { first = pages.get(keyOf(start)); } catch { /* unreadable address */ }
   if (first && first.redirect && sameSite(first.redirect, start)) first = pages.get(keyOf(first.redirect)) || first;
   first ||= pages.get('/') || pages.values().next().value;
   if (!first) return node(host);
@@ -151,47 +151,47 @@ export function clickTree(pages, start, host) {
     queue.push(c);
   }
   const alone = [...pages.values()].filter((p) => !done.has(p.key));
-  if (alone.length) { const g = node('Sans lien trouvé'); g.group = true; g.children = alone.map((p) => node(label(p), p)).sort(byName); root.children.push(g); }
+  if (alone.length) { const g = node('No link found'); g.group = true; g.children = alone.map((p) => node(label(p), p)).sort(byName); root.children.push(g); }
   return finish(root, false);
 }
 
 export const depthOf = (n) => { let max = 0; const s = [[n, 0]]; while (s.length) { const [x, d] = s.pop(); max = Math.max(max, d); for (const c of x.children) s.push([c, d + 1]); } return max; };
 export const labelOf = (n, titles) => (titles && n.page && n.page.title ? n.page.title : n.name);
 
-/** Copie allégée : profondeur limitée et longues listes résumées (« 480 autres »). cap / depth à 0 = tout. */
+/** Light copy: limited depth and long lists summarized ("480 more"). cap / depth at 0 = everything. */
 export function prune(n, { cap = 15, depth = 0, titles = false } = {}, level = 0) {
   const out = { label: labelOf(n, titles), name: n.name, page: n.page, group: !!n.group, count: n.count, more: 0, children: [] };
   if (depth && level >= depth) { out.more = n.count - (n.page ? 1 : 0); return out; }
-  // Pas de « 1 autre » : autant afficher la dernière.
+  // No "1 more": might as well show the last one.
   const keep = cap && n.children.length > cap + 1 ? cap : n.children.length;
   out.children = n.children.slice(0, keep).map((c) => prune(c, { cap, depth, titles }, level + 1));
   out.more = n.children.slice(keep).reduce((s, c) => s + c.count, 0);
   return out;
 }
 
-/** Filtre : garde les nœuds qui correspondent, avec leurs parents. */
+/** Filter: keeps the matching nodes, with their parents. */
 export function filterTree(n, test) {
   const kids = n.children.map((c) => filterTree(c, test)).filter(Boolean);
   if (!kids.length && !test(n)) return null;
   return { ...n, children: kids, count: kids.reduce((s, c) => s + c.count, n.page && test(n) ? 1 : 0) };
 }
 
-/** Refus provisoire : la page n'est pas cassée, on n'a simplement pas pu la lire. */
+/** Temporary refusal: the page is not broken, it simply could not be read. */
 export const refused = (p) => p.status === 429 || p.status === 503;
 
-/** Ce que l'arborescence révèle. full : toutes les pages liées ont été visitées. */
+/** What the tree reveals. full: all linked pages were visited. */
 export function insights(g, { full = false, hasSitemap = false, robots = null, blocks = null } = {}) {
   const all = [...g.pages.values()], out = [];
   const add = (sev, title, list, fix, label = () => '') => list.length && out.push({ sev, title: `${title} (${list.length})`, fix, where: list.map((p) => ({ url: p.url, label: label(p) })) });
-  add('danger', 'Pages en erreur', all.filter((p) => p.status >= 400 && !refused(p)), 'Corrige le lien ou redirige l\'adresse.', (p) => 'Erreur ' + p.status);
-  add('warn', 'Pages injoignables', all.filter((p) => p.visited && p.status === 0), 'Vérifie que le serveur répond.');
-  add('info', 'Pages que le site a refusé de donner (trop de requêtes)', all.filter(refused), 'Leur état est inconnu. Relance avec une pause plus longue entre les pages.');
+  add('danger', 'Pages with errors', all.filter((p) => p.status >= 400 && !refused(p)), 'Fix the link or redirect the address.', (p) => 'Error ' + p.status);
+  add('warn', 'Unreachable pages', all.filter((p) => p.visited && p.status === 0), 'Check that the server responds.');
+  add('info', 'Pages the site refused to serve (too many requests)', all.filter(refused), 'Their state is unknown. Run again with a longer pause between pages.');
   if (hasSitemap) {
-    add('warn', 'Dans le sitemap, mais redirigées', all.filter((p) => p.inSitemap && p.redirect), 'Mets l\'adresse finale dans le sitemap.', (p) => '→ ' + p.redirect);
-    add('warn', 'Dans le sitemap, mais interdites aux moteurs (noindex)', all.filter((p) => p.inSitemap && p.noindex), 'Retire-les du sitemap, ou enlève le noindex.');
-    if (robots && blocks) add('warn', 'Dans le sitemap, mais bloquées par robots.txt', all.filter((p) => p.inSitemap && blocks(robots, p.key)), 'Les deux consignes se contredisent : choisis l\'une ou l\'autre.');
-    if (full) add('warn', 'Pages orphelines : dans le sitemap, sans aucun lien', all.filter((p) => p.inSitemap && !p.linked && p.key !== '/'), 'Ajoute un lien vers elles depuis une page du site.');
-    add('info', 'Pages liées, absentes du sitemap', all.filter((p) => p.visited && !p.inSitemap && !p.noindex && !p.redirect && !p.file && !p.key.includes('?') && p.status >= 200 && p.status < 300), 'Ajoute-les si elles doivent apparaître dans Google.');
+    add('warn', 'In the sitemap, but redirected', all.filter((p) => p.inSitemap && p.redirect), 'Put the final address in the sitemap.', (p) => '→ ' + p.redirect);
+    add('warn', 'In the sitemap, but excluded from search engines (noindex)', all.filter((p) => p.inSitemap && p.noindex), 'Remove them from the sitemap, or drop the noindex.');
+    if (robots && blocks) add('warn', 'In the sitemap, but blocked by robots.txt', all.filter((p) => p.inSitemap && blocks(robots, p.key)), 'The two instructions contradict each other: choose one.');
+    if (full) add('warn', 'Orphan pages: in the sitemap, with no link to them', all.filter((p) => p.inSitemap && !p.linked && p.key !== '/'), 'Add a link to them from a page on the site.');
+    add('info', 'Linked pages missing from the sitemap', all.filter((p) => p.visited && !p.inSitemap && !p.noindex && !p.redirect && !p.file && !p.key.includes('?') && p.status >= 200 && p.status < 300), 'Add them if they should appear in Google.');
   }
   return out;
 }

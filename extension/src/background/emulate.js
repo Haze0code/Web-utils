@@ -1,11 +1,11 @@
-// Émulation (appareil, réseau, position, langue, couleurs, vision, processeur) via le débogueur partagé.
-// Les réglages restent actifs tant que le débogueur est attaché ; « Réinitialiser » les retire et le détache.
+// Emulation (device, network, position, language, colors, vision, processor) through the shared debugger.
+// Settings stay active while the debugger is attached; "Reset" removes them and detaches it.
 import { DEVICES, NETWORKS, emulationCommands, resetCommands } from '../modules/emulate/lib/presets.js';
 
 export class EmulateService {
   constructor(hub) {
     this.hub = hub;
-    this.active = new Map(); // tabId -> réglages appliqués
+    this.active = new Map(); // tabId -> applied settings
     hub.onDetach((tabId) => this.active.delete(tabId));
   }
 
@@ -14,18 +14,18 @@ export class EmulateService {
       case 'emulate:state': return { settings: this.active.get(msg.tabId) || null, devices: DEVICES, networks: NETWORKS };
       case 'emulate:apply': return this.apply(msg.tabId, msg.settings || {});
       case 'emulate:clear': return this.clear(msg.tabId);
-      default: return { error: 'commande inconnue' };
+      default: return { error: 'unknown command' };
     }
   }
 
   async apply(tabId, settings) {
     await this.hub.acquire(tabId, 'emulate');
     const prev = this.active.get(tabId);
-    // On repart d'un état propre, puis on applique les nouveaux réglages.
+    // Start from a clean state, then apply the new settings.
     if (prev) for (const [m, p] of resetCommands()) await this.hub.send(tabId, m, p).catch(() => {});
     const errors = [];
     for (const [m, p] of emulationCommands(settings)) {
-      try { await this.hub.send(tabId, m, p); } catch (e) { errors.push(m + ' : ' + ((e && e.message) || e)); }
+      try { await this.hub.send(tabId, m, p); } catch (e) { errors.push(m + ': ' + ((e && e.message) || e)); }
     }
     this.active.set(tabId, settings);
     return { settings, errors };

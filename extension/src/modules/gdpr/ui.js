@@ -1,4 +1,4 @@
-// Module RGPD : consentement, bannière cookies, traceurs et cookies, avec un « test à froid » (sans cookies).
+// GDPR module: consent, cookie banner, trackers and cookies, with a "cold test" (no cookies).
 import { h } from '../../core/dom.js';
 import { hostOf, waitForLoad } from '../../core/page.js';
 import { downloadJson, fileStem } from '../../core/export.js';
@@ -19,7 +19,7 @@ export function mount(root, ctx) {
   const ui = { cold: false, confirm: false };
   const tool = pageTool(root, ctx, {
     cls: 'gdpr',
-    label: 'Analyser le consentement',
+    label: 'Analyze consent',
     collect: async (tab) => {
       const p = await runInPage(tab.id, collectConsent, [], 'MAIN');
       const cookies = await siteCookies(tab.url);
@@ -30,17 +30,17 @@ export function mount(root, ctx) {
     },
     render(body, d) {
       ui.cold = false;
-      add(body, statsRow(stat(d.score + '/100', 'score'), stat(d.trackers.length, 'traceurs'), stat(d.trackCookies.length, 'cookies de suivi'), stat(d.p.cmps.length ? 'oui' : 'non', 'gestionnaire')));
-      if (d.cold) add(body, notice('Résultat du test à froid : la page a été rechargée sans cookie du site, avant tout clic sur la bannière.'));
-      add(body, card('Constats', d.findings.length, findings(d.findings, { ctx, empty: 'Rien à signaler sur ce qui est visible automatiquement.' })));
-      add(body, card('Consentement', null, kv([['Gestionnaire', d.p.cmps.join(', ') || 'Aucun reconnu'], ['Bannière visible', d.p.banner ? 'Oui' : 'Non'], ['Bouton accepter', d.p.accept.join(', ')], ['Bouton refuser', d.p.reject.join(', ')], ['Personnaliser', d.p.settings.join(', ')], ['Politique de confidentialité', d.p.privacy ? 'Lien présent' : 'Absent'], ['Mentions légales', d.p.legal ? 'Lien présent' : 'Absent']])));
-      if (d.trackers.length) add(body, card('Traceurs chargés', d.trackers.length, kv(d.trackers.map((t) => [t.name, t.host + ' · ' + ({ ads: 'publicité', analytics: 'mesure', session: 'enregistrement de session', tag: 'gestionnaire de balises' })[t.kind]]))));
-      add(body, card('Test à froid', null, h('p', null, 'Efface les cookies de ce site, recharge la page et analyse tout de suite, avant que tu cliques sur la bannière : c\'est ce que voit un nouveau visiteur.'),
-        btn(ui.confirm ? 'Confirmer : effacer et recharger' : 'Lancer le test à froid', coldTest, { kind: ui.confirm ? 'danger solid' : 'danger' }), small('Tu seras déconnecté de ce site. Les cookies d\'autres sites (tiers) ne sont pas effacés.')));
-      add(body, h('div', { class: 'row' }, btn('Exporter (JSON)', () => downloadJson(fileStem(d.host, 'rgpd'), { url: d.p.url, test_a_froid: d.cold, constats: d.findings, consentement: d.p, traceurs: d.trackers, cookies: d.cookies.map((c) => ({ nom: c.name, domaine: c.domain, categorie: c.category })) }), { ic: 'download' })));
-      add(body, small('Analyse automatique et indicative : elle ne remplace pas un audit juridique.'));
+      add(body, statsRow(stat(d.score + '/100', 'score'), stat(d.trackers.length, 'trackers'), stat(d.trackCookies.length, 'tracking cookies'), stat(d.p.cmps.length ? 'yes' : 'no', 'manager')));
+      if (d.cold) add(body, notice('Cold test result: the page was reloaded without the site\'s cookies, before any click on the banner.'));
+      add(body, card('Findings', d.findings.length, findings(d.findings, { ctx, empty: 'Nothing to report on what can be seen automatically.' })));
+      add(body, card('Consent', null, kv([['Manager', d.p.cmps.join(', ') || 'None recognized'], ['Visible banner', d.p.banner ? 'Yes' : 'No'], ['Accept button', d.p.accept.join(', ')], ['Reject button', d.p.reject.join(', ')], ['Customize', d.p.settings.join(', ')], ['Privacy policy', d.p.privacy ? 'Link present' : 'Missing'], ['Legal notice', d.p.legal ? 'Link present' : 'Missing']])));
+      if (d.trackers.length) add(body, card('Loaded trackers', d.trackers.length, kv(d.trackers.map((t) => [t.name, t.host + ' · ' + ({ ads: 'advertising', analytics: 'analytics', session: 'session recording', tag: 'tag manager' })[t.kind]]))));
+      add(body, card('Cold test', null, h('p', null, 'Clears this site\'s cookies, reloads the page and analyzes right away, before you click the banner: this is what a new visitor sees.'),
+        btn(ui.confirm ? 'Confirm: clear and reload' : 'Run the cold test', coldTest, { kind: ui.confirm ? 'danger solid' : 'danger' }), small('You will be logged out of this site. Cookies from other (third-party) sites are not cleared.')));
+      add(body, h('div', { class: 'row' }, btn('Export (JSON)', () => downloadJson(fileStem(d.host, 'gdpr'), { url: d.p.url, cold_test: d.cold, findings: d.findings, consent: d.p, trackers: d.trackers, cookies: d.cookies.map((c) => ({ name: c.name, domain: c.domain, category: c.category })) }), { ic: 'download' })));
+      add(body, small('Automatic, indicative analysis: it does not replace a legal audit.'));
     },
-    foot: 'Lit la page, ses ressources et les cookies du site. Rien n\'est envoyé à l\'extérieur.',
+    foot: 'Reads the page, its resources and the site\'s cookies. Nothing is sent outside.',
   });
 
   async function coldTest() {
@@ -49,7 +49,7 @@ export function mount(root, ctx) {
     const tab = tool.api.st.tab;
     try {
       for (const c of await chrome.cookies.getAll({ domain: siteOf(new URL(tab.url).hostname) })) await chrome.cookies.remove({ url: (c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path, name: c.name, ...(c.storeId ? { storeId: c.storeId } : {}) }).catch(() => {});
-      await runInPage(tab.id, () => { try { localStorage.clear(); sessionStorage.clear(); } catch { /* bloqué */ } return true; }).catch(() => {});
+      await runInPage(tab.id, () => { try { localStorage.clear(); sessionStorage.clear(); } catch { /* blocked */ } return true; }).catch(() => {});
       await chrome.tabs.reload(tab.id);
       await waitForLoad(tab.id, 20000);
       await new Promise((r) => setTimeout(r, 2500));

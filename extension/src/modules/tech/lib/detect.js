@@ -1,12 +1,12 @@
-// Moteur de détection : confronte les signaux recueillis (page + en-têtes) à la base d'empreintes.
+// Detection engine: checks the collected signals (page + headers) against the fingerprint database.
 import { CATEGORIES, CATEGORY_ORDER, TECHS, TRACKER_CATEGORIES } from './techs.js';
 
-// Poids d'un signal dans la confiance (0-100). Un signal exact (version lue, en-tête dédié) pèse plus qu'un indice.
+// Weight of a signal in the confidence (0-100). An exact signal (version read, dedicated header) weighs more than a hint.
 const WEIGHT = { meta: 100, js: 100, headers: 100, src: 80, cookies: 60, dom: 60, html: 50 };
 
 const version = (m) => (m && m[1] ? String(m[1]).replace(/[^\w.+-]/g, '').slice(0, 24) : '');
 
-/** Chemins de variables globales à interroger dans la page. */
+/** Paths of global variables to query in the page. */
 export function globalPaths(techs = TECHS) {
   return [...new Set(techs.flatMap((t) => Object.keys(t.js || {})))];
 }
@@ -17,9 +17,9 @@ function matchRegex(re, text) {
 }
 
 /**
- * signals : { headers: {nom-minuscule: valeur}, cookies: [noms], metas: {nom: contenu}, globals: {chemin: texte|true},
+ * signals: { headers: {lowercase-name: value}, cookies: [names], metas: {name: content}, globals: {path: text|true},
  *             assets: [urls], html: string, doc?: Document }
- * Renvoie [{ name, category, version, confidence, evidence: [..], site, implied }] trié par catégorie puis nom.
+ * Returns [{ name, category, version, confidence, evidence: [..], site, implied }] sorted by category then name.
  */
 export function detect(signals, techs = TECHS) {
   const s = { headers: {}, cookies: [], metas: {}, globals: {}, assets: [], html: '', ...signals };
@@ -39,23 +39,23 @@ export function detect(signals, techs = TECHS) {
       const content = s.metas[name.toLowerCase()];
       if (content != null) {
         const m = matchRegex(re, content);
-        if (m) hit('meta', `balise meta « ${name} »`, m);
+        if (m) hit('meta', `"${name}" meta tag`, m);
       }
     }
     for (const [path, spec] of Object.entries(t.js || {})) {
       const v = s.globals[path];
       if (v === undefined) continue;
-      if (spec === true) hit('js', `variable JS ${path}`, null);
+      if (spec === true) hit('js', `JS variable ${path}`, null);
       else if (typeof v === 'string') {
         const m = matchRegex(spec, v);
-        if (m) hit('js', `variable JS ${path}`, m);
-      } else hit('js', `variable JS ${path}`, null);
+        if (m) hit('js', `JS variable ${path}`, m);
+      } else hit('js', `JS variable ${path}`, null);
     }
     for (const [name, re] of Object.entries(t.headers || {})) {
       const v = s.headers[name.toLowerCase()];
       if (v != null) {
         const m = matchRegex(re, v);
-        if (m) hit('headers', `en-tête ${name}`, m);
+        if (m) hit('headers', `${name} header`, m);
       }
     }
     for (const entry of t.dom || []) {
@@ -65,11 +65,11 @@ export function detect(signals, techs = TECHS) {
       try {
         el = s.doc.querySelector(sel);
       } catch {
-        /* sélecteur invalide : ignoré */
+        /* invalid selector: ignored */
       }
       if (!el) continue;
       const m = attr && re && el.getAttribute(attr) ? matchRegex(re, el.getAttribute(attr)) : { version: '' };
-      if (m) hit('dom', `élément ${sel}`, m);
+      if (m) hit('dom', `${sel} element`, m);
     }
     for (const re of t.src || []) {
       const url = s.assets.find((a) => re.test(a));
@@ -77,17 +77,17 @@ export function detect(signals, techs = TECHS) {
     }
     for (const re of t.html || []) {
       const m = matchRegex(re, s.html);
-      if (m) hit('html', 'code HTML de la page', m);
+      if (m) hit('html', 'page HTML code', m);
     }
     for (const name of Object.keys(t.cookies || {})) {
-      // Nom exact, ou préfixe suivi d'un identifiant (ex. incap_ses_123_456). Seuls les noms sont lisibles, pas les valeurs.
+      // Exact name, or prefix followed by an identifier (e.g. incap_ses_123_456). Only names are readable, not values.
       if (s.cookies.some((x) => x === name || x.startsWith(name + '_'))) hit('cookies', `cookie ${name}`, null);
     }
 
     if (ev.length) found.set(t.n, { name: t.n, category: t.c, version: ver, confidence: Math.min(100, conf), evidence: dedupe(ev), site: t.site || '', implied: false });
   }
 
-  // Technologies impliquées (ex. WooCommerce -> WordPress -> PHP), en boucle jusqu'à stabilité.
+  // Implied technologies (e.g. WooCommerce -> WordPress -> PHP), looping until stable.
   const byName = new Map(techs.map((t) => [t.n, t]));
   for (let changed = true; changed; ) {
     changed = false;
@@ -95,7 +95,7 @@ export function detect(signals, techs = TECHS) {
       for (const name of byName.get(f.name).implies || []) {
         const def = byName.get(name);
         if (def && !found.has(name)) {
-          found.set(name, { name, category: def.c, version: '', confidence: 50, evidence: [`implicite (via ${f.name})`], site: def.site || '', implied: true });
+          found.set(name, { name, category: def.c, version: '', confidence: 50, evidence: [`implied (via ${f.name})`], site: def.site || '', implied: true });
           changed = true;
         }
       }
@@ -126,14 +126,14 @@ export function groupByCategory(results) {
 
 export const countTrackers = (results) => results.filter((r) => TRACKER_CATEGORIES.has(r.category)).length;
 
-// ---------- En-têtes de sécurité (aperçu, l'audit complet viendra avec le module Audit) ----------
+// ---------- Security headers (overview; the full audit is in the Security module) ----------
 const SECURITY = [
-  ['strict-transport-security', 'HSTS', 'Force HTTPS pour les visites suivantes'],
-  ['content-security-policy', 'Content-Security-Policy', 'Limite les sources de scripts et de contenus'],
-  ['x-frame-options', 'X-Frame-Options', 'Empêche l\'affichage de la page dans une iframe tierce'],
-  ['x-content-type-options', 'X-Content-Type-Options', 'Désactive la détection de type MIME'],
-  ['referrer-policy', 'Referrer-Policy', 'Limite l\'URL d\'origine transmise aux autres sites'],
-  ['permissions-policy', 'Permissions-Policy', 'Restreint les API du navigateur (caméra, géolocalisation…)'],
+  ['strict-transport-security', 'HSTS', 'Forces HTTPS for later visits'],
+  ['content-security-policy', 'Content-Security-Policy', 'Limits the sources of scripts and content'],
+  ['x-frame-options', 'X-Frame-Options', 'Prevents the page from being shown in a third-party iframe'],
+  ['x-content-type-options', 'X-Content-Type-Options', 'Disables MIME type sniffing'],
+  ['referrer-policy', 'Referrer-Policy', 'Limits the referrer URL sent to other sites'],
+  ['permissions-policy', 'Permissions-Policy', 'Restricts browser APIs (camera, geolocation…)'],
 ];
 
 export function securityHeaders(headers) {

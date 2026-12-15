@@ -1,5 +1,5 @@
-// Petit helper de création d'éléments. Tout le texte passe par textContent : jamais d'innerHTML
-// avec des données venant d'une page web.
+// Small helper to create elements. All text goes through textContent: never innerHTML
+// with data coming from a web page.
 export function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
   if (attrs) {
@@ -29,7 +29,7 @@ export function clear(el) {
   return el;
 }
 
-// Icônes en trait fin (1,8 px, extrémités arrondies). Les chemins sont écrits en dur ici, jamais issus d'une page.
+// Thin line icons (1.8 px, rounded ends). Paths are hard-coded here, never taken from a page.
 const PATHS = {
   scraper: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
   requests: '<path d="M4 12h13M13 7l5 5-5 5"/><path d="M4 6h6M4 18h6" opacity=".6"/>',

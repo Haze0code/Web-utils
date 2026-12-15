@@ -1,4 +1,4 @@
-// Générateurs : UUID v4 / v7, mots de passe, jetons aléatoires. Aléa cryptographique uniquement (crypto.getRandomValues).
+// Generators: UUID v4 / v7, passwords, random tokens. Cryptographic randomness only (crypto.getRandomValues).
 export const uuidV4 = () => crypto.randomUUID();
 
 export function uuidV7(now = Date.now()) {
@@ -11,9 +11,9 @@ export function uuidV7(now = Date.now()) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Entier uniforme dans [0, max[ sans biais (rejet). */
+/** Uniform integer in [0, max[ without bias (rejection). */
 export function randomInt(max) {
-  if (max <= 0 || max > 2 ** 32) throw new Error('Borne invalide.');
+  if (max <= 0 || max > 2 ** 32) throw new Error('Invalid bound.');
   const limit = Math.floor(2 ** 32 / max) * max;
   const buf = new Uint32Array(1);
   do crypto.getRandomValues(buf);
@@ -24,11 +24,11 @@ export function randomInt(max) {
 export const SETS = { lower: 'abcdefghijklmnopqrstuvwxyz', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digits: '0123456789', symbols: '!@#$%^&*()-_=+[]{};:,.?/' };
 const AMBIGUOUS = /[0O1lI|`'"]/g;
 
-/** Mot de passe contenant au moins un caractère de chaque jeu choisi. Renvoie { password, bits }. */
+/** Password containing at least one character of each chosen set. Returns { password, bits }. */
 export function password({ length = 20, lower = true, upper = true, digits = true, symbols = true, noAmbiguous = false } = {}) {
   const chosen = Object.entries({ lower, upper, digits, symbols }).filter(([, on]) => on).map(([k]) => (noAmbiguous ? SETS[k].replace(AMBIGUOUS, '') : SETS[k]));
-  if (!chosen.length) throw new Error('Choisis au moins un type de caractères.');
-  if (length < chosen.length || length > 256) throw new Error(`La longueur doit être comprise entre ${chosen.length} et 256.`);
+  if (!chosen.length) throw new Error('Choose at least one type of character.');
+  if (length < chosen.length || length > 256) throw new Error(`The length must be between ${chosen.length} and 256.`);
   const pool = chosen.join('');
   const chars = chosen.map((set) => set[randomInt(set.length)]);
   while (chars.length < length) chars.push(pool[randomInt(pool.length)]);

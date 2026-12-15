@@ -1,7 +1,7 @@
-// Lecture d'une commande cURL (copiée depuis les DevTools, la doc d'une API, Postman…) en brouillon de requête.
+// Reads a cURL command (copied from DevTools, an API's docs, Postman…) into a request draft.
 import { blankDraft, splitQuery } from './draft.js';
 
-/** Découpe une ligne de commande façon shell : guillemets simples/doubles, $'…', \ de continuation. */
+/** Splits a command line shell-style: single/double quotes, $'…', continuation \. */
 export function tokenize(src) {
   const s = src.replace(/\\\r?\n/g, ' ').replace(/\^\r?\n/g, ' ').trim();
   const out = [];
@@ -45,10 +45,10 @@ export function tokenize(src) {
 const DATA_FLAGS = new Set(['-d', '--data', '--data-raw', '--data-binary', '--data-ascii', '--data-urlencode']);
 const IGNORED_WITH_VALUE = new Set(['-o', '--output', '--max-time', '-m', '--connect-timeout', '-A', '--user-agent', '-e', '--referer', '--proxy', '-x', '--cacert', '--cert', '--key', '-w', '--write-out', '--retry']);
 
-/** Renvoie { draft, notes } ; lève une erreur si aucune URL n'est trouvée. */
+/** Returns { draft, notes }; throws an error if no URL is found. */
 export function parseCurl(src) {
   const toks = tokenize(src);
-  if (!toks.length || !/^curl(\.exe)?$/i.test(toks[0])) throw new Error('La commande doit commencer par « curl ».');
+  if (!toks.length || !/^curl(\.exe)?$/i.test(toks[0])) throw new Error('The command must start with "curl".');
   const d = blankDraft();
   const notes = [];
   let method = '';
@@ -75,15 +75,15 @@ export function parseCurl(src) {
     else if (t === '-I' || t === '--head') head = true;
     else if (t === '-F' || t === '--form') (formParts++, next());
     else if (t === '--url') url = next();
-    else if (t === '-G' || t === '--get') notes.push('-G ignoré : les données restent dans le corps.');
+    else if (t === '-G' || t === '--get') notes.push('-G ignored: the data stays in the body.');
     else if (IGNORED_WITH_VALUE.has(t)) next();
-    else if (t.startsWith('-')) continue; // --compressed, -s, -L, -k, -v… sans effet ici
+    else if (t.startsWith('-')) continue; // --compressed, -s, -L, -k, -v… have no effect here
     else if (!url) url = t;
   }
 
-  if (!url) throw new Error('Aucune URL trouvée dans la commande.');
-  if (formParts) notes.push('Formulaire multipart (-F) non pris en charge : les champs ont été ignorés.');
-  if (/^data:/i.test(url)) throw new Error('URL non prise en charge.');
+  if (!url) throw new Error('No URL found in the command.');
+  if (formParts) notes.push('Multipart form (-F) not supported: the fields were ignored.');
+  if (/^data:/i.test(url)) throw new Error('Unsupported URL.');
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
   const { base, params } = splitQuery(url);

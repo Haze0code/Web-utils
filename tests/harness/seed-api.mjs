@@ -1,4 +1,4 @@
-// Injecte dans IndexedDB (base du module Trafic) le trafic simulé de tests/fixtures/api-traffic.mjs.
+// Injects into IndexedDB (the Traffic module's database) the simulated traffic of tests/fixtures/api-traffic.mjs.
 import * as db from '../../extension/src/background/traffic/db.js';
 import { fixture } from '../fixtures/api-traffic.mjs';
 

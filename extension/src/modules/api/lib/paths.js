@@ -1,4 +1,4 @@
-// Chemins paramétrés : /users/42/orders/9f1c… -> /users/{userId}/orders/{uuid}, en apprenant les segments variables.
+// Parameterized paths: /users/42/orders/9f1c… -> /users/{userId}/orders/{uuid}, by learning the variable segments.
 import { normalizePath } from '../../traffic/lib/analysis.js';
 
 const singular = (w) => w.replace(/ies$/i, 'y').replace(/(ss|us)$/i, '$1').replace(/s$/i, '');
@@ -6,7 +6,7 @@ const camel = (w) => w.replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c ? c.toUpperCas
 
 const looksLikeData = (seg) => /\d/.test(seg) || (seg.length >= 14 && seg.includes('-')) || /[^\x00-\x7f]/.test(seg) || /%[0-9a-f]{2}/i.test(seg);
 
-/** Donne un nom parlant aux paramètres génériques : /users/{id} -> /users/{userId}. */
+/** Gives a meaningful name to generic parameters: /users/{id} -> /users/{userId}. */
 function nameParams(path) {
   const segs = path.split('/');
   const used = new Map();
@@ -25,15 +25,15 @@ function nameParams(path) {
 }
 
 /**
- * Normalise une liste de chemins en apprenant les segments variables :
- * un même emplacement qui prend ≥ 4 valeurs « données » (chiffres, slugs longs…) devient un paramètre.
- * Renvoie une Map chemin brut -> chemin paramétré.
+ * Normalizes a list of paths by learning the variable segments:
+ * a position that takes ≥ 4 "data" values (digits, long slugs…) becomes a parameter.
+ * Returns a Map raw path -> parameterized path.
  */
 export function templatePaths(pathnames) {
   const raw = [...new Set(pathnames)];
   const base = new Map(raw.map((p) => [p, normalizePath(p)]));
 
-  // Arbre des segments déjà normalisés
+  // Tree of the segments already normalized
   const root = { kids: new Map() };
   for (const p of new Set(base.values())) {
     let node = root;
@@ -42,7 +42,7 @@ export function templatePaths(pathnames) {
       node = node.kids.get(seg);
     }
   }
-  const collapsed = new Map(); // « chemin parent » -> true
+  const collapsed = new Map(); // "parent path" -> true
   (function walk(node, prefix) {
     const literal = [...node.kids.keys()].filter((k) => !k.startsWith('{'));
     if (literal.length >= 4 && literal.filter(looksLikeData).length / literal.length >= 0.6) collapsed.set(prefix, true);
@@ -65,7 +65,7 @@ export function templatePaths(pathnames) {
   return out;
 }
 
-/** Valeurs des paramètres de chemin : { userId: '42' } d'après le chemin brut et le modèle. */
+/** Values of the path parameters: { userId: '42' } from the raw path and the template. */
 export function pathParams(rawPath, template) {
   const a = rawPath.split('/');
   const b = template.split('/');

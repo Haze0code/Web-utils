@@ -1,4 +1,4 @@
-// Tests de réponse, une assertion par ligne :
+// Response tests, one assertion per line:
 //   status == 200          time < 800           size < 50000
 //   body contains "ok"     header content-type contains json
 //   json $.data[0].id exists        json $.total > 10        json $.status == "active"
@@ -13,22 +13,22 @@ function unquote(s) {
   return /^".*"$|^'.*'$/.test(t) ? t.slice(1, -1) : t;
 }
 
-/** Analyse une ligne ; renvoie { subject, arg, op, expected } ou { error }. */
+/** Parses a line; returns { subject, arg, op, expected } or { error }. */
 export function parseLine(line) {
   const t = line.trim();
   const m = /^(status|time|size|body|header|json)\b\s*(.*)$/i.exec(t);
-  if (!m) return { error: 'Sujet inconnu (status, time, size, body, header, json)' };
+  if (!m) return { error: 'Unknown subject (status, time, size, body, header, json)' };
   const subject = m[1].toLowerCase();
   let rest = m[2];
   let arg = '';
   if (subject === 'header' || subject === 'json') {
     const a = /^(\S+)\s*(.*)$/.exec(rest);
-    if (!a) return { error: 'Nom d\'en-tête ou chemin JSON manquant' };
+    if (!a) return { error: 'Missing header name or JSON path' };
     arg = a[1];
     rest = a[2];
   }
   const o = new RegExp('^(' + OPS.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*(.*)$', 'i').exec(rest.trim());
-  if (!o) return { error: 'Opérateur manquant (==, !=, <, >, contains, matches, exists)' };
+  if (!o) return { error: 'Missing operator (==, !=, <, >, contains, matches, exists)' };
   return { subject, arg, op: o[1].toLowerCase(), expected: unquote(o[2]) };
 }
 
@@ -50,7 +50,7 @@ function compare(actual, op, expected) {
   }
 }
 
-/** res : { status, ms, size, text, headers: [[k, v]] }. Renvoie [{ line, pass, actual, error }]. */
+/** res: { status, ms, size, text, headers: [[k, v]] }. Returns [{ line, pass, actual, error }]. */
 export function runTests(src, res) {
   const out = [];
   let json;
@@ -67,9 +67,9 @@ export function runTests(src, res) {
     else if (p.subject === 'header') { const hd = (res.headers || []).find(([k]) => k.toLowerCase() === p.arg.toLowerCase()); actual = hd ? hd[1] : undefined; }
     else {
       if (json === undefined) { try { json = JSON.parse(res.text); } catch { json = null; } }
-      if (json === null) { out.push({ line, pass: false, error: 'La réponse n\'est pas du JSON' }); continue; }
+      if (json === null) { out.push({ line, pass: false, error: 'The response is not JSON' }); continue; }
       try { const r = queryJsonPath(json, p.arg); const vals = (r.results || r).map((x) => x.value); actual = vals.length === 0 ? undefined : vals.length === 1 ? vals[0] : vals; }
-      catch (e) { out.push({ line, pass: false, error: 'Chemin JSON invalide : ' + e.message }); continue; }
+      catch (e) { out.push({ line, pass: false, error: 'Invalid JSON path: ' + e.message }); continue; }
     }
     out.push({ line, pass: compare(actual, p.op, p.expected), actual: typeof actual === 'object' ? JSON.stringify(actual)?.slice(0, 120) : actual });
   }

@@ -1,4 +1,4 @@
-// Module Exploration : parcourt le site (liens et sitemap), fiche par page et rapport global.
+// Crawler module: walks the site (links and sitemap), record per page and global report.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab, hostOf } from '../../core/page.js';
 import { parseHtml } from '../../core/parse.js';
@@ -32,7 +32,7 @@ export function mount(root, ctx) {
 
   async function run() {
     let start;
-    try { start = new URL(st.start).href; } catch { return ctx.toast('Adresse de départ invalide', 'error'); }
+    try { start = new URL(st.start).href; } catch { return ctx.toast('Invalid start address', 'error'); }
     st.running = new AbortController();
     st.result = null;
     st.progress = { done: 0, queued: 0, max: st.max, last: '' };
@@ -49,33 +49,33 @@ export function mount(root, ctx) {
   function render() {
     clear(el);
     const field = (l, n) => h('label', null, l, n);
-    add(el, card('Exploration', null,
-      field('Page de départ', h('input', { type: 'text', class: 'mono', value: st.start, placeholder: 'https://exemple.fr/', oninput: (e) => (st.start = e.target.value) })),
-      h('div', { class: 'opts' }, field('Pages au plus', h('input', { type: 'number', min: 1, max: 500, value: st.max, oninput: (e) => (st.max = +e.target.value) })), field('En parallèle', h('input', { type: 'number', min: 1, max: 6, value: st.concurrency, oninput: (e) => (st.concurrency = +e.target.value) })), field('Pause (ms)', h('input', { type: 'number', min: 0, step: 100, value: st.delay, oninput: (e) => (st.delay = +e.target.value) }))),
-      h('div', { class: 'row wrap' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.sitemap, onchange: (e) => (st.sitemap = e.target.checked) }), 'Partir aussi du sitemap'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.cookies, onchange: (e) => (st.cookies = e.target.checked) }), 'Avec mes cookies (pages connectées)')),
-      h('div', { class: 'row' }, st.running ? btn('Arrêter', () => st.running.abort(), { kind: 'danger solid', ic: 'stop' }) : btn('Explorer le site', run, { kind: 'primary', ic: 'play' })),
-      st.progress && st.running ? h('div', { class: 'stack' }, h('div', { class: 'progress-bar' }, h('i', null, h('b', { style: `width:${Math.min(100, (st.progress.done / st.progress.max) * 100)}%` }))), small(`${st.progress.done} / ${st.progress.max} pages · ${st.progress.queued} en attente · ${trunc(st.progress.last, 70)}`)) : null,
-      small('Une requête par page, sur ce site uniquement, à ton rythme. N\'explore que des sites que tu as le droit d\'analyser ; certains bloquent les visites trop rapides.')));
+    add(el, card('Crawler', null,
+      field('Start page', h('input', { type: 'text', class: 'mono', value: st.start, placeholder: 'https://example.com/', oninput: (e) => (st.start = e.target.value) })),
+      h('div', { class: 'opts' }, field('Maximum pages', h('input', { type: 'number', min: 1, max: 500, value: st.max, oninput: (e) => (st.max = +e.target.value) })), field('In parallel', h('input', { type: 'number', min: 1, max: 6, value: st.concurrency, oninput: (e) => (st.concurrency = +e.target.value) })), field('Pause (ms)', h('input', { type: 'number', min: 0, step: 100, value: st.delay, oninput: (e) => (st.delay = +e.target.value) }))),
+      h('div', { class: 'row wrap' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.sitemap, onchange: (e) => (st.sitemap = e.target.checked) }), 'Also start from the sitemap'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.cookies, onchange: (e) => (st.cookies = e.target.checked) }), 'With my cookies (logged-in pages)')),
+      h('div', { class: 'row' }, st.running ? btn('Stop', () => st.running.abort(), { kind: 'danger solid', ic: 'stop' }) : btn('Crawl the site', run, { kind: 'primary', ic: 'play' })),
+      st.progress && st.running ? h('div', { class: 'stack' }, h('div', { class: 'progress-bar' }, h('i', null, h('b', { style: `width:${Math.min(100, (st.progress.done / st.progress.max) * 100)}%` }))), small(`${st.progress.done} / ${st.progress.max} pages · ${st.progress.queued} waiting · ${trunc(st.progress.last, 70)}`)) : null,
+      small('One request per page, on this site only, at your own pace. Only crawl sites you are allowed to analyze; some block visits that are too fast.')));
     const r = st.result;
     if (!r) return;
-    add(el, statsRow(stat(r.sum.total, 'pages'), stat(r.sum.errors, 'erreurs'), stat(fmtMs(r.sum.median), 'médiane'), stat(r.sum.maxDepth, 'profondeur')));
-    if (r.pending) add(el, small(`${r.pending} page(s) trouvée(s) mais non explorée(s) (limite atteinte).` + (r.seeds ? ` ${r.seeds} adresse(s) lue(s) dans le sitemap.` : '')));
-    add(el, seg([['issues', 'Constats', r.issues.length], ['pages', 'Pages', r.pages.length]], st.view, (v) => ((st.view = v), render())));
-    if (st.view === 'issues') add(el, card('Constats sur le site', r.issues.length, findings(r.issues, { ctx, empty: 'Aucun problème relevé sur les pages explorées.' })));
+    add(el, statsRow(stat(r.sum.total, 'pages'), stat(r.sum.errors, 'errors'), stat(fmtMs(r.sum.median), 'median'), stat(r.sum.maxDepth, 'depth')));
+    if (r.pending) add(el, small(`${r.pending} page(s) found but not crawled (limit reached).` + (r.seeds ? ` ${r.seeds} address(es) read from the sitemap.` : '')));
+    add(el, seg([['issues', 'Findings', r.issues.length], ['pages', 'Pages', r.pages.length]], st.view, (v) => ((st.view = v), render())));
+    if (st.view === 'issues') add(el, card('Site-wide findings', r.issues.length, findings(r.issues, { ctx, empty: 'No issues found on the crawled pages.' })));
     else {
       const rows = h('div', { class: 'reqs' });
-      add(el, h('input', { type: 'search', placeholder: 'Filtrer les pages…', value: st.filter, oninput: (e) => { st.filter = e.target.value.toLowerCase(); draw(); } }), card('Pages', r.pages.length, rows));
+      add(el, h('input', { type: 'search', placeholder: 'Filter pages…', value: st.filter, oninput: (e) => { st.filter = e.target.value.toLowerCase(); draw(); } }), card('Pages', r.pages.length, rows));
       const draw = () => {
         clear(rows);
         for (const p of r.pages.filter((x) => !st.filter || (x.url + ' ' + x.title).toLowerCase().includes(st.filter)).slice(0, 500)) add(rows, h('a', { class: 'req', href: p.url, target: '_blank', rel: 'noopener noreferrer' },
-          h('span', { class: 'req-top' }, h('span', { class: 'status' + (p.status >= 400 || !p.status ? ' s-4xx' : '') }, p.status || 'ERR'), h('b', { class: 'grow' }, p.title || '(sans titre)'), h('span', { class: 'stats' }, fmtMs(p.ms))),
-          h('span', { class: 'req-sub' }, h('span', { class: 'mono' }, trunc(p.url.replace(r.origin, '') || '/', 90)), h('span', null, 'niveau ' + p.depth), h('span', null, (p.inbound || 0) + ' lien(s) entrant(s)'))));
+          h('span', { class: 'req-top' }, h('span', { class: 'status' + (p.status >= 400 || !p.status ? ' s-4xx' : '') }, p.status || 'ERR'), h('b', { class: 'grow' }, p.title || '(untitled)'), h('span', { class: 'stats' }, fmtMs(p.ms))),
+          h('span', { class: 'req-sub' }, h('span', { class: 'mono' }, trunc(p.url.replace(r.origin, '') || '/', 90)), h('span', null, 'niveau ' + p.depth), h('span', null, (p.inbound || 0) + ' incoming link(s)'))));
       };
       draw();
     }
-    const stem = fileStem(hostOf(r.origin), 'exploration');
-    add(el, h('div', { class: 'row wrap' }, btn('Exporter les pages (CSV)', () => downloadCsv(stem, toRows(r.pages)), { ic: 'download' }),
-      btn('Rapport HTML', () => download(stem + '.html', reportHtml({ url: r.origin, title: 'Exploration de ' + hostOf(r.origin) + ' (' + r.pages.length + ' pages)', at: r.at, sections: [{ title: 'Constats sur le site', facts: [['Pages explorées', String(r.sum.total)], ['Erreurs', String(r.sum.errors)], ['Temps médian', fmtMs(r.sum.median)], ['Profondeur maximale', String(r.sum.maxDepth)]], findings: r.issues }] }), 'text/html'), { ic: 'download' })));
+    const stem = fileStem(hostOf(r.origin), 'crawl');
+    add(el, h('div', { class: 'row wrap' }, btn('Export pages (CSV)', () => downloadCsv(stem, toRows(r.pages)), { ic: 'download' }),
+      btn('HTML report', () => download(stem + '.html', reportHtml({ url: r.origin, title: 'Crawl of ' + hostOf(r.origin) + ' (' + r.pages.length + ' pages)', at: r.at, sections: [{ title: 'Site-wide findings', facts: [['Crawled pages', String(r.sum.total)], ['Errors', String(r.sum.errors)], ['Median time', fmtMs(r.sum.median)], ['Maximum depth', String(r.sum.maxDepth)]], findings: r.issues }] }), 'text/html'), { ic: 'download' })));
   }
 
   render();

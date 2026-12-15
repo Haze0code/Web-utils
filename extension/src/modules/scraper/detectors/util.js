@@ -1,6 +1,6 @@
-// Utilitaires partagés par les détecteurs du scraper.
-// Ces fichiers sont injectés tels quels dans la page (scripts classiques, monde isolé) :
-// ils s'attachent à globalThis.__WU et ne doivent rien exposer d'autre.
+// Helpers shared by the scraper's detectors.
+// These files are injected as is into the page (classic scripts, isolated world):
+// they attach to globalThis.__WU and must not expose anything else.
 (function () {
   const WU = (globalThis.__WU = globalThis.__WU || {});
   WU.version = '0.1.0';
@@ -25,7 +25,7 @@
       try {
         return !el.checkVisibility({ visibilityProperty: true });
       } catch (e) {
-        /* repli ci-dessous */
+        /* fallback below */
       }
     }
     const w = el.ownerDocument.defaultView;
@@ -48,7 +48,7 @@
 
   WU.esc = (s) => (globalThis.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/[^\w-]/g, (c) => '\\' + c));
 
-  // --- Classes : stables (utilisables dans un sélecteur) ou générées (hash, CSS-in-JS) ---
+  // --- Classes: stable (usable in a selector) or generated (hash, CSS-in-JS) ---
   const STATE_CLASS = /^(active|selected|current|open|opened|show|shown|hidden|disabled|odd|even|first|last|hover|focus|is-.+|has-.+|js-.+)$/i;
   WU.isStableClass = (c) => {
     if (!c || c.length < 2 || c.length > 30) return false;
@@ -62,7 +62,7 @@
   WU.stableClasses = (el) => [...(el.classList || [])].filter(WU.isStableClass);
   WU.firstClass = (el) => WU.stableClasses(el)[0] || '';
 
-  // Nom lisible déduit d'une classe (BEM, CSS modules) : « product-card__title » -> « title ».
+  // Readable name deduced from a class (BEM, CSS modules): "product-card__title" -> "title".
   WU.nameClass = (el) => {
     for (const raw of el.classList || []) {
       const c = raw.replace(/__[A-Za-z0-9_-]{4,8}$/, (m) => (/[A-Z0-9]/.test(m.slice(-5)) ? '' : m));
@@ -75,7 +75,7 @@
     return '';
   };
 
-  // --- Sélecteur CSS le plus court qui retrouve l'élément de façon unique ---
+  // --- Shortest CSS selector that finds the element uniquely ---
   WU.selectorFor = (el) => {
     const parts = [];
     let cur = el;
@@ -100,7 +100,7 @@
         const found = document.querySelectorAll(parts.join(' > '));
         if (found.length === 1 && found[0] === el) break;
       } catch (e) {
-        /* sélecteur invalide, on continue à remonter */
+        /* invalid selector, keep going up */
       }
       cur = parent;
     }
@@ -116,13 +116,13 @@
     }
   };
 
-  // --- Types de colonnes ---
+  // --- Column types ---
   const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const RE_PRICE = /[€$£¥]|\b(eur|usd|gbp|chf|cad)\b/i;
   const RE_NUMBER = /^[-+]?\d[\d\s.,'’]*%?$/;
   const RE_DATE = /^\d{4}-\d{2}-\d{2}([T\s]\d{2}:\d{2})?|^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/;
 
-  // Dates écrites en toutes lettres (« 10 au 28 décembre 2026 », « 06 & 07 janv. 2027 », « March 3, 2026 »).
+  // Dates written in words ("10 au 28 décembre 2026", "06 & 07 janv. 2027", "March 3, 2026").
   const MONTH = '(?:janvier|janv|f[ée]vrier|f[ée]vr|f[ée]v|mars|avril|avr|mai|juin|juillet|juil|ao[uû]t|septembre|sept|octobre|oct|novembre|nov|d[ée]cembre|d[ée]c|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|october|november|december|dec)\\.?(?![\\p{L}])';
   const RE_DATE_TEXT = new RegExp('(?<![\\d\\p{L}])\\d{1,2}(?:er)?\\s*(?:(?:au|à|to|&|et|-|–|—|/)\\s*\\d{1,2}(?:er)?\\s*)?' + MONTH + '|(?<![\\p{L}])' + MONTH + '\\s*\\d{1,2}(?:st|nd|rd|th)?\\b', 'iu');
   const RE_TIME = /^\d{1,2}\s?[h:]\s?\d{0,2}$/i;
@@ -149,8 +149,8 @@
     return 'text';
   };
 
-  // Type de contenu "fort" d'un texte court (prix, nombre, date, e-mail), sinon ''.
-  // Sert à aligner les colonnes quand les classes sont générées et qu'un élément optionnel décale les rangs.
+  // "Strong" content type of a short text (price, number, date, email), otherwise ''.
+  // Used to align columns when classes are generated and an optional element shifts the ranks.
   WU.strongKind = (txt) => {
     if (!txt || txt.length > 30) return '';
     if (RE_EMAIL.test(txt)) return 'email';
@@ -160,7 +160,7 @@
     return '';
   };
 
-  // --- Images : <img> (lazy-load, srcset), <picture>, fonds CSS (background-image), data-bg ---
+  // --- Images: <img> (lazy-load, srcset), <picture>, CSS backgrounds (background-image), data-bg ---
   const BLANK = /^data:|(^|\/)(blank|spacer|pixel|transparent|placeholder)[\w.-]*\.(gif|png)(\?|$)/i;
   const bestOfSrcset = (set) => {
     let best = '';
@@ -195,32 +195,32 @@
         const bi = w && w.getComputedStyle(el).backgroundImage;
         if (bi && bi !== 'none') m = CSS_URL.exec(bi);
       } catch (e) {
-        /* élément détaché : pas de fond lisible */
+        /* detached element: no readable background */
       }
     }
     return m && m[2] && !BLANK.test(m[2]) ? WU.absUrl(m[2]) : '';
   };
 
-  // --- Noms de colonnes parlants (selon le contenu, le contexte ou des synonymes courants) ---
+  // --- Meaningful column names (from the content, the context or common synonyms) ---
   const SYN = [
-    [/^(title|label|name|heading|headline|nom|libelle|intitule)$/, 'titre'],
+    [/^(title|label|name|heading|headline|nom|libelle|intitule)$/, 'title'],
     [/^(period|dates?|when|day|jour|quand)$/, 'date'],
-    [/^(price|amount|cost|tarif|prix)$/, 'prix'],
+    [/^(price|amount|cost|tarif|prix)$/, 'price'],
     [/^(img|image|photo|picture|thumbnail|thumb|cover|media|visual|poster)$/, 'image'],
     [/^(desc|description|summary|excerpt|teaser|subtitle|sous_titre|chapo|resume)$/, 'description'],
-    [/^(category|cat|categorie|genre|type)$/, 'categorie'],
-    [/^(location|venue|place|lieu|salle|city|ville)$/, 'lieu'],
-    [/^(cta|button|btn|bouton)$/, 'bouton'],
+    [/^(category|cat|categorie|genre|type)$/, 'category'],
+    [/^(location|venue|place|lieu|salle|city|ville)$/, 'location'],
+    [/^(cta|button|btn|bouton)$/, 'button'],
   ];
   WU.canonName = (n) => {
     for (const [re, to] of SYN) if (re.test(n)) return to;
     return n;
   };
-  const GENERIC = /^(champ|texte|text|lien|lien_url|element|image|image_url|titre|bouton|link|item|div|span|a|p|li)(_\d+)?$/;
+  const GENERIC = /^(champ|field|texte|text|lien|link_url|element|image|image_url|titre|title|bouton|button|link|item|div|span|a|p|li)(_\d+)?$/;
   const OLD_PRICE = /(old|was|before|original|regular|compare|strike|cross|previous|barre|ancien|initial)/i;
   const NEW_PRICE = /(sale|promo|special|now|current|reduced|solde)/i;
 
-  /** Nom du premier ancêtre (jusqu'à 4 niveaux, sans sortir de l'élément répété) qui porte une classe parlante. */
+  /** Name of the first ancestor (up to 4 levels, without leaving the repeated element) that carries a telling class. */
   WU.ctxName = (el, stop) => {
     let cur = el.parentElement;
     for (let i = 0; cur && i < 4 && !(stop && stop.has(cur)); i++, cur = cur.parentElement) {
@@ -231,8 +231,8 @@
   };
 
   /**
-   * Nom final d'une colonne : le contenu prime pour les types reconnaissables (prix, date, e-mail…),
-   * puis la classe de l'élément ou de son contexte, puis la balise.
+   * Final name of a column: the content comes first for recognizable types (price, date, email…),
+   * then the class of the element or its context, then the tag.
    */
   WU.semName = (col, values, current) => {
     const v = values.filter((x) => x !== '' && x != null).map(String).slice(0, 40);
@@ -240,23 +240,23 @@
     const cls = el && el.className && typeof el.className === 'string' ? el.className : '';
     if (col.attr === 'href') {
       const t = WU.clean(el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || '');
-      if (/r[ée]serv|billet|ticket|book/i.test(t)) return 'reservation_url';
-      if (/achet|buy|panier|cart|command|order/i.test(t)) return 'achat_url';
-      if (/inscri|register|sign ?up/i.test(t)) return 'inscription_url';
-      return WU.canonName(current.replace(/_url$/, '')) === 'titre' ? 'lien_url' : current;
+      if (/r[ée]serv|billet|ticket|book/i.test(t)) return 'booking_url';
+      if (/achet|buy|panier|cart|command|order/i.test(t)) return 'buy_url';
+      if (/inscri|register|sign ?up/i.test(t)) return 'signup_url';
+      return WU.canonName(current.replace(/_url$/, '')) === 'title' ? 'link_url' : current;
     }
     if (col.attr === 'src' || col.attr === 'bg') return GENERIC.test(current.replace(/_(url|src)$/, '')) || /^image/.test(current) ? 'image_url' : current;
     if (col.attr !== 'text') return current;
     const type = WU.guessType(v, col.attr);
     const struck = el && (/^(del|s|strike)$/.test(WU.tag(el)) || OLD_PRICE.test(cls) || (el.parentElement && /^(del|s|strike)$/.test(WU.tag(el.parentElement))));
-    if (type === 'price') return struck || OLD_PRICE.test(current) ? 'prix_barre' : NEW_PRICE.test(current) ? 'prix_promo' : 'prix';
+    if (type === 'price') return struck || OLD_PRICE.test(current) ? 'old_price' : NEW_PRICE.test(current) ? 'sale_price' : 'price';
     if (type === 'date') return 'date';
-    if (type === 'time') return 'heure';
+    if (type === 'time') return 'time';
     if (type === 'email') return 'email';
-    if (type === 'phone') return 'telephone';
-    if (type === 'rating') return 'note';
-    if (type === 'availability') return 'disponibilite';
-    if (v.length && v.filter((x) => /^[-−–]\s?\d{1,3}\s?%$/.test(x)).length / v.length >= 0.7) return 'remise';
+    if (type === 'phone') return 'phone';
+    if (type === 'rating') return 'rating';
+    if (type === 'availability') return 'availability';
+    if (v.length && v.filter((x) => /^[-−–]\s?\d{1,3}\s?%$/.test(x)).length / v.length >= 0.7) return 'discount';
     return WU.canonName(current);
   };
   WU.isGenericName = (n) => GENERIC.test(n);
@@ -266,16 +266,16 @@
     const prop = el.getAttribute('itemprop') || el.getAttribute('data-testid') || el.getAttribute('data-test') || '';
     let base = prop || WU.nameClass(el) || (/^(img|span|div|a|p|li|strong|em|small|b|i)$/.test(t) || attr === 'bg' ? WU.ctxName(el, stop) : '');
     if (!base) {
-      const byTag = { h1: 'titre', h2: 'titre', h3: 'titre', h4: 'titre', h5: 'titre', h6: 'titre', a: 'lien', img: 'image', time: 'date', p: 'texte', button: 'bouton', li: 'element', span: 'texte', div: 'texte' };
-      base = byTag[t] || 'champ';
+      const byTag = { h1: 'title', h2: 'title', h3: 'title', h4: 'title', h5: 'title', h6: 'title', a: 'link', img: 'image', time: 'date', p: 'text', button: 'button', li: 'element', span: 'text', div: 'text' };
+      base = byTag[t] || 'field';
     }
     base = base
       .replace(/([a-z])([A-Z])/g, '$1_$2')
       .replace(/[^\p{L}\p{N}]+/gu, '_')
       .replace(/^_+|_+$/g, '')
       .toLowerCase();
-    if (!base) base = 'champ';
-    if (attr === 'href') return base === 'lien' ? 'lien_url' : base + '_url';
+    if (!base) base = 'field';
+    if (attr === 'href') return base === 'link' ? 'link_url' : base + '_url';
     if (attr === 'src' || attr === 'bg') return base === 'image' ? 'image_url' : base + '_image';
     if (attr === 'alt') return base + '_alt';
     if (attr === 'datetime') return base + '_datetime';
@@ -291,7 +291,7 @@
     });
   };
 
-  // --- Aplatit un objet JSON en { 'a.b': valeur } ---
+  // --- Flattens a JSON object into { 'a.b': value } ---
   WU.flatten = (obj, maxDepth = 2, prefix = '', out = {}) => {
     if (obj == null) return out;
     if (typeof obj !== 'object') {
@@ -315,11 +315,11 @@
   };
 
   /**
-   * Crée et enregistre une source de données.
-   * opts : { kind, label, confidence, hint, signature, rows (initiales, éventuellement un échantillon),
-   *          count, columns? [{key,name,type?,attr?}], getRows (relecture complète à la demande),
-   *          elements? () => Element[] (pour le surlignage) }
-   * Les lignes sont des objets indexés par la clé de colonne.
+   * Creates and registers a data source.
+   * opts: { kind, label, confidence, hint, signature, rows (initial, possibly a sample),
+   *          count, columns? [{key,name,type?,attr?}], getRows (full re-read on demand),
+   *          elements? () => Element[] (for highlighting) }
+   * Rows are objects indexed by the column key.
    */
   let counter = 0;
   WU.makeSource = (opts) => {

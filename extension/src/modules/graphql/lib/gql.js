@@ -1,4 +1,4 @@
-// Explorateur GraphQL : introspection complète, modèle de schéma, génération de requêtes. Fonctions pures.
+// GraphQL explorer: full introspection, schema model, query generation. Pure functions.
 
 const TYPE_REF = 'kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name } } } }';
 export const FULL_INTROSPECTION = `query WebUtilsIntrospection {
@@ -14,7 +14,7 @@ export const FULL_INTROSPECTION = `query WebUtilsIntrospection {
   }
 }`;
 
-/** Représentation texte d'un type : [User!]! */
+/** Text form of a type: [User!]! */
 export function typeString(t) {
   if (!t) return '?';
   if (t.kind === 'NON_NULL') return typeString(t.ofType) + '!';
@@ -25,7 +25,7 @@ export const baseType = (t) => (t && t.ofType ? baseType(t.ofType) : t);
 
 export function schemaModel(json) {
   const s = json && (json.data ? json.data.__schema : json.__schema);
-  if (!s) throw new Error((json && json.errors && json.errors[0] && json.errors[0].message) || 'Réponse sans schéma (introspection désactivée ?)');
+  if (!s) throw new Error((json && json.errors && json.errors[0] && json.errors[0].message) || 'Response without a schema (introspection disabled?)');
   const types = new Map();
   for (const t of s.types) if (!t.name.startsWith('__')) types.set(t.name, t);
   return { query: s.queryType && s.queryType.name, mutation: s.mutationType && s.mutationType.name, subscription: s.subscriptionType && s.subscriptionType.name, types };
@@ -33,7 +33,7 @@ export function schemaModel(json) {
 
 const SCALAR = (k) => k === 'SCALAR' || k === 'ENUM';
 
-/** Sélection des champs d'un type, sur `depth` niveaux (les objets imbriqués au-delà sont omis). */
+/** Field selection of a type, over `depth` levels (objects nested deeper are left out). */
 export function selection(model, typeName, depth, indent = '    ', seen = new Set()) {
   const t = model.types.get(typeName);
   if (!t || !t.fields) return '';
@@ -51,12 +51,12 @@ export function selection(model, typeName, depth, indent = '    ', seen = new Se
   return lines.slice(0, 40).join('\n');
 }
 
-/** Requête prête à envoyer pour un champ racine : arguments en variables, sélection sur 2 niveaux. */
+/** Ready-to-send query for a root field: arguments as variables, selection over 2 levels. */
 export function buildOperation(model, rootKind, fieldName, depth = 2) {
   const rootName = model[rootKind];
   const root = model.types.get(rootName);
   const f = root && root.fields.find((x) => x.name === fieldName);
-  if (!f) throw new Error('Champ introuvable : ' + fieldName);
+  if (!f) throw new Error('Field not found: ' + fieldName);
   const vars = (f.args || []).map((a) => `$${a.name}: ${typeString(a.type)}`);
   const args = (f.args || []).map((a) => `${a.name}: $${a.name}`);
   const b = baseType(f.type);
@@ -82,13 +82,13 @@ export function exampleValue(model, t) {
   return null;
 }
 
-/** Statistiques et liste filtrable des types. */
+/** Statistics and filterable list of types. */
 export function typeList(model, filter = '') {
   const f = filter.toLowerCase();
   return [...model.types.values()].filter((t) => !f || t.name.toLowerCase().includes(f) || (t.fields || []).some((x) => x.name.toLowerCase().includes(f))).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Schéma au format SDL (lecture humaine, export). */
+/** Schema in SDL format (human reading, export). */
 export function toSdl(model) {
   const out = [];
   const desc = (d, ind = '') => (d ? `${ind}"""${d.replace(/"""/g, '\\"""')}"""\n` : '');

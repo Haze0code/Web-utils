@@ -1,6 +1,6 @@
-// Testeur d'expressions régulières. L'exécution se fait dans un Worker avec délai maximal : un motif pathologique
-// (retour arrière catastrophique) ne peut pas figer le panneau.
-export const FLAGS = [['g', 'global'], ['i', 'insensible à la casse'], ['m', 'multiligne'], ['s', 'point = saut de ligne'], ['u', 'unicode']];
+// Regular expression tester. It runs in a Worker with a maximum delay: a pathological pattern
+// (catastrophic backtracking) cannot freeze the panel.
+export const FLAGS = [['g', 'global'], ['i', 'case-insensitive'], ['m', 'multiline'], ['s', 'dot = newline'], ['u', 'unicode']];
 
 export function runRegex({ pattern, flags = '', text = '', replacement = null, maxMatches = 500 }) {
   let re;
@@ -34,18 +34,18 @@ export function runRegex({ pattern, flags = '', text = '', replacement = null, m
   return out;
 }
 
-/** Exécute runRegex dans un Worker ; au-delà du délai, le Worker est tué. */
+/** Runs runRegex in a Worker; beyond the delay, the Worker is killed. */
 export function runRegexSafe(args, { timeoutMs = 1500 } = {}) {
   return new Promise((resolve) => {
     let worker;
     try {
       worker = new Worker(new URL('./regex-worker.js', import.meta.url), { type: 'module' });
     } catch {
-      return resolve(runRegex(args)); // Worker indisponible : exécution directe (sans protection)
+      return resolve(runRegex(args)); // Worker unavailable: direct run (no protection)
     }
     const timer = setTimeout(() => {
       worker.terminate();
-      resolve({ ok: false, timeout: true, error: 'Délai dépassé : ce motif semble provoquer un retour arrière catastrophique (par exemple des quantificateurs imbriqués comme (a+)+).' });
+      resolve({ ok: false, timeout: true, error: 'Timed out: this pattern seems to cause catastrophic backtracking (for example nested quantifiers such as (a+)+).' });
     }, timeoutMs);
     worker.onmessage = (e) => {
       clearTimeout(timer);
@@ -55,7 +55,7 @@ export function runRegexSafe(args, { timeoutMs = 1500 } = {}) {
     worker.onerror = (e) => {
       clearTimeout(timer);
       worker.terminate();
-      resolve({ ok: false, error: e.message || 'Erreur dans le moteur d\'expressions régulières.' });
+      resolve({ ok: false, error: e.message || 'Error in the regular expression engine.' });
     };
     worker.postMessage(args);
   });

@@ -1,6 +1,6 @@
-// Chargement complet par défilement : scroll infini, listes virtualisées, zones à défilement interne,
-// carrousels, boutons « charger plus ». Lit les lignes à chaque étape, car une liste virtualisée
-// supprime du DOM ce qui sort de l'écran.
+// Full loading by scrolling: infinite scroll, virtualized lists, areas with inner scrolling,
+// carousels, "load more" buttons. Reads the rows at every step, because a virtualized list
+// removes from the DOM what leaves the screen.
 (function () {
   const WU = globalThis.__WU;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,7 +28,7 @@
     return out;
   };
 
-  // Attend que le DOM se calme (plus de mutation pendant quiet ms), au plus max ms.
+  // Waits for the DOM to settle (no mutation for quiet ms), at most max ms.
   function settle(quiet, max) {
     return new Promise((resolve) => {
       let t = setTimeout(done, quiet);
@@ -65,8 +65,8 @@
   const key = (r) => JSON.stringify(r);
 
   /**
-   * opts : { maxMs, pause, maxClicks }
-   * Renvoie { rows, rounds, clicks, reason }.
+   * opts: { maxMs, pause, maxClicks }
+   * Returns { rows, rounds, clicks, reason }.
    */
   WU.harvest = async (id, opts) => {
     const o = Object.assign({ maxMs: 60000, pause: 500, maxClicks: 200 }, opts || {});
@@ -76,7 +76,7 @@
     st.rows = 0;
     st.rounds = 0;
     st.clicks = 0;
-    st.phase = 'défilement';
+    st.phase = 'scroll';
 
     const start = Date.now();
     const origin = [window.scrollX, window.scrollY];
@@ -94,16 +94,16 @@
     };
 
     read();
-    let reason = 'tout chargé';
+    let reason = 'everything loaded';
     let calm = 0;
     let lastHeight = sizeOf(window).h;
     while (true) {
       if (st.stop) {
-        reason = 'arrêté';
+        reason = 'stopped';
         break;
       }
       if (Date.now() - start > o.maxMs) {
-        reason = 'durée maximale atteinte';
+        reason = 'maximum duration reached';
         break;
       }
       if (st.rounds % 6 === 5) {
@@ -126,12 +126,12 @@
         continue;
       }
       if (moved && !targets.every(atEnd)) continue;
-      // Tout est au bout et plus rien ne pousse : on essaie un bouton « charger plus ».
+      // Everything is at the end and nothing grows any more: try a "load more" button.
       if (++calm >= 2) {
         const pag = WU.detectPagination();
         if (pag && pag.type === 'load-more' && st.clicks < o.maxClicks && WU.click(pag.selector)) {
           st.clicks++;
-          st.phase = 'bouton « charger plus »';
+          st.phase = '"load more" button';
           await sleep(Math.max(800, o.pause * 2));
           await settle(300, 2500);
           if (read() || sizeOf(window).h > lastHeight) {
@@ -143,18 +143,18 @@
       }
     }
 
-    // On remet la page où elle était.
+    // Put the page back where it was.
     for (const [e, p] of origins) {
       try {
         e.scrollTo(p[0], p[1]);
       } catch (err) {
-        /* élément retiré */
+        /* element removed */
       }
     }
     window.scrollTo(origin[0], origin[1]);
     await sleep(120);
 
-    // Liste classique : la lecture finale est la plus fidèle (images chargées). Liste virtualisée : on garde le cumul.
+    // Ordinary list: the final read is the most faithful (images loaded). Virtualized list: the accumulation is kept.
     const final = s.getRows();
     const rows = final.length >= seen.size ? final : [...seen.values()];
     st.phase = '';

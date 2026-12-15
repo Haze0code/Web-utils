@@ -1,8 +1,8 @@
-// Exécution d'une extraction : page courante, ou plusieurs pages en suivant la pagination détectée.
+// Running an extraction: current page, or several pages following the detected pagination.
 import { callPage, inject, sleep, waitForLoad } from '../../core/page.js';
 import { DETECTOR_FILES } from './inject.js';
 
-/** Appelle la page ; si les détecteurs ont disparu (rechargement), on les réinjecte et on réessaie. */
+/** Calls the page; if the detectors are gone (reload), reinjects them and retries. */
 export async function safeCall(tabId, method, ...args) {
   try {
     return await callPage(tabId, method, ...args);
@@ -26,7 +26,7 @@ const jaccard = (a, b) => {
   return A.size + B.size - inter ? inter / (A.size + B.size - inter) : 0;
 };
 
-/** Retrouve, sur une nouvelle page, la suggestion équivalente à celle que l'utilisateur a choisie. */
+/** Finds, on a new page, the suggestion equivalent to the one the user chose. */
 export function matchSource(suggestions, source) {
   const exact = suggestions.find((s) => s.signature === source.signature);
   if (exact) return exact;
@@ -42,8 +42,8 @@ export function matchSource(suggestions, source) {
 }
 
 /**
- * opts : { multi: bool, maxPages, delay }
- * Renvoie { rows, pages, reason, restored }. Les lignes sont indexées par clé de colonne.
+ * opts: { multi: bool, maxPages, delay }
+ * Returns { rows, pages, reason, restored }. Rows are indexed by column key.
  */
 export async function runExtraction({ tab, source, opts, onProgress, shouldStop }) {
   const tabId = tab.id;
@@ -65,15 +65,15 @@ export async function runExtraction({ tab, source, opts, onProgress, shouldStop 
   let pages = 1;
   const scrollInfo = [];
 
-  // Défilement : charge tout ce qui n'apparaît qu'en descendant (scroll infini, liste virtualisée, zone à défilement interne, « charger plus »).
+  // Scrolling: loads everything that only appears on the way down (infinite scroll, virtualized list, area with inner scrolling, "load more").
   const harvest = async (sourceId) => {
     const poll = setInterval(async () => {
       try {
         const st = await callPage(tabId, 'harvestStatus');
-        if (st) onProgress({ pages, rows: Math.max(rows.length, st.rows), phase: st.phase || 'défilement' });
+        if (st) onProgress({ pages, rows: Math.max(rows.length, st.rows), phase: st.phase || 'scroll' });
         if (shouldStop()) await callPage(tabId, 'stopHarvest');
       } catch {
-        /* page en cours de navigation : on réessaie au prochain tour */
+        /* page navigating: retry on the next round */
       }
     }, 500);
     try {
@@ -97,20 +97,20 @@ export async function runExtraction({ tab, source, opts, onProgress, shouldStop 
     const rounds = scrollInfo.reduce((n, h) => n + h.rounds, 0);
     const clicks = scrollInfo.reduce((n, h) => n + (h.clicks || 0), 0);
     const last = scrollInfo[scrollInfo.length - 1];
-    return ` · défilement : ${rounds} étape${rounds > 1 ? 's' : ''}${clicks ? ', ' + clicks + ' clic' + (clicks > 1 ? 's' : '') + ' sur « charger plus »' : ''}, ${last.reason}${last.virtualized ? ' (liste virtualisée)' : ''}`;
+    return ` · scrolling: ${rounds} step${rounds > 1 ? 's' : ''}${clicks ? ', ' + clicks + ' clic' + (clicks > 1 ? 's' : '') + ' on "load more"' : ''}, ${last.reason}${last.virtualized ? ' (virtualized list)' : ''}`;
   };
 
   const first = await read(source.id);
-  if (!first || first.error) throw new Error(first && first.error ? first.error : 'extraction impossible');
+  if (!first || first.error) throw new Error(first && first.error ? first.error : 'extraction failed');
   addRows(first.rows);
   onProgress({ pages, rows: rows.length });
-  if (!opts.multi) return { rows, pages, reason: 'page courante' + scrollNote(), restored: false, scrolled: scrollInfo.length > 0 };
+  if (!opts.multi) return { rows, pages, reason: 'current page' + scrollNote(), restored: false, scrolled: scrollInfo.length > 0 };
 
-  let reason = 'limite de pages atteinte';
+  let reason = 'page limit reached';
   let navigated = false;
   let restored = false;
 
-  // On remet l'onglet là où l'utilisateur l'avait laissé, quoi qu'il arrive.
+  // Put the tab back where the user had left it, whatever happens.
   const restore = async () => {
     if (!navigated) return false;
     try {
@@ -126,23 +126,23 @@ export async function runExtraction({ tab, source, opts, onProgress, shouldStop 
   try {
   while (pages < opts.maxPages) {
     if (shouldStop()) {
-      reason = 'arrêté';
+      reason = 'stopped';
       break;
     }
     const pag = await safeCall(tabId, 'detectPagination');
     if (!pag || pag.type === 'none') {
-      reason = 'plus de page suivante';
+      reason = 'no next page';
       break;
     }
     await sleep(opts.delay);
     if (shouldStop()) {
-      reason = 'arrêté';
+      reason = 'stopped';
       break;
     }
 
-    // Le défilement a déjà cliqué sur « charger plus » autant que possible.
+    // Scrolling has already clicked "load more" as many times as possible.
     if (pag.type === 'load-more' && opts.scroll) {
-      reason = 'tout chargé';
+      reason = 'everything loaded';
       break;
     }
 
@@ -156,15 +156,15 @@ export async function runExtraction({ tab, source, opts, onProgress, shouldStop 
       const scan = await scanTab(tabId);
       const match = matchSource(scan.suggestions, source);
       if (!match) {
-        reason = 'liste introuvable sur la page suivante';
+        reason = 'list not found on the next page';
         break;
       }
       result = await read(match.id);
     } else {
-      // Bouton « suivant » ou « charger plus » : on clique puis on relit la page.
+      // "Next" or "load more" button: click, then read the page again.
       const clicked = await safeCall(tabId, 'click', pag.selector);
       if (!clicked) {
-        reason = 'bouton suivant inactif';
+        reason = 'next button disabled';
         break;
       }
       await sleep(Math.max(1200, opts.delay));
@@ -172,11 +172,11 @@ export async function runExtraction({ tab, source, opts, onProgress, shouldStop 
         result = await callPage(tabId, 'extract', source.id);
         if (result && result.error) throw new Error(result.error);
       } catch {
-        // La page a été rechargée : on redétecte.
+        // The page was reloaded: detect again.
         const scan = await scanTab(tabId);
         const match = matchSource(scan.suggestions, source);
         if (!match) {
-          reason = 'liste introuvable après le clic';
+          reason = 'list not found after the click';
           break;
         }
         result = await callPage(tabId, 'extract', match.id);
@@ -184,12 +184,12 @@ export async function runExtraction({ tab, source, opts, onProgress, shouldStop 
     }
 
     if (!result || result.error) {
-      reason = 'erreur : ' + (result && result.error);
+      reason = 'error: ' + (result && result.error);
       break;
     }
     const added = addRows(result.rows);
     if (added === 0) {
-      reason = 'plus de nouvelles lignes';
+      reason = 'no new rows';
       break;
     }
     pages++;

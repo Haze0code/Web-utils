@@ -1,5 +1,5 @@
-// Point d'entrée côté page : appelé par le panneau via chrome.scripting.executeScript.
-// Toutes les valeurs renvoyées doivent être sérialisables en JSON.
+// Entry point on the page side: called by the panel through chrome.scripting.executeScript.
+// All returned values must be JSON-serializable.
 (function () {
   const WU = globalThis.__WU;
   const HL_ID = '__wu_highlight_layer__';
@@ -27,7 +27,7 @@
     };
   };
 
-  // Relit les données en direct (le DOM a pu changer depuis la détection).
+  // Reads the data again live (the DOM may have changed since detection).
   WU.extract = (id) => {
     const s = WU.sources.get(id);
     if (!s) return { error: 'source-inconnue' };
@@ -61,7 +61,7 @@
       const box = document.createElement('div');
       box.setAttribute(
         'style',
-        // Anneau blanc puis noir, tous deux à l'extérieur de l'élément : visible sur n'importe quel fond, sans masquer le texte.
+        // White ring then black, both outside the element: visible on any background, without hiding the text.
         'position:absolute;box-sizing:border-box;box-shadow:0 0 0 2px #fff,0 0 0 4px #000;background:rgba(0,0,0,.05);border-radius:2px;' +
           'left:' + (r.left + sx) + 'px;top:' + (r.top + sy) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;',
       );

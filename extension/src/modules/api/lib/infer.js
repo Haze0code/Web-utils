@@ -1,5 +1,5 @@
-// Inférence de schéma JSON à partir d'exemples : types, champs optionnels, formats, énumérations.
-// Les schémas produits sont compatibles JSON Schema (type peut être un tableau, ex. ['string', 'null']).
+// JSON schema inference from examples: types, optional fields, formats, enumerations.
+// The schemas produced are JSON Schema compatible (type may be an array, e.g. ['string', 'null']).
 
 const MAX_DEPTH = 8;
 const MAX_PROPS = 120;
@@ -33,7 +33,7 @@ export function newNode() {
   return { n: 0, types: new Map(), props: null, objects: 0, items: null, formats: new Map(), enumVals: new Map(), examples: [], min: null, max: null, maxLen: 0 };
 }
 
-/** Ajoute un exemple à un nœud (récursif, borné). */
+/** Adds an example to a node (recursive, bounded). */
 export function addSample(node, value, depth = 0) {
   node.n++;
   const t = typeOf(value);
@@ -71,7 +71,7 @@ export function addSample(node, value, depth = 0) {
 
 const ID_KEY = /^([0-9]+|[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|[A-Za-z0-9_-]{20,})$/i;
 
-/** Transforme un nœud en schéma. */
+/** Turns a node into a schema. */
 export function finalize(node) {
   const types = [...node.types.keys()];
   const nonNull = types.filter((t) => t !== 'null');
@@ -83,7 +83,7 @@ export function finalize(node) {
   if (node.types.has('object') && node.props) {
     const keys = [...node.props.keys()];
     if (keys.length > 30 && keys.filter((k) => ID_KEY.test(k)).length / keys.length > 0.8) {
-      // Dictionnaire indexé par identifiants : un seul schéma de valeur.
+      // Dictionary indexed by identifiers: a single value schema.
       const merged = newNode();
       for (const child of node.props.values()) mergeInto(merged, child);
       out.additionalProperties = finalize(merged);
@@ -136,7 +136,7 @@ function mergeInto(a, b) {
   if (b.max !== null) a.max = a.max === null ? b.max : Math.max(a.max, b.max);
 }
 
-/** Schéma commun à une liste d'exemples. */
+/** Schema common to a list of examples. */
 export function inferSchema(samples) {
   const node = newNode();
   for (const s of samples) addSample(node, s);
@@ -172,14 +172,14 @@ function tsType(s, indent) {
   return [...new Set(parts)].join(' | ');
 }
 
-/** « interface Nom { … } » (ou « type Nom = … » si ce n'est pas un objet). */
+/** "interface Name { … }" (or "type Name = …" if it is not an object). */
 export function toTypeScript(schema, name = 'Root') {
   if (!schema) return `type ${name} = unknown;`;
   const body = tsType(schema, 0);
   return schema.type === 'object' && schema.properties ? `export interface ${name} ${body}` : `export type ${name} = ${body};`;
 }
 
-/** Version OpenAPI 3.0 d'un schéma (nullable au lieu de type: [.., 'null']). */
+/** OpenAPI 3.0 version of a schema (nullable instead of type: [.., 'null']). */
 export function toOas30(schema) {
   if (!schema || typeof schema !== 'object') return schema;
   const out = { ...schema };

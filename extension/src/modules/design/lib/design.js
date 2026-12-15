@@ -1,4 +1,4 @@
-// Design : relevé des styles calculés de la page (fonction autonome) et construction des jetons (fonctions pures).
+// Design: survey of the page's computed styles (self-contained function) and token building (pure functions).
 
 export function collectDesign(maxEl) {
   const tally = (m, k, n = 1) => { if (k) m[k] = (m[k] || 0) + n; };
@@ -26,14 +26,14 @@ export function collectDesign(maxEl) {
     if (s.borderTopLeftRadius !== '0px') tally(radii, s.borderTopLeftRadius);
     if (s.boxShadow !== 'none') tally(shadows, s.boxShadow);
   }
-  // Variables CSS déclarées sur :root (feuilles lisibles uniquement).
+  // CSS variables declared on :root (readable stylesheets only).
   const vars = {};
   const rootStyle = getComputedStyle(document.documentElement);
-  const visit = (rules) => { for (const rule of rules) { try { if (rule.style && /(^|,)\s*(:root|html)\s*($|,)/.test(rule.selectorText || '')) for (const p of rule.style) if (p.startsWith('--')) vars[p] = rootStyle.getPropertyValue(p).trim(); if (rule.cssRules) visit(rule.cssRules); } catch { /* règle illisible */ } } };
+  const visit = (rules) => { for (const rule of rules) { try { if (rule.style && /(^|,)\s*(:root|html)\s*($|,)/.test(rule.selectorText || '')) for (const p of rule.style) if (p.startsWith('--')) vars[p] = rootStyle.getPropertyValue(p).trim(); if (rule.cssRules) visit(rule.cssRules); } catch { /* unreadable rule */ } } };
   let blocked = 0;
   for (const sh of document.styleSheets) { try { visit(sh.cssRules); } catch { blocked++; } }
   const faces = [];
-  try { for (const f of document.fonts) faces.push({ family: f.family.replace(/["']/g, ''), weight: f.weight, style: f.style, status: f.status }); } catch { /* indisponible */ }
+  try { for (const f of document.fonts) faces.push({ family: f.family.replace(/["']/g, ''), weight: f.weight, style: f.style, status: f.status }); } catch { /* unavailable */ }
   return { url: location.href, used, colors, bgs, borders, fonts, sizes, weights, lines, spaces, radii, shadows, gaps, vars, blocked, faces };
 }
 
@@ -48,7 +48,7 @@ export function toHex(c) {
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const dist = (a, b) => { const x = rgbOf(a), y = rgbOf(b); return Math.sqrt((x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2); };
 
-/** Regroupe des couleurs proches (distance RVB < seuil), triées par usage. */
+/** Groups close colors (RGB distance < threshold), sorted by use. */
 export function palette(map, threshold = 12) {
   const items = Object.entries(map).map(([c, n]) => [toHex(c), n]).filter(([c]) => c);
   const merged = {};
@@ -64,7 +64,7 @@ export function palette(map, threshold = 12) {
 
 export const ranked = (map, n = 12) => Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, n);
 
-/** Échelle de tailles en pixels, triée. */
+/** Scale of sizes in pixels, sorted. */
 export const scale = (map) => Object.keys(map).map((v) => parseFloat(v)).filter((v) => !isNaN(v)).sort((a, b) => a - b);
 
 export function buildTokens(d) {

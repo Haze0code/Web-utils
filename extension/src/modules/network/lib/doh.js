@@ -1,5 +1,5 @@
-// Résolution DNS via DNS-over-HTTPS (JSON). Un navigateur ne peut pas envoyer de requêtes DNS brutes :
-// on interroge un résolveur public. Cloudflare d'abord, Google en secours.
+// DNS resolution through DNS-over-HTTPS (JSON). A browser cannot send raw DNS queries:
+// a public resolver is queried. Cloudflare first, Google as a backup.
 const ENDPOINTS = [
   { id: 'cloudflare', url: 'https://cloudflare-dns.com/dns-query' },
   { id: 'google', url: 'https://dns.google/resolve' },
@@ -15,7 +15,7 @@ function hexToBytes(hex) {
   return out;
 }
 
-/** Enregistrement CAA : texte « 0 issue "ca.example" » ou format générique « \# 22 00 05 … ». */
+/** CAA record: text form `0 issue "ca.example"` or generic format `\# 22 00 05 …`. */
 function parseCaa(data) {
   const g = /^\\#\s+\d+\s+([0-9a-f\s]+)$/i.exec(data);
   if (g) {
@@ -28,7 +28,7 @@ function parseCaa(data) {
   return m ? { flags: +m[1], tag: m[2], value: m[3] } : { flags: 0, tag: '', value: data };
 }
 
-/** Valeur lisible et champs structurés d'une réponse brute. */
+/** Readable value and structured fields of a raw answer. */
 export function normalizeAnswer(a) {
   const type = RRTYPE[a.type] || String(a.type);
   const data = String(a.data ?? '');
@@ -58,8 +58,8 @@ export function normalizeAnswer(a) {
 }
 
 /**
- * Interroge un enregistrement. Renvoie { rcode, ad, answers, via }.
- * NXDOMAIN n'est pas une erreur ; une erreur réseau fait passer au résolveur suivant, puis lève.
+ * Queries a record. Returns { rcode, ad, answers, via }.
+ * NXDOMAIN is not an error; a network error moves on to the next resolver, then throws.
  */
 export async function query(name, type, { fetchImpl = globalThis.fetch, timeoutMs = 6000 } = {}) {
   let lastError;
@@ -78,5 +78,5 @@ export async function query(name, type, { fetchImpl = globalThis.fetch, timeoutM
       clearTimeout(timer);
     }
   }
-  throw new Error('Résolveurs DNS injoignables (' + ((lastError && lastError.message) || 'erreur réseau') + ').');
+  throw new Error('DNS resolvers unreachable (' + ((lastError && lastError.message) || 'network error') + ').');
 }

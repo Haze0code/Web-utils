@@ -1,4 +1,4 @@
-// Accès à l'onglet actif et exécution de code dans la page.
+// Access to the active tab and code execution in the page.
 export async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return tab || null;
@@ -18,12 +18,12 @@ export function hostOf(url) {
   }
 }
 
-/** Injecte une liste de fichiers (scripts classiques) dans l'onglet. */
+/** Injects a list of files (classic scripts) into the tab. */
 export async function inject(tabId, files) {
   await chrome.scripting.executeScript({ target: { tabId }, files });
 }
 
-/** Appelle globalThis.__WU[method](...args) dans la page et renvoie le résultat. */
+/** Calls globalThis.__WU[method](...args) in the page and returns the result. */
 export async function callPage(tabId, method, ...args) {
   const [res] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -43,7 +43,7 @@ export async function callPage(tabId, method, ...args) {
   return value;
 }
 
-/** Attend la fin du chargement d'un onglet après une navigation demandée. */
+/** Waits for a tab to finish loading after a requested navigation. */
 export function waitForLoad(tabId, timeoutMs = 20000) {
   return new Promise((resolve) => {
     let seenLoading = false;

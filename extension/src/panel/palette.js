@@ -1,4 +1,4 @@
-// Palette de commandes (Ctrl+K) : aller à un outil ou lancer une action, au clavier.
+// Command palette (Ctrl+K): go to a tool or run an action, from the keyboard.
 import { h, clear, icon } from '../core/dom.js';
 import { AUTO_KEY, readAuto } from '../core/idle.js';
 import { searchModules } from './groups.js';
@@ -8,12 +8,12 @@ let current = null;
 export function openPalette({ modules, open, home }) {
   if (current) return current.input.focus();
   const actions = [
-    { name: 'Accueil', description: 'Revenir à la liste des outils', icon: 'back', run: home },
-    { name: 'Analyse automatique : basculer', description: 'Active ou coupe l\'analyse automatique de la page', icon: 'refresh', run: async () => { const v = !(await readAuto()); await chrome.storage.local.set({ [AUTO_KEY]: v }); home(); } },
+    { name: 'Home', description: 'Back to the tool list', icon: 'back', run: home },
+    { name: 'Automatic analysis: toggle', description: 'Turns automatic page analysis on or off', icon: 'refresh', run: async () => { const v = !(await readAuto()); await chrome.storage.local.set({ [AUTO_KEY]: v }); home(); } },
   ];
-  const input = h('input', { type: 'search', placeholder: 'Outil ou action…', 'aria-label': 'Rechercher' });
+  const input = h('input', { type: 'search', placeholder: 'Tool or action…', 'aria-label': 'Search' });
   const list = h('div', { class: 'palette-list', role: 'listbox' });
-  const wrap = h('div', { class: 'palette-bg', onclick: (e) => e.target === wrap && close() }, h('div', { class: 'palette', role: 'dialog', 'aria-label': 'Palette de commandes' }, h('div', { class: 'palette-input' }, icon('search'), input), list, h('p', { class: 'palette-help' }, '↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer')));
+  const wrap = h('div', { class: 'palette-bg', onclick: (e) => e.target === wrap && close() }, h('div', { class: 'palette', role: 'dialog', 'aria-label': 'Command palette' }, h('div', { class: 'palette-input' }, icon('search'), input), list, h('p', { class: 'palette-help' }, '↑ ↓ to choose · Enter to open · Esc to close')));
   let items = [];
   let sel = 0;
   const draw = () => {
@@ -23,7 +23,7 @@ export function openPalette({ modules, open, home }) {
     items = [...mods, ...acts];
     sel = Math.min(sel, Math.max(0, items.length - 1));
     clear(list);
-    if (!items.length) list.append(h('p', { class: 'notice' }, 'Aucun résultat.'));
+    if (!items.length) list.append(h('p', { class: 'notice' }, 'No results.'));
     items.forEach((it, i) => list.append(h('button', { class: 'palette-item', role: 'option', 'aria-selected': String(i === sel), onmouseenter: () => { sel = i; mark(); }, onclick: () => choose(i) }, icon(it.icon, 18), h('span', null, h('b', null, it.name), h('small', null, it.description)))));
   };
   const mark = () => [...list.children].forEach((c, i) => c.setAttribute('aria-selected', String(i === sel)));

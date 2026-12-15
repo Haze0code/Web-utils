@@ -1,100 +1,100 @@
 # Haze's Web-utils
 
-Extension Chrome qui réunit 40 outils web dans un panneau latéral : analyser une page, en extraire les données, suivre ses
-requêtes, retoucher ses images, télécharger ses vidéos. Interface en français.
+A Chrome extension that brings 40 web tools together in a side panel: analyze a page, extract its data, follow its
+requests, edit its images, download its videos.
 
-## Installer
+## Install
 
-L'extension n'est pas sur le Chrome Web Store. Il faut Chrome 125 ou plus récent.
+The extension is not on the Chrome Web Store. It needs Chrome 125 or later.
 
-1. Télécharge le projet : bouton **Code**, puis **Download ZIP**, et décompresse-le.
-2. Ouvre `chrome://extensions` et active le **Mode développeur**, en haut à droite.
-3. Clique sur **Charger l'extension non empaquetée** et choisis le dossier `extension/`.
-4. Clique sur l'icône Web-utils : le panneau s'ouvre.
+1. Download the project: **Code** button, then **Download ZIP**, and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**, at the top right.
+3. Click **Load unpacked** and choose the `extension/` folder.
+4. Click the Web-utils icon: the panel opens.
 
-Il n'y a rien à compiler : le code est en JavaScript natif, sans dépendance dans l'extension.
+There is nothing to build: the code is native JavaScript, with no dependency in the extension.
 
-## Les outils
+## The tools
 
-`Ctrl+K` ouvre la recherche depuis n'importe quel écran. Sur l'accueil, dépose un fichier ou colle un texte : l'extension propose le bon outil.
+`Ctrl+K` opens the search from any screen. On the home screen, drop a file or paste some text: the extension suggests the right tool.
 
-### Analyser la page
+### Analyze the page
 
-- **Rapport** : rapport complet de la page en un clic
-- **Exploration** : parcourir tout le site et auditer chaque page
-- **Arborescence** : plan complet d'un site, en arbre ou en schéma
-- **Technologies** : stack, versions et traceurs du site
-- **SEO** : balises, titres, données structurées, robots et sitemap
-- **Performance** : Core Web Vitals, poids, ressources bloquantes
-- **Accessibilité** : contrastes, textes alternatifs, étiquettes, ARIA
-- **Sécurité** : en-têtes, CSP, secrets exposés, bibliothèques vulnérables
-- **RGPD** : consentement, bannière, traceurs avant accord
-- **Design** : couleurs, polices, jetons CSS, dégradés et ombres
-- **Code JS** : bundles, bibliothèques, source maps exposées
-- **Audit** : fiche d'une entreprise à partir de son site
+- **Report**: full page report in one click
+- **Crawler**: crawl the whole site and audit every page
+- **Site tree**: full map of a site, as a tree or a diagram
+- **Technologies**: site stack, versions and trackers
+- **SEO**: tags, headings, structured data, robots and sitemap
+- **Performance**: Core Web Vitals, weight, blocking resources
+- **Accessibility**: contrast, alt text, labels, ARIA
+- **Security**: headers, CSP, exposed secrets, vulnerable libraries
+- **GDPR**: consent, banner, trackers before opt-in
+- **Design**: colors, fonts, CSS tokens, gradients and shadows
+- **JS code**: bundles, libraries, exposed source maps
+- **Audit**: company profile built from its website
 
-### Extraire
+### Extract
 
-- **Scraper** : extraire listes, tableaux et données structurées de la page
-- **Markdown** : la page en Markdown propre
-- **Médias** : lecteur, image dans l'image, images, vidéos, SVG, téléchargement
-- **Vidéos** : télécharger les vidéos de la page, ou leur son
-- **Liens** : liens cassés, redirections et arborescence
-- **Formulaires** : champs, champs cachés, remplissage de test
+- **Scraper**: extract lists, tables and structured data from the page
+- **Markdown**: the page as clean Markdown
+- **Media**: player, picture-in-picture, images, videos, SVG, downloads
+- **Videos**: download the page's videos, or just their sound
+- **Links**: broken links, redirects and tree view
+- **Forms**: fields, hidden fields, test data filling
 
-### Réseau et API
+### Network and API
 
-- **Trafic** : capturer et analyser les requêtes réseau
-- **Requêtes** : construire et rejouer des appels API
-- **API** : endpoints, schémas, authentification, documentation
-- **GraphQL** : schéma, explorateur et envoi de requêtes
-- **WebSocket / SSE** : messages temps réel en direct, envoi et rejeu
-- **Mock** : simuler, bloquer ou ralentir des requêtes
-- **Réseau** : DNS, certificats, sous-domaines, IP
+- **Traffic**: capture and analyze network requests
+- **Requests**: build and replay API calls
+- **API**: endpoints, schemas, authentication, documentation
+- **GraphQL**: schema, explorer and query sending
+- **WebSocket / SSE**: live real-time messages, sending and replay
+- **Mock**: simulate, block or slow down requests
+- **Network**: DNS, certificates, subdomains, IP
 
-### Navigateur
+### Browser
 
-- **Cookies** : lire, modifier, auditer et exporter les cookies
-- **Stockage** : localStorage, IndexedDB, caches et service workers
-- **Captures** : page entière, élément ou vidéo, avec annotations
-- **Émulation** : mobile, réseau lent, langue, position, daltonisme
-- **Édition** : modifier le texte, masquer des blocs, remplacer
-- **Maquette** : maquette en transparence, grille, règle, pipette
-- **Scripts par site** : ton CSS et ton JavaScript appliqués à un site
-- **Enregistreur** : enregistrer un parcours, le rejouer, exporter Playwright
+- **Cookies**: read, edit, audit and export cookies
+- **Storage**: localStorage, IndexedDB, caches and service workers
+- **Capture**: full page, element or video, with annotations
+- **Emulation**: mobile, slow network, language, location, color blindness
+- **Edit page**: edit text, hide blocks, replace
+- **Overlay**: see-through mockup, grid, ruler, color picker
+- **Site scripts**: your own CSS and JavaScript applied to a site
+- **Recorder**: record a journey, replay it, export to Playwright
 
-### Dans le temps
+### Over time
 
-- **Surveillance** : être prévenu quand une page change
-- **Historique** : évolution des scores de chaque site
-- **Archives** : versions passées de la page (Wayback Machine)
+- **Monitor**: get notified when a page changes
+- **History**: how each site's scores change over time
+- **Archive**: past versions of the page (Wayback Machine)
 
-### Outils
+### Tools
 
-- **Studio image** : compresser, convertir, favicons, image de partage, EXIF
-- **Boîte à outils** : convertir, formater, générer, chiffrer, calculer
-- **Notes** : notes et repères par site
-- **Réglages** : sauvegarder et restaurer les données de l'extension
+- **Image studio**: compress, convert, favicons, share image, EXIF
+- **Toolbox**: convert, format, generate, encrypt, calculate
+- **Notes**: notes and bookmarks per site
+- **Settings**: back up and restore the extension's data
 
-Le détail de chaque outil et ses limites : [docs/outils.md](docs/outils.md).
+Each tool in detail, with its limits: [docs/tools.md](docs/tools.md).
 
-## Vie privée et permissions
+## Privacy and permissions
 
-- Pas de compte, pas de serveur, pas de statistiques d'usage. Les réglages et l'historique restent dans ton navigateur.
-- Les outils ne lisent une page que si tu le demandes, ou si tu actives « Analyser automatiquement ». Un petit script présent partout retient seulement le dernier élément visé par un clic droit, pour le menu de l'extension.
-- Quelques outils (Réseau, Audit, Archives…) interrogent des services publics comme le DNS, crt.sh ou la Wayback Machine, quand tu les lances.
-- L'extension demande des permissions étendues (toutes les pages, débogueur, cookies, téléchargements), car ses outils en ont besoin. Le code est ici pour que tu puisses vérifier ce qu'elle en fait.
+- No account, no server, no usage statistics. Settings and history stay in your browser.
+- Tools only read a page when you ask, or if you turn on "Analyze automatically". A small script present everywhere only remembers the last element you right-clicked, for the extension's menu.
+- A few tools (Network, Audit, Archive…) query public services such as DNS, crt.sh or the Wayback Machine, when you run them.
+- The extension asks for broad permissions (all pages, debugger, cookies, downloads) because its tools need them. The code is here so you can check what it does with them.
 
-## Usage responsable
+## Responsible use
 
-N'analyse et n'extrais que ce que tu as le droit d'utiliser, et respecte les conditions des sites et les droits d'auteur. L'outil Vidéos ne
-contourne aucune protection : il refuse les vidéos chiffrées ou sous DRM, et les services qui interdisent le téléchargement.
+Only analyze and extract what you are allowed to use, and respect site terms and copyright. The Videos tool bypasses no protection:
+it refuses encrypted or DRM-protected videos, and services that forbid downloading.
 
-## Développer
+## Develop
 
 ```
 npm install
 npm test
 ```
 
-Ajouter un outil, lancer les tests, structure du code : [docs/developpement.md](docs/developpement.md).
+Adding a tool, running the tests, code structure: [docs/development.md](docs/development.md).

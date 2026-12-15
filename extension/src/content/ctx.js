@@ -1,5 +1,5 @@
-// Script de contenu minimal : retient l'élément sous le dernier clic droit, pour les actions du menu
-// contextuel de Web-utils. Ne lit rien d'autre et n'envoie rien.
+// Minimal content script: remembers the element under the last right click, for the actions of the
+// Web-utils context menu. Reads nothing else and sends nothing.
 (() => {
   if (window.__wuCtxListener) return;
   window.__wuCtxListener = true;

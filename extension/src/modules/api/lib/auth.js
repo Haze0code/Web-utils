@@ -1,5 +1,5 @@
-// Authentification observée dans les appels : jeton Bearer / Basic, clé d'API, cookies de session, CSRF, paramètres d'URL.
-// Aucune valeur secrète n'est conservée : seuls les noms, les types et, pour un JWT, ses revendications non sensibles.
+// Authentication seen in the calls: Bearer / Basic token, API key, session cookies, CSRF, URL parameters.
+// No secret value is kept: only names, types and, for a JWT, its non-sensitive claims.
 import { decodeJwt } from '../../toolbox/lib/jwt.js';
 
 const lower = (h) => Object.fromEntries(Object.entries(h || {}).map(([k, v]) => [k.toLowerCase(), v]));
@@ -29,14 +29,14 @@ function tokenInfo(raw, now) {
       const p = d.payload || {};
       return { kind: 'JWT', alg: d.alg, status: d.status, secondsLeft: d.secondsLeft, iss: typeof p.iss === 'string' ? p.iss : '', aud: Array.isArray(p.aud) ? p.aud.join(', ') : typeof p.aud === 'string' ? p.aud : '', scope: p.scope || p.scp || '', claims: Object.keys(p), warnings: d.warnings };
     } catch {
-      /* jeton qui ressemble à un JWT mais illisible */
+      /* token that looks like a JWT but is unreadable */
     }
   }
-  return { kind: raw.length >= 20 ? 'opaque' : 'court', length: raw.length };
+  return { kind: raw.length >= 20 ? 'opaque' : 'short', length: raw.length };
 }
 
 /**
- * recs : enregistrements du trafic (appels d'API). Renvoie
+ * recs: traffic records (API calls). Returns
  * { schemes[], csrf[], cookies[], oauth[], authenticated, total }.
  */
 export function detectAuth(recs, now = Date.now()) {
@@ -67,21 +67,21 @@ export function detectAuth(recs, now = Date.now()) {
       authed = true;
       const m = /^(\w+)\s+(.+)$/.exec(auth);
       const scheme = m ? m[1].toLowerCase() : 'custom';
-      if (scheme === 'bearer') add('bearer', { type: 'bearer', where: 'en-tête Authorization', name: 'Authorization' }, u.host, tokenInfo(m[2], now));
-      else if (scheme === 'basic') add('basic', { type: 'basic', where: 'en-tête Authorization', name: 'Authorization' }, u.host, null);
-      else add('auth:' + scheme, { type: scheme, where: 'en-tête Authorization', name: 'Authorization' }, u.host, null);
+      if (scheme === 'bearer') add('bearer', { type: 'bearer', where: 'Authorization header', name: 'Authorization' }, u.host, tokenInfo(m[2], now));
+      else if (scheme === 'basic') add('basic', { type: 'basic', where: 'Authorization header', name: 'Authorization' }, u.host, null);
+      else add('auth:' + scheme, { type: scheme, where: 'Authorization header', name: 'Authorization' }, u.host, null);
     }
     for (const [k, v] of Object.entries(rh)) {
       if (KEY_HEADER.test(k) && v) {
         authed = true;
-        add('hdr:' + k, { type: 'apikey', where: 'en-tête', name: k }, u.host, tokenInfo(String(v), now));
+        add('hdr:' + k, { type: 'apikey', where: 'header', name: k }, u.host, tokenInfo(String(v), now));
       }
       if (CSRF.test(k)) csrf.add(k);
     }
     for (const [k, v] of u.searchParams) {
       if (KEY_PARAM.test(k) && v) {
         authed = true;
-        add('qs:' + k, { type: 'query-token', where: 'paramètre d\'URL', name: k }, u.host, tokenInfo(v, now));
+        add('qs:' + k, { type: 'query-token', where: 'URL parameter', name: k }, u.host, tokenInfo(v, now));
       }
     }
     if (rh.cookie) {

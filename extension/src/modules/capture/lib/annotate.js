@@ -1,6 +1,6 @@
-// Éditeur d'annotations sur une capture : crayon, rectangle, flèche, texte, floutage. Rendu sur <canvas>.
-export const TOOLS = [['rect', 'Cadre'], ['arrow', 'Flèche'], ['pen', 'Crayon'], ['text', 'Texte'], ['blur', 'Masquer']];
-export const COLORS = [['#e5484d', 'Rouge'], ['#111111', 'Noir'], ['#ffffff', 'Blanc']];
+// Annotation editor on a capture: pencil, rectangle, arrow, text, blur. Rendered on <canvas>.
+export const TOOLS = [['rect', 'Frame'], ['arrow', 'Arrow'], ['pen', 'Pen'], ['text', 'Text'], ['blur', 'Hide']];
+export const COLORS = [['#e5484d', 'Red'], ['#111111', 'Black'], ['#ffffff', 'White']];
 
 export function createEditor(canvas, image, onChange = () => {}) {
   const ctx = canvas.getContext('2d');
@@ -23,7 +23,7 @@ export function createEditor(canvas, image, onChange = () => {}) {
     } else if (s.tool === 'pen') { ctx.beginPath(); s.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
     else if (s.tool === 'text') { ctx.font = `600 ${s.width * 6}px system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(s.text, x1, y1); }
     else if (s.tool === 'blur') {
-      // Pixellisation irréversible dans l'image exportée (gros blocs).
+      // Irreversible pixelation in the exported image (large blocks).
       const x = Math.round(Math.min(x1, x2)), y = Math.round(Math.min(y1, y2)), w = Math.round(Math.abs(x2 - x1)), h = Math.round(Math.abs(y2 - y1));
       if (w > 2 && h > 2) {
         const block = Math.max(8, Math.round(Math.min(w, h) / 6));
@@ -47,7 +47,7 @@ export function createEditor(canvas, image, onChange = () => {}) {
   canvas.addEventListener('pointerdown', (e) => {
     const p = pt(e);
     if (st.tool === 'text') {
-      const text = prompt('Texte à ajouter :');
+      const text = prompt('Text to add:');
       if (text) st.shapes.push({ tool: 'text', a: p, color: st.color, width: st.width, text });
       redraw();
       return onChange();
@@ -83,7 +83,7 @@ export function createEditor(canvas, image, onChange = () => {}) {
   };
 }
 
-/** Découpe une image (dataURL) selon un rectangle en pixels CSS, avec le facteur d'échelle de l'écran. */
+/** Crops an image (dataURL) to a rectangle in CSS pixels, with the screen's scale factor. */
 export async function cropDataUrl(dataUrl, rect, scale = 1) {
   const img = await loadImage(dataUrl);
   const c = document.createElement('canvas');
@@ -93,4 +93,4 @@ export async function cropDataUrl(dataUrl, rect, scale = 1) {
   return c.toDataURL('image/png');
 }
 
-export const loadImage = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('image illisible')); i.src = src; });
+export const loadImage = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('unreadable image')); i.src = src; });

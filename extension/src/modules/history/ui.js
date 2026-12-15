@@ -1,4 +1,4 @@
-// Module Historique : évolution des scores (SEO, Sécurité, Performance, Accessibilité, RGPD) de chaque site.
+// History module: how each site's scores change (SEO, Security, Performance, Accessibility, GDPR).
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab } from '../../core/page.js';
 import { downloadCsv } from '../../core/export.js';
@@ -7,7 +7,7 @@ import { HISTORY_KEY, KINDS, latest } from '../../core/history.js';
 
 export async function peek() { return null; }
 
-/** Petite courbe SVG (0 à 100). */
+/** Small SVG curve (0 to 100). */
 function spark(series) {
   const w = 120, hgt = 28, n = series.length;
   const pts = series.map((v, i) => `${n === 1 ? w / 2 : (i / (n - 1)) * w},${hgt - (v / 100) * (hgt - 4) - 2}`).join(' ');
@@ -28,7 +28,7 @@ export function mount(root, ctx) {
   async function load() {
     st.all = (await chrome.storage.local.get(HISTORY_KEY))[HISTORY_KEY] || {};
     const tab = await getActiveTab();
-    try { const hst = new URL(tab.url).hostname.replace(/^www\./, ''); if (!st.host && st.all[hst]) st.host = hst; } catch { /* page interne */ }
+    try { const hst = new URL(tab.url).hostname.replace(/^www\./, ''); if (!st.host && st.all[hst]) st.host = hst; } catch { /* internal page */ }
     render();
   }
 
@@ -37,13 +37,13 @@ export function mount(root, ctx) {
   function render() {
     clear(el);
     const hosts = Object.keys(st.all).sort((a, b) => Math.max(...st.all[b].map((e) => e.at)) - Math.max(...st.all[a].map((e) => e.at)));
-    if (!hosts.length) return add(el, notice('Aucun score enregistré. Chaque analyse SEO, Sécurité, Performance, Accessibilité ou RGPD est gardée ici pour suivre son évolution.'));
-    add(el, h('input', { type: 'search', placeholder: 'Filtrer les sites…', value: st.filter, oninput: (e) => { st.filter = e.target.value.toLowerCase(); render(); refocus(); } }));
+    if (!hosts.length) return add(el, notice('No scores recorded. Every SEO, Security, Performance, Accessibility or GDPR analysis is kept here so you can follow its progress.'));
+    add(el, h('input', { type: 'search', placeholder: 'Filter sites…', value: st.filter, oninput: (e) => { st.filter = e.target.value.toLowerCase(); render(); refocus(); } }));
     if (st.host && st.all[st.host]) renderHost(st.host);
-    add(el, card('Sites suivis', hosts.length, h('div', { class: 'reqs' }, hosts.filter((x) => !st.filter || x.includes(st.filter)).map((x) => {
+    add(el, card('Tracked sites', hosts.length, h('div', { class: 'reqs' }, hosts.filter((x) => !st.filter || x.includes(st.filter)).map((x) => {
       const l = latest(st.all[x]);
       return h('button', { class: 'req' + (x === st.host ? ' on' : ''), onclick: () => ((st.host = x), render()) },
-        h('span', { class: 'req-top' }, h('b', { class: 'grow' }, x), h('span', { class: 'stats' }, st.all[x].length + ' analyse(s)')),
+        h('span', { class: 'req-top' }, h('b', { class: 'grow' }, x), h('span', { class: 'stats' }, st.all[x].length + ' scan(s)')),
         h('span', { class: 'req-sub' }, Object.entries(l).map(([k, v]) => KINDS[k] + ' ' + v.score).join(' · ')));
     }))));
   }
@@ -51,17 +51,17 @@ export function mount(root, ctx) {
   function renderHost(hst) {
     const list = st.all[hst];
     const l = latest(list);
-    add(el, card(hst, list.length + ' analyse(s)',
-      h('div', { class: 'stack' }, Object.entries(l).map(([k, v]) => h('div', { class: 'hist-row' }, h('b', null, KINDS[k]), spark(v.series), h('span', { class: 'hist-score' }, String(v.score)), h('span', { class: 'stats' }, v.delta == null ? '' : (v.delta > 0 ? '+' : '') + v.delta), h('small', { class: 'stats' }, new Date(v.at).toLocaleDateString('fr-FR'))))),
-      h('details', { class: 'foot' }, h('summary', null, 'Toutes les analyses'), h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Date', 'Outil', 'Score', 'Page'].map((x) => h('th', null, x)))), h('tbody', null, [...list].reverse().slice(0, 200).map((e) => h('tr', null, h('td', null, new Date(e.at).toLocaleString('fr-FR')), h('td', null, KINDS[e.kind] + (e.cold ? ' (à froid)' : '')), h('td', null, String(e.score)), h('td', { class: 'mono' }, e.path || '/'))))))),
-      h('div', { class: 'row wrap' }, btn('Exporter (CSV)', () => downloadCsv('web-utils_historique_' + hst, list.map((e) => ({ Date: new Date(e.at).toISOString(), Outil: KINDS[e.kind], Score: e.score, Page: e.path || '/' }))), { ic: 'download' }),
-        btn(st.confirm === hst ? 'Confirmer l\'effacement' : 'Effacer l\'historique de ce site', async () => {
+    add(el, card(hst, list.length + ' scan(s)',
+      h('div', { class: 'stack' }, Object.entries(l).map(([k, v]) => h('div', { class: 'hist-row' }, h('b', null, KINDS[k]), spark(v.series), h('span', { class: 'hist-score' }, String(v.score)), h('span', { class: 'stats' }, v.delta == null ? '' : (v.delta > 0 ? '+' : '') + v.delta), h('small', { class: 'stats' }, new Date(v.at).toLocaleDateString('en-GB'))))),
+      h('details', { class: 'foot' }, h('summary', null, 'All analyses'), h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Date', 'Tool', 'Score', 'Page'].map((x) => h('th', null, x)))), h('tbody', null, [...list].reverse().slice(0, 200).map((e) => h('tr', null, h('td', null, new Date(e.at).toLocaleString('en-GB')), h('td', null, KINDS[e.kind] + (e.cold ? ' (cold)' : '')), h('td', null, String(e.score)), h('td', { class: 'mono' }, e.path || '/'))))))),
+      h('div', { class: 'row wrap' }, btn('Export (CSV)', () => downloadCsv('web-utils_historique_' + hst, list.map((e) => ({ Date: new Date(e.at).toISOString(), Tool: KINDS[e.kind], Score: e.score, Page: e.path || '/' }))), { ic: 'download' }),
+        btn(st.confirm === hst ? 'Confirm deletion' : 'Clear this site\'s history', async () => {
           if (st.confirm !== hst) { st.confirm = hst; setTimeout(() => { st.confirm = ''; render(); }, 4000); return render(); }
           delete st.all[hst]; st.confirm = ''; st.host = '';
           await chrome.storage.local.set({ [HISTORY_KEY]: st.all });
           render();
         }, { kind: 'danger' + (st.confirm === hst ? ' solid' : ''), ic: 'trash' })),
-      small('Les scores dépendent de la page analysée (indiquée dans le tableau) : compare des pages comparables.')));
+      small('Scores depend on the page analyzed (shown in the table): compare like with like.')));
   }
 
   load();

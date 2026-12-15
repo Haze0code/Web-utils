@@ -1,4 +1,4 @@
-// SEO : collecte dans la page (fonction autonome) et analyse (fonctions pures).
+// SEO: collection in the page (self-contained function) and analysis (pure functions).
 
 export function collectSeo() {
   const path = (el) => {
@@ -23,7 +23,7 @@ export function collectSeo() {
   const imgs = [...document.images];
   const host = location.hostname;
   let internal = 0, external = 0, nofollow = 0;
-  for (const a of document.querySelectorAll('a[href]')) { try { const u = new URL(a.href); if (!/^https?:/.test(u.protocol)) continue; u.hostname === host ? internal++ : external++; if (/nofollow|sponsored|ugc/i.test(a.rel)) nofollow++; } catch { /* lien invalide */ } }
+  for (const a of document.querySelectorAll('a[href]')) { try { const u = new URL(a.href); if (!/^https?:/.test(u.protocol)) continue; u.hostname === host ? internal++ : external++; if (/nofollow|sponsored|ugc/i.test(a.rel)) nofollow++; } catch { /* invalid link */ } }
   const text = (document.body ? document.body.innerText ?? document.body.textContent : '').replace(/\s+/g, ' ').trim();
   return {
     url: location.href, title: document.title, description: meta('meta[name="description" i]'), robots: meta('meta[name="robots" i]'), googlebot: meta('meta[name="googlebot" i]'),
@@ -40,7 +40,7 @@ const SCHEMA_REQUIRED = {
   Event: ['name', 'startDate', 'location'], Organization: ['name', 'url'], LocalBusiness: ['name', 'address'], Recipe: ['name', 'image'], FAQPage: ['mainEntity'], BreadcrumbList: ['itemListElement'], JobPosting: ['title', 'datePosted', 'description', 'hiringOrganization'], WebSite: ['name'],
 };
 
-/** Aplati les blocs JSON-LD (tableaux, @graph) en objets typés. */
+/** Flattens the JSON-LD blocks (arrays, @graph) into typed objects. */
 export function schemaItems(jsonld) {
   const out = [];
   const walk = (o) => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(walk); if (o['@graph']) walk(o['@graph']); if (o['@type']) out.push(o); };
@@ -51,49 +51,49 @@ export function schemaItems(jsonld) {
 export function checkSchema(item) {
   const types = [].concat(item['@type']);
   const missing = [];
-  for (const t of types) for (const req of SCHEMA_REQUIRED[t] || []) { const alts = [].concat(req); if (!alts.some((k) => item[k] != null && item[k] !== '')) missing.push(alts.join(' ou ')); }
+  for (const t of types) for (const req of SCHEMA_REQUIRED[t] || []) { const alts = [].concat(req); if (!alts.some((k) => item[k] != null && item[k] !== '')) missing.push(alts.join(' or ')); }
   return { type: types.join(', '), missing };
 }
 
 export function analyzeSeo(d, extra = {}) {
   const f = [];
   const tl = (d.title || '').length;
-  if (!tl) f.push({ sev: 'danger', title: 'Pas de balise <title>' });
-  else if (tl < 20) f.push({ sev: 'warn', title: `Titre trop court (${tl} caractères)`, detail: d.title, fix: 'Viser 30 à 60 caractères.', where: [{ label: 'Balise <title> dans le <head>', code: d.title }] });
-  else if (tl > 65) f.push({ sev: 'warn', title: `Titre trop long (${tl} caractères)`, detail: 'Google le coupera vers 60 caractères.', where: [{ label: 'Balise <title> dans le <head>', code: d.title }] });
+  if (!tl) f.push({ sev: 'danger', title: 'No <title> tag' });
+  else if (tl < 20) f.push({ sev: 'warn', title: `Title too short (${tl} characters)`, detail: d.title, fix: 'Aim for 30 to 60 characters.', where: [{ label: '<title> tag in the <head>', code: d.title }] });
+  else if (tl > 65) f.push({ sev: 'warn', title: `Title too long (${tl} characters)`, detail: 'Google will cut it at around 60 characters.', where: [{ label: '<title> tag in the <head>', code: d.title }] });
   const dl = (d.description || '').length;
-  if (!dl) f.push({ sev: 'warn', title: 'Pas de meta description', fix: 'Rédiger 120 à 160 caractères qui donnent envie de cliquer.' });
-  else if (dl < 70) f.push({ sev: 'info', title: `Description courte (${dl} caractères)` });
-  else if (dl > 165) f.push({ sev: 'info', title: `Description longue (${dl} caractères)`, detail: 'Elle sera tronquée vers 155 caractères.' });
+  if (!dl) f.push({ sev: 'warn', title: 'No meta description', fix: 'Write 120 to 160 characters that make people want to click.' });
+  else if (dl < 70) f.push({ sev: 'info', title: `Short description (${dl} characters)` });
+  else if (dl > 165) f.push({ sev: 'info', title: `Long description (${dl} characters)`, detail: 'It will be truncated at around 155 characters.' });
   const h1 = d.headings.filter((x) => x.level === 1);
-  if (!h1.length) f.push({ sev: 'warn', title: 'Pas de titre H1' });
-  else if (h1.length > 1) f.push({ sev: 'info', title: `${h1.length} titres H1`, detail: 'Un seul H1 par page est plus clair.', where: h1.map((x) => ({ sel: x.sel, label: 'H1 : ' + x.text })) });
+  if (!h1.length) f.push({ sev: 'warn', title: 'No H1 heading' });
+  else if (h1.length > 1) f.push({ sev: 'info', title: `${h1.length} H1 headings`, detail: 'A single H1 per page is clearer.', where: h1.map((x) => ({ sel: x.sel, label: 'H1: ' + x.text })) });
   const jumps = [];
-  for (let i = 1; i < d.headings.length; i++) if (d.headings[i].level > d.headings[i - 1].level + 1) jumps.push({ sel: d.headings[i].sel, label: `H${d.headings[i - 1].level} puis H${d.headings[i].level} : « ${d.headings[i].text} »` });
-  if (jumps.length) f.push({ sev: 'info', title: `Niveau de titre sauté (${jumps.length})`, fix: 'Enchaîner H1, H2, H3 sans sauter de niveau.', where: jumps });
-  if (/noindex/i.test(d.robots + ' ' + d.googlebot)) f.push({ sev: 'danger', title: 'Page exclue des moteurs (noindex)', detail: 'meta robots : ' + (d.robots || d.googlebot), where: [{ label: 'Balise <meta name="robots"> dans le <head>', code: d.robots || d.googlebot }] });
-  if (extra.xRobots && /noindex/i.test(extra.xRobots)) f.push({ sev: 'danger', title: 'Page exclue par l\'en-tête X-Robots-Tag', detail: extra.xRobots });
-  if (!d.canonical) f.push({ sev: 'info', title: 'Pas d\'URL canonique', fix: '<link rel="canonical" href="…"> évite les doublons.' });
-  else if (stripHash(d.canonical) !== stripHash(d.url)) f.push({ sev: 'info', title: 'La canonique pointe ailleurs', where: [{ url: d.canonical, label: 'Balise <link rel="canonical">' }] });
-  if (!d.lang) f.push({ sev: 'warn', title: 'Langue de la page non déclarée', fix: '<html lang="fr">' });
-  if (!d.viewport) f.push({ sev: 'warn', title: 'Pas de meta viewport', detail: 'La page s\'affichera mal sur mobile.' });
-  if (d.imagesNoAlt) f.push({ sev: 'warn', title: `${d.imagesNoAlt} image(s) sans attribut alt`, fix: 'alt="description" (ou alt="" pour une image décorative).', where: d.noAltSels || [], goto: { id: 'a11y', label: 'Contrôler dans Accessibilité' } });
-  if (!d.og.title || !d.og.image) f.push({ sev: 'info', title: 'Open Graph incomplet', detail: 'Manque : ' + ['title', 'description', 'image', 'url'].filter((k) => !d.og[k]).join(', '), fix: 'Ces balises contrôlent l\'aperçu sur Facebook, LinkedIn, WhatsApp…' });
-  if (!d.tw.card) f.push({ sev: 'info', title: 'Pas de twitter:card', detail: 'X utilisera les balises Open Graph si elles existent.' });
-  if (d.words < 250) f.push({ sev: 'info', title: `Peu de texte (${d.words} mots)` });
+  for (let i = 1; i < d.headings.length; i++) if (d.headings[i].level > d.headings[i - 1].level + 1) jumps.push({ sel: d.headings[i].sel, label: `H${d.headings[i - 1].level} then H${d.headings[i].level}: "${d.headings[i].text}"` });
+  if (jumps.length) f.push({ sev: 'info', title: `Skipped heading level (${jumps.length})`, fix: 'Go H1, H2, H3 without skipping a level.', where: jumps });
+  if (/noindex/i.test(d.robots + ' ' + d.googlebot)) f.push({ sev: 'danger', title: 'Page excluded from search engines (noindex)', detail: 'meta robots: ' + (d.robots || d.googlebot), where: [{ label: '<meta name="robots"> tag in the <head>', code: d.robots || d.googlebot }] });
+  if (extra.xRobots && /noindex/i.test(extra.xRobots)) f.push({ sev: 'danger', title: 'Page excluded by the X-Robots-Tag header', detail: extra.xRobots });
+  if (!d.canonical) f.push({ sev: 'info', title: 'No canonical URL', fix: '<link rel="canonical" href="…"> avoids duplicates.' });
+  else if (stripHash(d.canonical) !== stripHash(d.url)) f.push({ sev: 'info', title: 'The canonical points elsewhere', where: [{ url: d.canonical, label: '<link rel="canonical"> tag' }] });
+  if (!d.lang) f.push({ sev: 'warn', title: 'Page language not declared', fix: '<html lang="en">' });
+  if (!d.viewport) f.push({ sev: 'warn', title: 'No meta viewport', detail: 'The page will display poorly on mobile.' });
+  if (d.imagesNoAlt) f.push({ sev: 'warn', title: `${d.imagesNoAlt} image(s) without an alt attribute`, fix: 'alt="description" (or alt="" for a decorative image).', where: d.noAltSels || [], goto: { id: 'a11y', label: 'Check in Accessibility' } });
+  if (!d.og.title || !d.og.image) f.push({ sev: 'info', title: 'Incomplete Open Graph', detail: 'Missing: ' + ['title', 'description', 'image', 'url'].filter((k) => !d.og[k]).join(', '), fix: 'These tags control the preview on Facebook, LinkedIn, WhatsApp…' });
+  if (!d.tw.card) f.push({ sev: 'info', title: 'No twitter:card', detail: 'X will use the Open Graph tags if they exist.' });
+  if (d.words < 250) f.push({ sev: 'info', title: `Little text (${d.words} words)` });
   const items = schemaItems(d.jsonld);
-  if (d.jsonld.some((j) => j.__invalid)) f.push({ sev: 'warn', title: 'JSON-LD invalide', detail: d.jsonld.filter((j) => j.__invalid).map((j) => j.__invalid).join('; ') });
-  for (const it of items) { const c = checkSchema(it); if (c.missing.length) f.push({ sev: 'info', title: `Données structurées ${c.type} incomplètes`, detail: 'Champs attendus : ' + c.missing.join(', ') }); }
-  if (!items.length && !d.microdata.length) f.push({ sev: 'info', title: 'Aucune donnée structurée', detail: 'Schema.org (JSON-LD) permet les résultats enrichis.' });
-  if (extra.robotsTxt === null) f.push({ sev: 'info', title: 'Pas de robots.txt' });
-  if (extra.robotsTxt && extra.blocked) f.push({ sev: 'danger', title: 'robots.txt bloque cette page', detail: 'Règle : ' + extra.blocked, where: [{ url: new URL('/robots.txt', d.url).href, code: extra.blocked }] });
-  if (extra.sitemaps && !extra.sitemaps.length) f.push({ sev: 'info', title: 'Aucun sitemap trouvé', detail: 'Ni dans robots.txt ni à /sitemap.xml.' });
+  if (d.jsonld.some((j) => j.__invalid)) f.push({ sev: 'warn', title: 'Invalid JSON-LD', detail: d.jsonld.filter((j) => j.__invalid).map((j) => j.__invalid).join('; ') });
+  for (const it of items) { const c = checkSchema(it); if (c.missing.length) f.push({ sev: 'info', title: `Incomplete ${c.type} structured data`, detail: 'Expected fields: ' + c.missing.join(', ') }); }
+  if (!items.length && !d.microdata.length) f.push({ sev: 'info', title: 'No structured data', detail: 'Schema.org (JSON-LD) enables rich results.' });
+  if (extra.robotsTxt === null) f.push({ sev: 'info', title: 'No robots.txt' });
+  if (extra.robotsTxt && extra.blocked) f.push({ sev: 'danger', title: 'robots.txt blocks this page', detail: 'Rule: ' + extra.blocked, where: [{ url: new URL('/robots.txt', d.url).href, code: extra.blocked }] });
+  if (extra.sitemaps && !extra.sitemaps.length) f.push({ sev: 'info', title: 'No sitemap found', detail: 'Neither in robots.txt nor at /sitemap.xml.' });
   return f;
 }
 
 const stripHash = (u) => String(u).replace(/#.*$/, '').replace(/\/$/, '');
 
-/** Analyse minimale de robots.txt : règles du groupe « * » (ou Googlebot) et sitemaps. */
+/** Minimal robots.txt parsing: rules of the "*" group (or Googlebot) and sitemaps. */
 export function parseRobots(text) {
   const groups = [];
   let cur = null;
@@ -110,7 +110,7 @@ export function parseRobots(text) {
   return { groups, sitemaps };
 }
 
-/** Le chemin est-il bloqué pour l'agent donné ? Renvoie la règle bloquante ou ''. Règle la plus longue gagnante. */
+/** Is the path blocked for the given agent? Returns the blocking rule or ''. The longest rule wins. */
 export function robotsBlocks(parsed, path, agent = 'googlebot') {
   const g = parsed.groups.find((x) => x.agents.includes(agent)) || parsed.groups.find((x) => x.agents.includes('*'));
   if (!g) return '';
@@ -123,11 +123,11 @@ export function robotsBlocks(parsed, path, agent = 'googlebot') {
   return best && !best.allow ? 'Disallow: ' + best.path : '';
 }
 
-/** Compte les URL d'un sitemap XML (urlset ou sitemapindex). */
+/** Counts the URLs of an XML sitemap (urlset or sitemapindex). */
 export function parseSitemap(xml) {
   const locs = [...String(xml).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
   return { index: /<sitemapindex/i.test(xml), count: locs.length, sample: locs.slice(0, 20) };
 }
 
-/** Texte tronqué à la façon de Google (largeur approximée en caractères). */
+/** Text truncated the way Google does (width approximated in characters). */
 export const serpCut = (s, n) => (s && s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + ' …' : s || '');

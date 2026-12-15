@@ -1,16 +1,16 @@
-// Passage de données d'un outil à l'autre dans le panneau (fichiers, textes, images). En mémoire : rien n'est écrit sur le disque.
+// Passes data from one tool to another in the panel (files, texts, images). In memory: nothing is written to disk.
 const box = new Map();
 
 export const give = (id, payload) => void box.set(id, payload);
 
-/** Récupère et efface ce qui attend l'outil. */
+/** Takes and clears what is waiting for the tool. */
 export function take(id) {
   const v = box.get(id) || null;
   box.delete(id);
   return v;
 }
 
-/** Dépose puis ouvre l'outil. */
+/** Drops the data, then opens the tool. */
 export function sendTo(ctx, id, payload) {
   give(id, payload);
   ctx.open(id);

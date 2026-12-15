@@ -1,8 +1,8 @@
-// Page en Markdown : choix du contenu principal et conversion HTML -> Markdown. Fonctions pures (DOM).
+// Page to Markdown: choice of the main content and HTML -> Markdown conversion. Pure functions (DOM).
 
 const NOISE = 'script,style,noscript,template,iframe,svg,canvas,form,button,input,select,textarea,nav,aside,footer,header,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true],[hidden],.cookie,.cookies,[class*=cookie-banner],[class*=newsletter],[class*=share],[class*=social],[class*=related],[class*=comment],[class*=advert],[class*=promo],[id*=cookie]';
 
-/** Élément qui porte le contenu principal (article, main, ou bloc le plus dense en texte). */
+/** Element that holds the main content (article, main, or the block with the densest text). */
 export function mainContent(doc) {
   const pick = doc.querySelector('article') || doc.querySelector('main, [role=main]');
   if (pick && pick.textContent.trim().length > 200) return pick;
@@ -93,7 +93,7 @@ export function htmlToMarkdown(root, baseUrl = '', { images = true, links = true
   return blocks.filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** En-tête YAML (titre, adresse, date) pour Obsidian, Notion, documentation. */
+/** YAML header (title, address, date) for Obsidian, Notion, documentation. */
 export function frontMatter({ title, url, author, date }) {
   const q = (s) => JSON.stringify(String(s || ''));
   return `---\ntitle: ${q(title)}\nsource: ${q(url)}\n${author ? 'author: ' + q(author) + '\n' : ''}${date ? 'published: ' + q(date) + '\n' : ''}captured: ${q(new Date().toISOString().slice(0, 10))}\n---\n\n`;

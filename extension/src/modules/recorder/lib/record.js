@@ -1,8 +1,8 @@
-// Enregistreur d'actions : script injecté dans la page (autonome), relecture d'une étape, exports.
+// Action recorder: script injected into the page (self-contained), replay of a step, exports.
 
-/** Injecté dans la page (monde isolé) : écoute clics, saisies, choix et Entrée, envoie chaque étape au service d'arrière-plan. */
+/** Injected into the page (isolated world): listens to clicks, typing, choices and Enter, sends each step to the background service. */
 export function startRecorder() {
-  if (window.__wuRec) { window.__wuRec.on = true; return 'déjà actif'; }
+  if (window.__wuRec) { window.__wuRec.on = true; return 'already active'; }
   const st = (window.__wuRec = { on: true });
   const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/[^\w-]/g, (c) => '\\' + c));
   const unique = (sel) => { try { return document.querySelectorAll(sel).length === 1; } catch { return false; } };
@@ -41,7 +41,7 @@ export function startRecorder() {
   document.addEventListener('click', (ev) => {
     const el = target(ev);
     if (!el || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|submit|button|image)$/.test(el.type)) return;
-    if (el.tagName === 'INPUT' && /^(checkbox|radio)$/.test(el.type)) return; // traité par « change »
+    if (el.tagName === 'INPUT' && /^(checkbox|radio)$/.test(el.type)) return; // handled by "change"
     send({ type: 'click', selector: selectorOf(el), text: textOf(el), tag: el.tagName.toLowerCase() });
   }, true);
   document.addEventListener('change', (ev) => {
@@ -66,16 +66,16 @@ export function stopRecorder() {
   return true;
 }
 
-/** Injecté : rejoue une étape (attend l'élément jusqu'à `timeout` ms). */
+/** Injected: replays a step (waits for the element up to `timeout` ms). */
 export async function replayStep(step, timeout) {
   const t0 = Date.now();
   let el = null;
   while (Date.now() - t0 < timeout) {
-    try { el = document.querySelector(step.selector); } catch { return { ok: false, error: 'sélecteur invalide' }; }
+    try { el = document.querySelector(step.selector); } catch { return { ok: false, error: 'invalid selector' }; }
     if (el) break;
     await new Promise((r) => setTimeout(r, 150));
   }
-  if (!el) return { ok: false, error: 'élément introuvable : ' + step.selector };
+  if (!el) return { ok: false, error: 'element not found: ' + step.selector };
   el.scrollIntoView({ block: 'center' });
   const prev = el.style.outline;
   el.style.outline = '3px solid #e5484d';
@@ -102,8 +102,8 @@ export async function replayStep(step, timeout) {
   return { ok: true };
 }
 
-// ---------- Fusion des étapes ----------
-/** Ajoute une étape en fusionnant les saisies successives du même champ. */
+// ---------- Merging steps ----------
+/** Adds a step, merging successive typing in the same field. */
 export function pushStep(steps, step) {
   const last = steps[steps.length - 1];
   if (step.type === 'fill' && last && last.type === 'fill' && last.selector === step.selector) { steps[steps.length - 1] = step; return steps; }
@@ -112,15 +112,15 @@ export function pushStep(steps, step) {
   return steps;
 }
 
-export const STEP_LABELS = { navigate: 'Ouvrir', click: 'Cliquer', fill: 'Saisir', select: 'Choisir', check: 'Cocher', uncheck: 'Décocher', press: 'Touche', upload: 'Fichier', wait: 'Attendre' };
+export const STEP_LABELS = { navigate: 'Open', click: 'Click', fill: 'Type', select: 'Choose', check: 'Check', uncheck: 'Uncheck', press: 'Key', upload: 'File', wait: 'Wait' };
 
 export function describeStep(s) {
   switch (s.type) {
     case 'navigate': return s.url;
-    case 'click': return (s.text ? '« ' + s.text + ' » ' : '') + s.selector;
-    case 'fill': return s.selector + ' = ' + (s.secret ? '(mot de passe)' : JSON.stringify(s.value));
+    case 'click': return (s.text ? '"' + s.text + '" ' : '') + s.selector;
+    case 'fill': return s.selector + ' = ' + (s.secret ? '(password)' : JSON.stringify(s.value));
     case 'select': return s.selector + ' = ' + (s.text || s.value);
-    case 'press': return s.key + ' dans ' + s.selector;
+    case 'press': return s.key + ' in ' + s.selector;
     case 'wait': return s.ms + ' ms';
     default: return s.selector || '';
   }
@@ -138,7 +138,7 @@ export function toPlaywright(steps, { lang = 'js' } = {}) {
       const loc = `page.locator(${pq(s.selector)})`;
       if (s.type === 'navigate') lines.push(first ? `    page.goto(${pq(s.url)})` : `    page.wait_for_url(${pq(s.url)})`);
       else if (s.type === 'click') lines.push(`    ${loc}.click()`);
-      else if (s.type === 'fill') lines.push(`    ${loc}.fill(${s.secret ? 'os.environ["MOT_DE_PASSE"]' : pq(s.value)})`);
+      else if (s.type === 'fill') lines.push(`    ${loc}.fill(${s.secret ? 'os.environ["PASSWORD"]' : pq(s.value)})`);
       else if (s.type === 'select') lines.push(`    ${loc}.select_option(${pq(s.value)})`);
       else if (s.type === 'check' || s.type === 'uncheck') lines.push(`    ${loc}.${s.type}()`);
       else if (s.type === 'press') lines.push(`    ${loc}.press(${pq(s.key)})`);
@@ -147,7 +147,7 @@ export function toPlaywright(steps, { lang = 'js' } = {}) {
       const loc = `page.locator(${q(s.selector)})`;
       if (s.type === 'navigate') lines.push(first ? `  await page.goto(${q(s.url)});` : `  await page.waitForURL(${q(s.url)});`);
       else if (s.type === 'click') lines.push(`  await ${loc}.click();`);
-      else if (s.type === 'fill') lines.push(`  await ${loc}.fill(${s.secret ? 'process.env.MOT_DE_PASSE' : q(s.value)});`);
+      else if (s.type === 'fill') lines.push(`  await ${loc}.fill(${s.secret ? 'process.env.PASSWORD' : q(s.value)});`);
       else if (s.type === 'select') lines.push(`  await ${loc}.selectOption(${q(s.value)});`);
       else if (s.type === 'check' || s.type === 'uncheck') lines.push(`  await ${loc}.${s.type}();`);
       else if (s.type === 'press') lines.push(`  await ${loc}.press(${q(s.key)});`);
@@ -155,8 +155,8 @@ export function toPlaywright(steps, { lang = 'js' } = {}) {
     }
     if (s.type === 'navigate') first = false;
   }
-  if (lang === 'python') return `# Script généré par Web-utils (Playwright pour Python)\nimport os\nfrom playwright.sync_api import sync_playwright\n\nwith sync_playwright() as p:\n    browser = p.chromium.launch(headless=False)\n    page = browser.new_page()\n${lines.join('\n')}\n    browser.close()\n`;
-  return `// Script généré par Web-utils (Playwright Test)\nimport { test, expect } from '@playwright/test';\n\ntest('scénario enregistré', async ({ page }) => {\n${lines.join('\n')}\n});\n`;
+  if (lang === 'python') return `# Script generated by Web-utils (Playwright for Python)\nimport os\nfrom playwright.sync_api import sync_playwright\n\nwith sync_playwright() as p:\n    browser = p.chromium.launch(headless=False)\n    page = browser.new_page()\n${lines.join('\n')}\n    browser.close()\n`;
+  return `// Script generated by Web-utils (Playwright Test)\nimport { test, expect } from '@playwright/test';\n\ntest('recorded scenario', async ({ page }) => {\n${lines.join('\n')}\n});\n`;
 }
 
 export function toPuppeteer(steps) {
@@ -166,12 +166,12 @@ export function toPuppeteer(steps) {
     const sel = q(s.selector || '');
     if (s.type === 'navigate') lines.push(first ? `  await page.goto(${q(s.url)}, { waitUntil: 'networkidle2' });` : `  await page.waitForNavigation({ waitUntil: 'networkidle2' }).catch(() => {});`);
     else if (s.type === 'click') lines.push(`  await page.waitForSelector(${sel});\n  await page.click(${sel});`);
-    else if (s.type === 'fill') lines.push(`  await page.waitForSelector(${sel});\n  await page.$eval(${sel}, (el) => (el.value = ''));\n  await page.type(${sel}, ${s.secret ? 'process.env.MOT_DE_PASSE' : q(s.value)});`);
+    else if (s.type === 'fill') lines.push(`  await page.waitForSelector(${sel});\n  await page.$eval(${sel}, (el) => (el.value = ''));\n  await page.type(${sel}, ${s.secret ? 'process.env.PASSWORD' : q(s.value)});`);
     else if (s.type === 'select') lines.push(`  await page.select(${sel}, ${q(s.value)});`);
     else if (s.type === 'check' || s.type === 'uncheck') lines.push(`  await page.$eval(${sel}, (el, on) => { if (el.checked !== on) el.click(); }, ${s.type === 'check'});`);
     else if (s.type === 'press') lines.push(`  await page.focus(${sel});\n  await page.keyboard.press(${q(s.key)});`);
     else if (s.type === 'wait') lines.push(`  await new Promise((r) => setTimeout(r, ${+s.ms}));`);
     if (s.type === 'navigate') first = false;
   }
-  return `// Script généré par Web-utils (Puppeteer)\nimport puppeteer from 'puppeteer';\n\nconst browser = await puppeteer.launch({ headless: false });\nconst page = await browser.newPage();\n${lines.join('\n')}\nawait browser.close();\n`;
+  return `// Script generated by Web-utils (Puppeteer)\nimport puppeteer from 'puppeteer';\n\nconst browser = await puppeteer.launch({ headless: false });\nconst page = await browser.newPage();\n${lines.join('\n')}\nawait browser.close();\n`;
 }

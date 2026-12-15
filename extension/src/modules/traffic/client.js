@@ -1,10 +1,10 @@
-// Côté panneau : parle au service worker (commandes) et lit la base IndexedDB (données).
+// Panel side: talks to the service worker (commands) and reads the IndexedDB database (data).
 import * as db from '../../background/traffic/db.js';
 import { bgCommand } from '../../core/bg.js';
 
 export const command = (type, payload = {}) => bgCommand(type, payload);
 
-/** Dernière session (active ou terminée) et ses requêtes. */
+/** Last session (active or finished) and its requests. */
 export async function loadLatest() {
   const sessions = (await db.getAll('sessions')).sort((a, b) => b.startedAt - a.startedAt);
   const session = sessions[0] || null;
@@ -22,7 +22,7 @@ export async function loadFrames(recId) {
   return (await db.getAllByIndex('frames', 'byRequest', recId)).sort((a, b) => a.n - b.n);
 }
 
-/** Corps de toutes les requêtes données, par lots (pour les exports). */
+/** Bodies of all the given requests, in batches (for exports). */
 export async function loadBodiesFor(recs) {
   const map = new Map();
   for (let i = 0; i < recs.length; i += 200) {

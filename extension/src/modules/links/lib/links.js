@@ -1,4 +1,4 @@
-// Liens : collecte (fonction autonome), vérification par lots et arborescence (fonctions pures).
+// Links: collection (self-contained function), batch checking and tree (pure functions).
 
 export function collectLinks() {
   const host = location.hostname.replace(/^www\./, '');
@@ -27,7 +27,7 @@ export function collectLinks() {
   return { url: location.href, links: [...map.values()] };
 }
 
-/** Vérifie des URL avec une concurrence limitée. onProgress(done, total, result). */
+/** Checks URLs with limited concurrency. onProgress(done, total, result). */
 export async function checkLinks(urls, { fetchImpl = globalThis.fetch, concurrency = 6, timeoutMs = 10000, onProgress = () => {}, signal } = {}) {
   const results = new Map();
   let i = 0, done = 0;
@@ -44,7 +44,7 @@ export async function checkLinks(urls, { fetchImpl = globalThis.fetch, concurren
       if (r.status === 405 || r.status === 403 || r.status === 501 || r.status === 400) r = await attempt('GET');
       return { url, status: r.status, ok: r.ok, final: r.url && r.url !== url ? r.url : '', redirected: !!r.redirected, ms: Date.now() - t0 };
     } catch (e) {
-      return { url, status: 0, ok: false, error: e && e.name === 'AbortError' ? 'délai dépassé' : 'inaccessible (réseau, DNS ou CORS)', ms: Date.now() - t0 };
+      return { url, status: 0, ok: false, error: e && e.name === 'AbortError' ? 'timed out' : 'unreachable (network, DNS or CORS)', ms: Date.now() - t0 };
     }
   };
   const worker = async () => {
@@ -62,7 +62,7 @@ export async function checkLinks(urls, { fetchImpl = globalThis.fetch, concurren
 
 export const statusClass = (r) => (!r ? 'pending' : r.status === 0 ? 'err' : r.status >= 400 ? 'bad' : r.redirected ? 'redir' : 'ok');
 
-/** Arborescence des liens internes : { name, children: Map, count, url }. */
+/** Tree of the internal links: { name, children: Map, count, url }. */
 export function linkTree(urls) {
   const root = { name: '/', children: new Map(), count: 0 };
   for (const u of urls) {

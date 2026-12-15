@@ -1,14 +1,14 @@
-// Lecture des flux vidéo : HLS (.m3u8) et DASH (.mpd). Fonctions pures, même résultat pour les deux :
-//   { type, duration, live, locked, videos: [piste], audios: [piste] }
-//   piste : { id, width, height, fps, bandwidth, codecs, lang, name, muxed, load() -> segments | segments }
-//   segment : { url, range?: [début, fin], dur, start, group, init?: { url, range }, pto }
-// locked : raison pour laquelle le flux est protégé ('' sinon). Un flux protégé n'est jamais téléchargé.
+// Reading video streams: HLS (.m3u8) and DASH (.mpd). Pure functions, same result for both:
+//   { type, duration, live, locked, videos: [track], audios: [track] }
+//   track: { id, width, height, fps, bandwidth, codecs, lang, name, muxed, load() -> segments | segments }
+//   segment: { url, range?: [start, end], dur, start, group, init?: { url, range }, pto }
+// locked: reason why the stream is protected ('' otherwise). A protected stream is never downloaded.
 
 const abs = (u, base) => new URL(u, base).href;
 const attrs = (s) => Object.fromEntries([...s.matchAll(/([A-Z0-9-]+)=("[^"]*"|[^,]*)/g)].map(([, k, v]) => [k, v.replace(/^"|"$/g, '')]));
 export const isHls = (t) => /^﻿?\s*#EXTM3U/.test(t);
 export const isDash = (t) => /<MPD[\s>]/.test(String(t).slice(0, 3000));
-const LOCK = 'Vidéo protégée par un verrou numérique (DRM) ou chiffrée : elle ne peut pas être téléchargée.';
+const LOCK = 'Video protected by a digital lock (DRM) or encrypted: it cannot be downloaded.';
 
 // ---------- HLS ----------
 const lines = (t) => t.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -27,12 +27,12 @@ export function parseMaster(text, base) {
     else if (!l.startsWith('#') && next) {
       const [w, h] = (next.RESOLUTION || '').split('x').map(Number), codecs = next.CODECS || '';
       const v = { id: abs(l, base), url: abs(l, base), width: w || 0, height: h || 0, fps: Math.round(+next['FRAME-RATE'] || 0), bandwidth: +(next['AVERAGE-BANDWIDTH'] || next.BANDWIDTH) || 0, codecs, audio: next.AUDIO || '' };
-      // Variante « son seul » : seulement des codecs audio.
-      if (codecs && !/avc|hvc|hev|dvh|av01|vp0?9/i.test(codecs) && !h) audios.push({ ...v, name: 'Son', lang: '' }); else videos.push(v);
+      // "Sound only" variant: audio codecs only.
+      if (codecs && !/avc|hvc|hev|dvh|av01|vp0?9/i.test(codecs) && !h) audios.push({ ...v, name: 'Sound', lang: '' }); else videos.push(v);
       next = null;
     }
   }
-  // Une même qualité est parfois répétée (serveur de secours, autre groupe audio) : on garde la première.
+  // The same quality is sometimes repeated (backup server, other audio group): keep the first.
   const seen = new Set();
   const uniq = videos.filter((v) => { const k = [v.height, v.fps, v.bandwidth, v.codecs].join(); return seen.has(k) ? false : seen.add(k); });
   return { type: 'hls', videos: uniq, audios, groups, locked };
@@ -68,9 +68,9 @@ function fill(tpl, v) {
   return tpl.replace(/\$(RepresentationID|Number|Time|Bandwidth)?(?:%0(\d+)d)?\$/g, (m, k, w) => (k ? String(v[k] ?? '').padStart(+w || 0, '0') : '$'));
 }
 
-/** Segments d'une représentation. chain : éléments du plus précis au plus général (Representation, AdaptationSet, Period). */
+/** Segments of a representation. chain: elements from the most specific to the most general (Representation, AdaptationSet, Period). */
 function dashSegments(chain, base, { id, bandwidth, length, start, group }) {
-  // Attributs hérités : ceux du niveau le plus précis l'emportent.
+  // Inherited attributes: those of the most specific level win.
   const merged = (name) => { const l = chain.map((e) => kid(e, name)).filter(Boolean); return l.length ? { get: (a) => { const e = l.find((x) => x.hasAttribute(a)); return e ? e.getAttribute(a) : null; }, child: (n) => { const e = l.find((x) => kid(x, n)); return e ? kid(e, n) : null; }, kids: (n) => { const e = l.find((x) => kid(x, n)); return e ? kids(e, n) : []; } } : null; };
   const rng = (s) => { const m = /^(\d+)-(\d+)$/.exec(s || ''); return m ? [+m[1], +m[2]] : null; };
   const t = merged('SegmentTemplate'), list = merged('SegmentList'), src = t || list;
@@ -87,7 +87,7 @@ function dashSegments(chain, base, { id, bandwidth, length, start, group }) {
         if (x.hasAttribute('t')) time = num(x, 't');
         const dd = num(x, 'd');
         let r = num(x, 'r');
-        // r = -1 : répété jusqu'à l'entrée suivante, ou jusqu'à la fin.
+        // r = -1: repeated until the next entry, or until the end.
         if (r < 0) { const end = s[i + 1] && s[i + 1].hasAttribute('t') ? num(s[i + 1], 't') : (length + pto) * scale; r = Math.max(0, Math.ceil((end - time) / dd) - 1); }
         for (let k = 0; k <= r; k++) { times.push([time, dd]); time += dd; }
       });
@@ -96,14 +96,14 @@ function dashSegments(chain, base, { id, bandwidth, length, start, group }) {
     if (t) return times.map(([time], i) => mk(abs(fill(t.get('media'), { ...v, Number: first + i, Time: time }), base), null, i));
     return list.kids('SegmentURL').map((u, i) => mk(abs(u.getAttribute('media') || '', base), rng(u.getAttribute('mediaRange')), i));
   }
-  // Un seul fichier par qualité : il sera lu par tranches.
+  // A single file per quality: it will be read in ranges.
   const sb = merged('SegmentBase');
   return [{ url: base, range: null, whole: true, dur: length, start, group, init: null, pto: sb ? (+sb.get('presentationTimeOffset') || 0) / (+sb.get('timescale') || 1) : 0 }];
 }
 
 export function parseMpd(text, url, Parser = globalThis.DOMParser) {
   const doc = new Parser().parseFromString(text, 'application/xml'), mpd = doc.documentElement;
-  if (!mpd || mpd.localName !== 'MPD') throw new Error('Ce flux DASH est illisible.');
+  if (!mpd || mpd.localName !== 'MPD') throw new Error('This DASH stream is unreadable.');
   const baseOf = (el, b) => { const x = kid(el, 'BaseURL'); return x ? abs(x.textContent.trim(), b) : b; };
   const live = mpd.getAttribute('type') === 'dynamic', root = baseOf(mpd, url);
   const total = isoDur(mpd.getAttribute('mediaPresentationDuration'));
@@ -119,11 +119,11 @@ export function parseMpd(text, url, Parser = globalThis.DOMParser) {
         const mime = get('mimeType'), codecs = get('codecs'), kind = /^video/.test(mime) || get('contentType') === 'video' || num(r, 'width') ? 'video' : /^audio/.test(mime) || get('contentType') === 'audio' ? 'audio' : '';
         if (!kind) continue;
         if (kid(set, 'ContentProtection') || kid(r, 'ContentProtection')) locked = LOCK;
-        // Images de prévisualisation (trick mode) : pas une vraie qualité.
+        // Preview images (trick mode): not a real quality.
         if (kids(set, 'EssentialProperty').some((e) => /trickmode/.test(e.getAttribute('schemeIdUri') || ''))) continue;
         const id = r.getAttribute('id') || '', bandwidth = num(r, 'bandwidth'), [fa, fb] = get('frameRate').split('/').map(Number);
         const info = { kind, mime, codecs, bandwidth, width: +get('width') || 0, height: +get('height') || 0, fps: Math.round(fa / (fb || 1)) || 0, lang: set.getAttribute('lang') || '', name: (kid(set, 'Label') || {}).textContent || '', role: (kid(set, 'Role') && kid(set, 'Role').getAttribute('value')) || '' };
-        // D'une période à l'autre, la même qualité se retrouve par ses caractéristiques.
+        // From one period to the next, the same quality is found by its characteristics.
         const key = [kind, info.height, info.lang, info.role, id].join('|'), loose = [...tracks.values()].find((x) => x.last < i && x.kind === kind && x.height === info.height && x.lang === info.lang && x.codecs.split('.')[0] === codecs.split('.')[0]);
         const segs = dashSegments([r, set, p], baseOf(r, sb), { id, bandwidth, length, start: starts[i], group: i });
         const tr = (tracks.get(key) && tracks.get(key).last < i ? tracks.get(key) : null) || loose;
@@ -135,17 +135,17 @@ export function parseMpd(text, url, Parser = globalThis.DOMParser) {
   return { type: 'dash', duration: total || at, live, locked, videos: all.filter((t) => t.kind === 'video'), audios: all.filter((t) => t.kind === 'audio') };
 }
 
-// ---------- Choix proposés ----------
+// ---------- Choices offered ----------
 const mp4ish = (t) => !/webm/i.test(t.mime || '') && !/vp0?8/i.test(t.codecs || '');
-/** Qualités de la meilleure à la moins bonne, une par définition. H.264 d'abord : lisible partout. */
+/** Qualities from best to worst, one per definition. H.264 first: plays everywhere. */
 export function qualities(videos) {
   const best = new Map();
   const rank = (v) => (mp4ish(v) ? 4 : 0) + (/avc/i.test(v.codecs) || !v.codecs ? 2 : /hvc|hev/i.test(v.codecs) ? 1 : 0) - (/(^|,\s*)[ae]c-3/i.test(v.codecs) ? 1.5 : 0);
   for (const v of videos) { const k = (v.height || v.bandwidth) + '|' + (v.fps > 31 ? 1 : 0), b = best.get(k); if (!b || rank(v) > rank(b) || (rank(v) === rank(b) && v.bandwidth > b.bandwidth)) best.set(k, v); }
   return [...best.values()].sort((a, b) => b.height - a.height || b.fps - a.fps || b.bandwidth - a.bandwidth);
 }
-export const qualityLabel = (v) => (v.height ? v.height + 'p' + (v.fps > 31 ? ' ' + v.fps + ' i/s' : '') : v.bandwidth ? Math.round(v.bandwidth / 1000) + ' kbit/s' : 'Qualité unique');
-/** Meilleure piste son par langue, AAC d'abord. */
+export const qualityLabel = (v) => (v.height ? v.height + 'p' + (v.fps > 31 ? ' ' + v.fps + ' i/s' : '') : v.bandwidth ? Math.round(v.bandwidth / 1000) + ' kbit/s' : 'Single quality');
+/** Best sound track per language, AAC first. */
 export function languages(audios) {
   const best = new Map();
   const rank = (a) => (mp4ish(a) ? 4 : 0) + (/mp4a/i.test(a.codecs || '') || !a.codecs ? 2 : 0) + (a.main ? 1 : 0);

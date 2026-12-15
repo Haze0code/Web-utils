@@ -1,8 +1,8 @@
-// Synthèse : points d'attention, liste de contrôle et fiche texte (Markdown).
+// Summary: points of attention, checklist and text profile (Markdown).
 import { formatSiren, formatSiret, parseTvaFr } from './legal.js';
 import { CATEGORIES } from '../../tech/lib/techs.js';
 
-/** Fusionne les infos légales de plusieurs pages (la première valeur trouvée gagne, avec sa source). */
+/** Merges the legal information of several pages (the first value found wins, with its source). */
 export function mergeLegal(perPage) {
   const out = { siren: '', siret: '', tva: '', rcs: '', capital: '', forme: '', publisher: '', host: '', invalid: [], sources: {} };
   for (const { url, legal } of perPage) {
@@ -34,82 +34,82 @@ export function mergeContacts(perPage) {
 
 const days = (s) => Math.floor((Date.parse(s) - Date.now()) / 86400000);
 
-/** Points d'attention : constats factuels à vérifier, pas des conclusions juridiques. */
+/** Points of attention: factual findings to check, not legal conclusions. */
 export function buildFindings(a) {
   const f = [];
   const add = (area, text) => f.push({ area, text });
-  if (a.page && !a.page.meta.https) add('Site', 'La page est servie en HTTP, sans chiffrement.');
+  if (a.page && !a.page.meta.https) add('Site', 'The page is served over HTTP, without encryption.');
   const l = a.legal;
   if (l) {
-    if (l.invalid.length) add('Légal', 'Numéro(s) invalide(s) affiché(s) sur le site : ' + l.invalid.join(', ') + '.');
-    if (l.tva && l.siren && parseTvaFr(l.tva).siren !== l.siren) add('Légal', 'Le numéro de TVA ne correspond pas au SIREN affiché.');
-    if (l.siret && l.siren && !l.siret.startsWith(l.siren)) add('Légal', 'Le SIRET ne correspond pas au SIREN affiché.');
+    if (l.invalid.length) add('Legal', 'Invalid number(s) shown on the site: ' + l.invalid.join(', ') + '.');
+    if (l.tva && l.siren && parseTvaFr(l.tva).siren !== l.siren) add('Legal', 'The VAT number does not match the SIREN shown.');
+    if (l.siret && l.siren && !l.siret.startsWith(l.siren)) add('Legal', 'The SIRET does not match the SIREN shown.');
   }
-  if (a.links && !a.links.legal.length && !(l && l.siren)) add('Légal', 'Aucune page de mentions légales repérée et aucun SIREN trouvé sur le site.');
-  if (a.links && !a.links.privacy.length) add('Données', 'Aucune page de politique de confidentialité repérée.');
+  if (a.links && !a.links.legal.length && !(l && l.siren)) add('Legal', 'No legal notice page found and no SIREN found on the site.');
+  if (a.links && !a.links.privacy.length) add('Data', 'No privacy policy page found.');
   if (a.tech) {
-    if (a.tech.trackers > 0 && !a.tech.consent.length) add('Données', `${a.tech.trackers} traceur(s) détecté(s) mais aucun outil de consentement reconnu (à vérifier : certains sites utilisent une solution maison).`);
-    if (a.tech.security && a.tech.security.headersOk && a.tech.security.present < 3) add('Sécurité', `Seulement ${a.tech.security.present} en-tête(s) de sécurité sur ${a.tech.security.total} (page d'accueil).`);
+    if (a.tech.trackers > 0 && !a.tech.consent.length) add('Data', `${a.tech.trackers} tracker(s) detected but no known consent tool (to check: some sites use a custom solution).`);
+    if (a.tech.security && a.tech.security.headersOk && a.tech.security.present < 3) add('Security', `Only ${a.tech.security.present} security header(s) out of ${a.tech.security.total} (home page).`);
   }
   const r = a.registry;
   if (r && !r.notFound) {
-    if (!r.active) add('Entreprise', 'Le registre indique une entreprise cessée' + (r.closed ? ' le ' + r.closed : '') + '.');
-    if (r.created && Date.now() - Date.parse(r.created) < 365 * 86400000) add('Entreprise', 'Entreprise créée il y a moins d\'un an (' + r.created + ').');
+    if (!r.active) add('Company', 'The registry lists the company as closed' + (r.closed ? ' on ' + r.closed : '') + '.');
+    if (r.created && Date.now() - Date.parse(r.created) < 365 * 86400000) add('Company', 'Company created less than a year ago (' + r.created + ').');
   }
   const n = a.network;
   if (n) {
     const rd = n.rdap;
-    if (rd && !rd.notFound && rd.daysToExpiry != null && rd.daysToExpiry < 30) add('Domaine', rd.daysToExpiry < 0 ? 'Le nom de domaine semble expiré.' : `Le nom de domaine expire dans ${rd.daysToExpiry} jours.`);
+    if (rd && !rd.notFound && rd.daysToExpiry != null && rd.daysToExpiry < 30) add('Domain', rd.daysToExpiry < 0 ? 'The domain name appears to have expired.' : `The domain name expires in ${rd.daysToExpiry} days.`);
     if (n.email && n.email.receivesMail) {
-      if (!n.email.spf.present) add('Domaine', 'Le domaine reçoit du courrier mais n\'a pas de SPF.');
-      if (!n.email.dmarc.present) add('Domaine', 'Pas de DMARC : l\'usurpation d\'adresse n\'est pas bloquée.');
+      if (!n.email.spf.present) add('Domain', 'The domain receives mail but has no SPF.');
+      if (!n.email.dmarc.present) add('Domain', 'No DMARC: address spoofing is not blocked.');
     }
-    if (n.ct && n.ct.active.length && Math.min(...n.ct.active.map((c) => c.daysLeft)) < 14) add('Domaine', 'Un certificat expire dans moins de 14 jours.');
+    if (n.ct && n.ct.active.length && Math.min(...n.ct.active.map((c) => c.daysLeft)) < 14) add('Domain', 'A certificate expires in less than 14 days.');
   }
   return f;
 }
 
-/** Liste de contrôle : présence d'éléments attendus (le texte dit toujours « Présent » ou « Absent », jamais la couleur seule). */
+/** Checklist: presence of expected elements (the text always says "Present" or "Missing", never color alone). */
 export function buildChecklist(a) {
   const l = a.legal || {};
   const c = a.contacts || { emails: [], phones: [], addresses: [] };
   const links = a.links || {};
   const row = (label, present, detail = '') => ({ label, present: !!present, detail });
   return [
-    row('Mentions légales', (links.legal || []).length > 0 || l.siren, (links.legal || [])[0] ? links.legal[0].url : ''),
-    row('Numéro SIREN valide', l.siren, l.siren ? formatSiren(l.siren) : ''),
-    row('Numéro de TVA valide', l.tva, l.tva),
-    row('Politique de confidentialité', (links.privacy || []).length > 0),
-    row('Conditions générales (CGV / CGU)', (links.terms || []).length > 0),
-    row('Moyen de contact (e-mail ou téléphone)', c.emails.length || c.phones.length),
-    row('Adresse postale', c.addresses.length, c.addresses[0] || ''),
-    row('Page de contact', (links.contact || []).length > 0),
-    row('Outil de consentement aux cookies', a.tech && a.tech.consent.length, a.tech ? a.tech.consent.join(', ') : ''),
+    row('Legal notice', (links.legal || []).length > 0 || l.siren, (links.legal || [])[0] ? links.legal[0].url : ''),
+    row('Valid SIREN number', l.siren, l.siren ? formatSiren(l.siren) : ''),
+    row('Valid VAT number', l.tva, l.tva),
+    row('Privacy policy', (links.privacy || []).length > 0),
+    row('Terms and conditions', (links.terms || []).length > 0),
+    row('Contact method (email or phone)', c.emails.length || c.phones.length),
+    row('Postal address', c.addresses.length, c.addresses[0] || ''),
+    row('Contact page', (links.contact || []).length > 0),
+    row('Cookie consent tool', a.tech && a.tech.consent.length, a.tech ? a.tech.consent.join(', ') : ''),
   ];
 }
 
-const line = (k, v) => (v ? `- **${k}** : ${v}\n` : '');
+const line = (k, v) => (v ? `- **${k}**: ${v}\n` : '');
 
 export function toMarkdown(a) {
   const m = a.page ? a.page.meta : {};
   const l = a.legal || {};
   const r = a.registry && !a.registry.notFound ? a.registry : null;
   const c = a.contacts || { emails: [], phones: [], addresses: [], socials: [] };
-  let md = `# Fiche : ${(a.org && (a.org.legalName || a.org.name)) || (r && r.name) || m.siteName || a.host}\n\n_Analyse du ${new Date(a.at).toLocaleString('fr-FR')} · ${a.url}_\n\n`;
-  md += '## Identité\n' + line('Site', a.host) + line('Titre', m.title) + line('Description', m.description) + line('Langue', m.lang);
-  md += '\n## Informations légales (affichées sur le site)\n' + line('SIREN', l.siren && formatSiren(l.siren)) + line('SIRET', l.siret && formatSiret(l.siret)) + line('TVA', l.tva) + line('RCS', l.rcs) + line('Capital', l.capital) + line('Forme', l.forme) + line('Directeur de la publication', l.publisher) + line('Hébergeur', l.host);
+  let md = `# Profile: ${(a.org && (a.org.legalName || a.org.name)) || (r && r.name) || m.siteName || a.host}\n\n_Analyzed on ${new Date(a.at).toLocaleString('en-GB')} · ${a.url}_\n\n`;
+  md += '## Identity\n' + line('Site', a.host) + line('Title', m.title) + line('Description', m.description) + line('Language', m.lang);
+  md += '\n## Legal information (shown on the site)\n' + line('SIREN', l.siren && formatSiren(l.siren)) + line('SIRET', l.siret && formatSiret(l.siret)) + line('VAT', l.tva) + line('RCS', l.rcs) + line('Capital', l.capital) + line('Legal form', l.forme) + line('Publication director', l.publisher) + line('Hosting provider', l.host);
   if (r) {
-    md += '\n## Registre officiel\n' + line('Dénomination', r.name) + line('Forme juridique', r.forme) + line('Activité (NAF)', r.naf) + line('Création', r.created) + line('État', r.active ? 'Active' : 'Cessée') + line('Effectif', r.effectif) + line('Catégorie', r.category) + line('Siège', r.siege.address) + line('Dirigeants', r.directors.map((d) => `${d.name} (${d.role})`).join(' ; ')) + line('Chiffre d\'affaires', r.revenue && `${new Intl.NumberFormat('fr-FR').format(r.revenue.ca)} € (${r.revenue.year})`) + line('Source', r.url);
+    md += '\n## Official registry\n' + line('Legal name', r.name) + line('Legal form', r.forme) + line('Activity (NAF)', r.naf) + line('Created', r.created) + line('Status', r.active ? 'Active' : 'Closed') + line('Workforce', r.effectif) + line('Category', r.category) + line('Head office', r.siege.address) + line('Directors', r.directors.map((d) => `${d.name} (${d.role})`).join('; ')) + line('Revenue', r.revenue && `${new Intl.NumberFormat('en-GB').format(r.revenue.ca)} € (${r.revenue.year})`) + line('Source', r.url);
   }
-  md += '\n## Contacts\n' + line('E-mails', c.emails.map((e) => e.email).join(', ')) + line('Téléphones', c.phones.map((p) => p.phone).join(', ')) + line('Adresses', c.addresses.join(' ; ')) + c.socials.map((s) => `- **${s.network}** : ${s.url}\n`).join('');
+  md += '\n## Contacts\n' + line('Emails', c.emails.map((e) => e.email).join(', ')) + line('Phone numbers', c.phones.map((p) => p.phone).join(', ')) + line('Addresses', c.addresses.join('; ')) + c.socials.map((s) => `- **${s.network}**: ${s.url}\n`).join('');
   if (a.tech) {
-    md += '\n## Technique\n';
+    md += '\n## Technical\n';
     const by = new Map();
     for (const t of a.tech.results.filter((x) => !x.implied)) by.set(t.category, [...(by.get(t.category) || []), t.name + (t.version ? ' ' + t.version : '')]);
     for (const [cat, names] of by) md += line(CATEGORIES[cat], names.join(', '));
   }
   const f = buildFindings(a);
-  if (f.length) md += '\n## Points d\'attention\n' + f.map((x) => `- ${x.area} : ${x.text}\n`).join('');
-  md += '\n_Constats automatiques tirés d\'indices publics ; ils sont à vérifier et ne constituent pas un avis juridique._\n';
+  if (f.length) md += '\n## Points to watch\n' + f.map((x) => `- ${x.area}: ${x.text}\n`).join('');
+  md += '\n_Automatic findings drawn from public clues; they need checking and are not legal advice._\n';
   return md;
 }

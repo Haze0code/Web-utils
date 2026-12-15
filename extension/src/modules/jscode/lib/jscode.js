@@ -1,6 +1,6 @@
-// Code JavaScript d'un site : outillage de construction, bibliothèques embarquées, source maps. Fonctions pures.
+// JavaScript code of a site: build tooling, bundled libraries, source maps. Pure functions.
 
-/** Injecté : scripts et feuilles de style de la page, avec les tailles connues du navigateur. */
+/** Injected: scripts and stylesheets of the page, with the sizes known to the browser. */
 export function collectScripts() {
   const sizes = {};
   for (const e of performance.getEntriesByType('resource')) sizes[e.name] = { transfer: e.transferSize, decoded: e.decodedBodySize };
@@ -21,7 +21,7 @@ const BUNDLERS = [
   [/__esbuild|esbuild/, 'esbuild'],
 ];
 
-/** Bannières de licence et motifs de bibliothèques courantes, avec version quand elle est écrite. */
+/** License banners and patterns of common libraries, with the version when it is written. */
 const LIBS = [
   [/\/\*[!*]?\s*@?(?:license\s+)?([A-Za-z][\w.\- ]{1,40}?)\s+v?(\d+\.\d+\.\d+[\w.-]*)/g, null],
   [/react-dom\.production\.min\.js|"react-dom"|ReactDOM/, 'React DOM'],
@@ -62,27 +62,27 @@ export function analyzeBundle(text, url = '') {
   return { url, size: t.length, lines: lines.length, minified: avg > 300, bundlers, libs: [...libs.entries()].map(([name, version]) => ({ name, version })), mapRef: map };
 }
 
-/** Adresse de la source map : en-tête SourceMap / X-SourceMap, commentaire, ou fichier .map voisin (deviné). */
+/** Address of the source map: SourceMap / X-SourceMap header, comment, or neighboring .map file (guessed). */
 export function mapUrlFor(scriptUrl, info, headers = {}) {
   const hd = headers['sourcemap'] || headers['x-sourcemap'];
   const ref = hd || info.mapRef;
   if (ref && ref.startsWith('data:')) return { url: ref, inline: true };
-  if (ref) { try { return { url: new URL(ref, scriptUrl).href, declared: true }; } catch { /* référence invalide */ } }
+  if (ref) { try { return { url: new URL(ref, scriptUrl).href, declared: true }; } catch { /* invalid reference */ } }
   return { url: scriptUrl.replace(/(\?.*)?$/, '.map$1'), guessed: true };
 }
 
-/** Décode une source map (JSON ou data: base64). */
+/** Decodes a source map (JSON or data: base64). */
 export function readMap(text) {
   let t = String(text || '').trim();
   if (t.startsWith('data:')) { const b = t.split(',')[1] || ''; t = /;base64/.test(t.split(',')[0]) ? new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))) : decodeURIComponent(b); }
   if (t.startsWith(')]}')) t = t.slice(t.indexOf('\n') + 1);
   const m = JSON.parse(t);
-  if (!m || (!Array.isArray(m.sources) && !Array.isArray(m.sections))) throw new Error('pas une source map');
+  if (!m || (!Array.isArray(m.sources) && !Array.isArray(m.sections))) throw new Error('not a source map');
   return m;
 }
 
-/** Chemin lisible d'une source (webpack:///./src/x.js -> src/x.js). */
-export const cleanPath = (p) => String(p || '').replace(/^webpack:\/\/[^/]*\//, '').replace(/^\w+:\/\/\/?/, '').replace(/^(\.\.?\/)+/, '').replace(/\?[\w=&]*$/, '') || '(sans nom)';
+/** Readable path of a source (webpack:///./src/x.js -> src/x.js). */
+export const cleanPath = (p) => String(p || '').replace(/^webpack:\/\/[^/]*\//, '').replace(/^\w+:\/\/\/?/, '').replace(/^(\.\.?\/)+/, '').replace(/\?[\w=&]*$/, '') || '(unnamed)';
 
 export function mapFiles(map) {
   const maps = map.sections ? map.sections.map((s) => s.map).filter(Boolean) : [map];
@@ -94,7 +94,7 @@ export function mapFiles(map) {
   return { files: out, own, packages: Object.entries(packages).sort((a, b) => b[1] - a[1]), withContent: out.filter((f) => f.content != null).length };
 }
 
-/** Arbre de dossiers pour l'affichage : [{ name, path, children, file }]. */
+/** Folder tree for display: [{ name, path, children, file }]. */
 export function fileTree(files) {
   const root = { name: '', children: new Map() };
   for (const f of files) {

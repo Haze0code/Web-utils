@@ -1,4 +1,4 @@
-// File d'écriture : regroupe les mises à jour par id (la dernière gagne) et les écrit par lots.
+// Write queue: groups updates by id (the last one wins) and writes them in batches.
 import { putMany, trimSession } from './db.js';
 
 export class TrafficStore {
@@ -35,7 +35,7 @@ export class TrafficStore {
     }, this.flushMs);
   }
 
-  /** Écrit tout ce qui est en attente. Les appels concurrents s'enchaînent. */
+  /** Writes everything pending. Concurrent calls are chained. */
   flush() {
     clearTimeout(this.timer);
     this.timer = null;
@@ -54,7 +54,7 @@ export class TrafficStore {
     return this.flushing;
   }
 
-  /** Abandonne ce qui n'est pas encore écrit (utilisé par « Effacer »). */
+  /** Drops what is not written yet (used by "Clear"). */
   discard() {
     clearTimeout(this.timer);
     this.timer = null;

@@ -1,5 +1,5 @@
-// Trafic simulé d'une boutique en ligne : REST paginé, chemins à identifiants, GraphQL, JWT, cookies, appel tiers.
-// Utilisé par tests/api.mjs (Node) et par le banc d'essai (injecté dans IndexedDB).
+// Simulated traffic of an online store: paginated REST, paths with identifiers, GraphQL, JWT, cookies, third-party call.
+// Used by tests/api.mjs (Node) and by the test bench (injected into IndexedDB).
 const b64 = (o) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export function fixture() {
   const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u1', iss: 'https://auth.shop.example.com', aud: 'shop-api', scope: 'read write', exp: Math.floor(Date.now() / 1000) + 3600 })}.c2lnbmF0dXJl`;

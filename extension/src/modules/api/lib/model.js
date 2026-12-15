@@ -1,5 +1,5 @@
-// Modèle d'API déduit du trafic capturé : endpoints, paramètres, schémas de requête et de réponse,
-// pagination, protocole (REST, GraphQL, JSON-RPC, tRPC, SOAP…), limites de débit, mise en cache.
+// API model deduced from captured traffic: endpoints, parameters, request and response schemas,
+// pagination, protocol (REST, GraphQL, JSON-RPC, tRPC, SOAP…), rate limits, caching.
 import { isApiCall, isThirdParty } from '../../traffic/lib/analysis.js';
 import { addSample, finalize, newNode } from './infer.js';
 import { templatePaths, pathParams } from './paths.js';
@@ -20,7 +20,7 @@ const tryJson = (t) => {
     return undefined;
   }
 };
-const statusClass = (s) => (s == null ? 'échec' : s >= 500 ? '5xx' : s >= 400 ? '4xx' : s >= 300 ? '3xx' : '2xx');
+const statusClass = (s) => (s == null ? 'failed' : s >= 500 ? '5xx' : s >= 400 ? '4xx' : s >= 300 ? '3xx' : '2xx');
 
 function protocolOf(rec, req, res) {
   const ct = (lower(rec.requestHeaders)['content-type'] || '').toLowerCase();
@@ -37,8 +37,8 @@ function protocolOf(rec, req, res) {
 }
 
 /**
- * recs : enregistrements du trafic ; bodies : Map id -> { request?, response? } ({ text }).
- * opts : { thirdParty: false } pour inclure les appels tiers.
+ * recs: traffic records; bodies: Map id -> { request?, response? } ({ text }).
+ * opts: { thirdParty: false } to include third-party calls.
  */
 export function buildModel(recs, bodies = new Map(), opts = {}) {
   const api = recs.filter((r) => isApiCall(r) || r.resourceType === 'WebSocket').filter((r) => opts.thirdParty || !isThirdParty(r));
@@ -47,7 +47,7 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
     try {
       paths.push(new URL(r.url).pathname);
     } catch {
-      /* URL illisible */
+      /* Unreadable URL */
     }
   }
   const tpl = templatePaths(paths);
@@ -67,7 +67,7 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
     const resText = b.response && b.response.text;
     const protocol = protocolOf(r, reqText, resText);
 
-    // GraphQL : une même URL sert plusieurs opérations
+    // GraphQL: a single URL serves several operations
     let ops = [];
     if (protocol === 'graphql' || (reqText && /"query"\s*:/.test(reqText))) ops = reqText ? operationsFromBody(reqText) : operationsFromUrl(r.url);
     if (!ops.length && r.method === 'GET') ops = operationsFromUrl(r.url);
@@ -111,14 +111,14 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
     e.count++;
     e.first = Math.min(e.first, r.startedAt);
     e.last = Math.max(e.last, r.startedAt);
-    const st = r.failureText ? 'échec' : String(r.status ?? '…');
+    const st = r.failureText ? 'failed' : String(r.status ?? '…');
     e.statuses.set(st, (e.statuses.get(st) || 0) + 1);
     if (r.durationMs != null) (e.totalMs += r.durationMs), e.timed++;
     e.bytes += r.encodedLength || 0;
     if (!e.sampleIds[statusClass(r.status)]) e.sampleIds[statusClass(r.status)] = r.id;
     if (!e.sampleIds.any) e.sampleIds.any = r.id;
 
-    // Paramètres de requête et de chemin
+    // Query and path parameters
     const seen = new Set();
     for (const [k, v] of u.searchParams) {
       if (seen.has(k)) continue;
@@ -134,10 +134,10 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
       if (p.values.size < 6) p.values.add(v);
     }
 
-    // En-têtes personnalisés envoyés
+    // Custom headers sent
     for (const [k] of Object.entries(lower(r.requestHeaders))) if (!NOISE_HEADERS.test(k)) e.requestHeaders.set(k, (e.requestHeaders.get(k) || 0) + 1);
 
-    // En-têtes de réponse utiles
+    // Useful response headers
     const rh = lower(r.responseHeaders);
     for (const [k, v] of Object.entries(rh)) if (/^(x-)?rate-?limit|^retry-after|^x-ratelimit|^ratelimit/.test(k)) e.responseHeaders.rateLimit.set(k, v);
     if (rh['cache-control']) e.responseHeaders.cache = rh['cache-control'];
@@ -147,7 +147,7 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
     if (rh.server) e.responseHeaders.server = rh.server;
     if (r.mimeType) e.responseHeaders.contentType = r.mimeType;
 
-    // Corps de requête
+    // Request bodies
     const rct = (lower(r.requestHeaders)['content-type'] || '').toLowerCase();
     if (reqText) {
       e.reqType = rct.split(';')[0] || e.reqType;
@@ -166,7 +166,7 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
       }
     }
 
-    // Corps de réponse, par classe de statut
+    // Response bodies, by status class
     if (resText && !(b.response && b.response.truncated && resText.length > 400000)) {
       const j = tryJson(resText);
       const cls = statusClass(r.status);
@@ -180,7 +180,7 @@ export function buildModel(recs, bodies = new Map(), opts = {}) {
 
     // GraphQL
     for (const op of ops) {
-      const label = `${op.type} ${op.name || '(anonyme)'}`;
+      const label = `${op.type} ${op.name || '(anonymous)'}`;
       e.graphql.add(label);
       let g = graphql.get(label + '@' + u.host);
       if (!g) graphql.set(label + '@' + u.host, (g = { ...op, label, host: u.host, endpoint: u.pathname, calls: 0, variableKeys: new Set(), sampleId: r.id }));
@@ -232,7 +232,7 @@ function finishEndpoint(e) {
   let pagination = null;
   if (pageParams.length || linkNext || fields.some((f) => /next|cursor|has_?more|total/i.test(f))) {
     const all = pageParams.join(' ') + ' ' + fields.join(' ');
-    const style = linkNext ? 'lien (en-tête Link)' : /cursor|after|before|token|starting_after|continuation/i.test(all) ? 'curseur' : /offset|skip|start/i.test(pageParams.join(' ')) ? 'décalage (offset)' : 'numéro de page';
+    const style = linkNext ? 'link (Link header)' : /cursor|after|before|token|starting_after|continuation/i.test(all) ? 'cursor' : /offset|skip|start/i.test(pageParams.join(' ')) ? 'offset' : 'page number';
     pagination = { style, params: pageParams, fields: [...new Set(fields)].slice(0, 8), link: linkNext };
   }
 
@@ -280,13 +280,13 @@ function guessParamType(values) {
   return 'string';
 }
 
-/** Rapproche l'API observée de la documentation trouvée : endpoints documentés / observés / non documentés. */
+/** Matches the observed API with the documentation found: documented / observed / undocumented endpoints. */
 export function compareWithSpec(model, specEndpoints) {
   const norm = (p) => p.replace(/\{[^}]+\}/g, '{}').replace(/\/+$/, '') || '/';
   const spec = new Map(specEndpoints.map((s) => [s.method.toUpperCase() + ' ' + norm(s.path), s]));
   const seen = new Map();
   for (const e of model.endpoints) {
-    // Les chemins observés peuvent être préfixés (/api/v1) : on compare aussi sur le suffixe.
+    // Observed paths may have a prefix (/api/v1): the suffix is compared too.
     const k = e.method + ' ' + norm(e.path);
     seen.set(k, e);
   }

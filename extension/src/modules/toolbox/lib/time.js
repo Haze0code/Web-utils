@@ -1,24 +1,24 @@
-// Conversion d'horodatages : secondes / millisecondes / micro / nanosecondes Unix, ISO 8601, dates lisibles.
+// Timestamp conversion: Unix seconds / milliseconds / micro / nanoseconds, ISO 8601, readable dates.
 export const ZONES = ['UTC', 'Europe/Paris', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo', 'Asia/Kolkata', 'Australia/Sydney'];
 
-/** Interprète la saisie : renvoie { date, unit } ou lève une erreur. */
+/** Interprets the input: returns { date, unit } or throws an error. */
 export function parseTime(input) {
   const s = String(input || '').trim();
-  if (!s) throw new Error('Saisis un horodatage ou une date.');
+  if (!s) throw new Error('Enter a timestamp or a date.');
   if (/^-?\d+(\.\d+)?$/.test(s)) {
     const n = Number(s);
     const digits = s.replace(/^-/, '').split('.')[0].length;
-    const [ms, unit] = digits <= 11 ? [n * 1000, 'secondes'] : digits <= 14 ? [n, 'millisecondes'] : digits <= 17 ? [n / 1000, 'microsecondes'] : [n / 1e6, 'nanosecondes'];
+    const [ms, unit] = digits <= 11 ? [n * 1000, 'seconds'] : digits <= 14 ? [n, 'milliseconds'] : digits <= 17 ? [n / 1000, 'microseconds'] : [n / 1e6, 'nanoseconds'];
     const date = new Date(ms);
-    if (Number.isNaN(date.getTime())) throw new Error('Horodatage hors limites.');
+    if (Number.isNaN(date.getTime())) throw new Error('Timestamp out of range.');
     return { date, unit };
   }
   const t = Date.parse(s);
-  if (Number.isNaN(t)) throw new Error('Format non reconnu. Exemples : 1700000000, 1700000000000, 2024-05-17T10:30:00Z, 17 May 2024 10:30.');
+  if (Number.isNaN(t)) throw new Error('Unrecognized format. Examples: 1700000000, 1700000000000, 2024-05-17T10:30:00Z, 17 May 2024 10:30.');
   return { date: new Date(t), unit: 'date' };
 }
 
-const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 export function relative(date, now = Date.now()) {
   const diff = (date.getTime() - now) / 1000;
   const units = [['year', 31557600], ['month', 2629800], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
@@ -26,7 +26,7 @@ export function relative(date, now = Date.now()) {
 }
 
 export function formatIn(date, zone) {
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: zone, dateStyle: 'full', timeStyle: 'long' }).format(date);
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, dateStyle: 'full', timeStyle: 'long' }).format(date);
 }
 
 export function isoWeek(date) {

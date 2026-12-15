@@ -1,11 +1,11 @@
-// Historique des scores par site (SEO, Sécurité, Performance, Accessibilité, RGPD), gardé localement.
+// Score history per site (SEO, Security, Performance, Accessibility, GDPR), kept locally.
 export const HISTORY_KEY = 'history:scores';
 const MAX_PER_SITE = 200;
-export const KINDS = { seo: 'SEO', security: 'Sécurité', perf: 'Performance', a11y: 'Accessibilité', gdpr: 'RGPD' };
+export const KINDS = { seo: 'SEO', security: 'Security', perf: 'Performance', a11y: 'Accessibility', gdpr: 'GDPR' };
 
 export function addEntry(all, host, entry, max = MAX_PER_SITE) {
   const list = (all[host] || []).concat(entry);
-  // Deux analyses du même type à moins d'une minute : on garde la dernière.
+  // Two analyses of the same type less than a minute apart: keep the last one.
   const prev = list[list.length - 2];
   if (prev && prev.kind === entry.kind && entry.at - prev.at < 60000) list.splice(list.length - 2, 1);
   all[host] = list.slice(-max);
@@ -20,7 +20,7 @@ export async function recordScore(url, kind, score, extra = {}) {
   await chrome.storage.local.set({ [HISTORY_KEY]: addEntry(all, host, { kind, score, at: Date.now(), path: new URL(url).pathname, ...extra }) });
 }
 
-/** Dernier score de chaque type, et l'évolution par rapport au précédent. */
+/** Last score of each type, and the change from the previous one. */
 export function latest(list) {
   const out = {};
   for (const k of Object.keys(KINDS)) {

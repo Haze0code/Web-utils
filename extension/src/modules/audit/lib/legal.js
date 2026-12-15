@@ -1,9 +1,9 @@
-// Identifiants et mentions légales (contexte français) : SIREN / SIRET / TVA avec validation, RCS, capital, forme juridique,
-// directeur de la publication, hébergeur. Les numéros ne sont retenus que s'ils sont mathématiquement valides.
+// Identifiers and legal information (French context): SIREN / SIRET / VAT with validation, RCS, capital, legal form,
+// publication director, host. Numbers are only kept if they are mathematically valid.
 
 const digits = (s) => String(s).replace(/\D/g, '');
 
-/** Clé de Luhn (SIREN, SIRET). */
+/** Luhn check digit (SIREN, SIRET). */
 export function luhn(num) {
   const d = digits(num);
   if (!d) return false;
@@ -20,7 +20,7 @@ export function luhn(num) {
 }
 
 export const validSiren = (s) => digits(s).length === 9 && luhn(s);
-// Les établissements de La Poste (SIREN 356000000) ont un SIRET qui ne respecte pas Luhn : on les accepte par la somme des chiffres.
+// La Poste's establishments (SIREN 356000000) have a SIRET that does not follow Luhn: accepted through the digit sum.
 export const validSiret = (s) => {
   const d = digits(s);
   if (d.length !== 14) return false;
@@ -31,13 +31,13 @@ export const validSiret = (s) => {
 export const formatSiren = (s) => digits(s).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
 export const formatSiret = (s) => digits(s).replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4');
 
-/** TVA intracommunautaire française : « FR » + clé (2 chiffres) + SIREN. Renvoie {siren, keyOk} ou null. */
+/** French intra-community VAT: "FR" + key (2 digits) + SIREN. Returns {siren, keyOk} or null. */
 export function parseTvaFr(raw) {
   const m = /^FR\s?([0-9A-Z]{2})\s?(\d{3})\s?(\d{3})\s?(\d{3})$/i.exec(String(raw).trim());
   if (!m) return null;
   const siren = m[2] + m[3] + m[4];
   const key = m[1].toUpperCase();
-  const keyOk = /^\d\d$/.test(key) ? +key === (12 + 3 * (+siren % 97)) % 97 : null; // clé alphanumérique (ancien système) : non vérifiable ici
+  const keyOk = /^\d\d$/.test(key) ? +key === (12 + 3 * (+siren % 97)) % 97 : null; // alphanumeric key (old system): cannot be checked here
   return { number: 'FR' + key + siren, siren, keyOk, sirenOk: validSiren(siren) };
 }
 
@@ -51,13 +51,13 @@ const FORMES = [
   [/soci[ée]t[ée] anonyme|\bSA\b(?= au capital)/, 'SA'],
   [/soci[ée]t[ée] civile immobili[èe]re|\bSCI\b/, 'SCI'],
   [/soci[ée]t[ée] en nom collectif|\bSNC\b/, 'SNC'],
-  [/association (?:loi|régie par la loi) (?:du )?1(?:er)? juillet 1901|association loi 1901/i, 'Association (loi 1901)'],
-  [/micro-?entrepreneur|auto-?entrepreneur|entrepreneur individuel/i, 'Entrepreneur individuel'],
+  [/association (?:loi|régie par la loi) (?:du )?1(?:er)? juillet 1901|association loi 1901/i, 'Non-profit association (1901 law)'],
+  [/micro-?entrepreneur|auto-?entrepreneur|entrepreneur individuel/i, 'Sole trader'],
 ];
 
 const NAME = String.raw`[A-ZÀ-ÖØ-Þ][\p{L}'’.-]+(?:[ \t]+(?:de|du|des|la|le|van|von|d'|di|da)?[ \t]*[A-ZÀ-ÖØ-Þ][\p{L}'’.-]+){0,4}`;
 
-/** Extrait les informations légales d'un texte (lignes séparées par \n). Renvoie les valeurs valides et les numéros invalides. */
+/** Extracts the legal information from a text (lines separated by \n). Returns the valid values and the invalid numbers. */
 export function extractLegal(text) {
   const t = String(text || '');
   const out = { siren: '', siret: '', tva: '', rcs: '', capital: '', forme: '', publisher: '', host: '', invalid: [] };
@@ -89,7 +89,7 @@ export function extractLegal(text) {
   if (tva) {
     const p = parseTvaFr(tva[0]);
     if (p && p.sirenOk && p.keyOk !== false) out.tva = p.number;
-    else out.invalid.push('TVA ' + tva[0].replace(/\s+/g, ' '));
+    else out.invalid.push('VAT ' + tva[0].replace(/\s+/g, ' '));
   }
 
   const cap = /capital\s+(?:social\s+)?(?:de|d'un montant de|:)?\s*([\d][\d\s.,]*\d)\s*(?:€|euros?|EUR)/i.exec(t);
@@ -100,7 +100,7 @@ export function extractLegal(text) {
       break;
     }
   }
-  // Libellé insensible à la casse, puis un nom propre (majuscules initiales) sur la même ligne.
+  // Case-insensitive label, then a proper noun (capitalized) on the same line.
   const label = /directeur(?:rice)?\s+(?:de\s+la\s+)?(?:publication|r[ée]daction)\s*(?::|est|-|–)?\s*(?:M\.|Mme|Monsieur|Madame)?\s*/i.exec(t);
   if (label) {
     const name = new RegExp('^(' + NAME + ')', 'u').exec(t.slice(label.index + label[0].length));
@@ -111,17 +111,17 @@ export function extractLegal(text) {
   return out;
 }
 
-// ---------- Tables du registre ----------
-export const EFFECTIFS = { '00': '0 salarié', '01': '1 ou 2', '02': '3 à 5', '03': '6 à 9', '11': '10 à 19', '12': '20 à 49', '21': '50 à 99', '22': '100 à 199', '31': '200 à 249', '32': '250 à 499', '41': '500 à 999', '42': '1 000 à 1 999', '51': '2 000 à 4 999', '52': '5 000 à 9 999', '53': '10 000 et plus', NN: 'Non employeur ou inconnu' };
-const CATEGORIES = { PME: 'PME', ETI: 'ETI', GE: 'Grande entreprise' };
+// ---------- Registry tables ----------
+export const EFFECTIFS = { '00': '0 employees', '01': '1 or 2', '02': '3 to 5', '03': '6 to 9', '11': '10 to 19', '12': '20 to 49', '21': '50 to 99', '22': '100 to 199', '31': '200 to 249', '32': '250 to 499', '41': '500 to 999', '42': '1,000 to 1,999', '51': '2,000 to 4,999', '52': '5,000 to 9,999', '53': '10,000 and more', NN: 'Non-employer or unknown' };
+const CATEGORIES = { PME: 'PME', ETI: 'ETI', GE: 'Large company' };
 export const categorieLabel = (c) => CATEGORIES[c] || c || '';
 
 export function formeJuridiqueLabel(code) {
   const c = String(code || '');
-  const exact = { 1000: 'Entrepreneur individuel', 5498: 'EURL', 5499: 'SARL', 5710: 'SAS', 5720: 'SASU', 6540: 'SCI' }[c];
+  const exact = { 1000: 'Sole trader', 5498: 'EURL', 5499: 'SARL', 5710: 'SAS', 5720: 'SASU', 6540: 'SCI' }[c];
   if (exact) return exact;
-  if (/^5[56]/.test(c)) return 'Société anonyme (SA)';
-  if (/^65/.test(c)) return 'Société civile';
+  if (/^5[56]/.test(c)) return 'Public limited company (SA)';
+  if (/^65/.test(c)) return 'Civil company';
   if (/^92/.test(c)) return 'Association';
   return c ? `Code ${c}` : '';
 }

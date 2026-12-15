@@ -1,4 +1,4 @@
-// Détecteur de tableaux : <table> natifs et grilles ARIA (role=table / grid).
+// Table detector: native <table> and ARIA grids (role=table / grid).
 (function () {
   const WU = globalThis.__WU;
 
@@ -6,7 +6,7 @@
     return [...row.querySelectorAll(selector)].filter((c) => c.closest('tr, [role=row]') === row);
   }
 
-  // Lit un tableau en { headers, rows } où chaque ligne est un tableau de cellules {text, href}.
+  // Reads a table into { headers, rows } where each row is an array of cells {text, href}.
   function readHtmlTable(table) {
     const trs = [...table.rows].filter((r) => r.closest('table') === table);
     const grid = [];
@@ -20,7 +20,7 @@
         headerCells = cells;
         continue;
       }
-      if ((allTh || inHead) && headerCells) continue; // second en-tête : ignoré
+      if ((allTh || inHead) && headerCells) continue; // second header: ignored
       const row = [];
       for (const c of cells) {
         const a = c.querySelector('a[href]');
@@ -68,7 +68,7 @@
     const width = Math.max(headers ? headers.length : 0, ...grid.map((r) => r.length));
     const cols = [];
     const rawNames = [];
-    for (let i = 0; i < width; i++) rawNames.push(headers && headers[i] ? headers[i] : 'colonne_' + (i + 1));
+    for (let i = 0; i < width; i++) rawNames.push(headers && headers[i] ? headers[i] : 'column_' + (i + 1));
     const names = WU.uniqueNames(rawNames);
     for (let i = 0; i < width; i++) {
       cols.push({ key: 'c' + i, name: names[i] });
@@ -97,7 +97,7 @@
       try {
         if (WU.isHidden(el)) continue;
         const isNative = WU.tag(el) === 'table';
-        if (isNative && el.querySelector('table')) continue; // tableau de mise en page
+        if (isNative && el.querySelector('table')) continue; // layout table
         const { headers, grid } = isNative ? readHtmlTable(el) : readAriaTable(el);
         const width = Math.max(headers ? headers.length : 0, ...grid.map((r) => r.length), 0);
         if (grid.length < 2 || width < 2) continue;
@@ -118,7 +118,7 @@
         out.push(
           WU.makeSource({
             kind: 'table',
-            label: 'Tableau' + (caption ? ' « ' + WU.fullText(caption).slice(0, 40) + ' »' : '') + ' · ' + grid.length + ' lignes · ' + width + ' colonnes',
+            label: 'Table' + (caption ? ' "' + WU.fullText(caption).slice(0, 40) + '"' : '') + ' · ' + grid.length + ' rows · ' + width + ' colonnes',
             confidence: conf,
             hint: sel,
             signature: 'table:' + (headers ? headers.join('|') : width + 'c'),

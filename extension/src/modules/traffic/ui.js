@@ -1,4 +1,4 @@
-// Interface du module Trafic : capture, liste filtrable, domaines, endpoints, détail d'une requête, exports.
+// Interface of the Traffic module: capture, filterable list, domains, endpoints, request details, exports.
 import { h, clear, icon } from '../../core/dom.js';
 import { getActiveTab, hostOf, isInjectable } from '../../core/page.js';
 import { download, fileStem } from '../../core/export.js';
@@ -17,10 +17,10 @@ const add = (parent, ...nodes) => (parent.append(...nodes.flat().filter(Boolean)
 const SAVED_KEY = 'traffic:savedFilters';
 const PAGE_SIZE = 150;
 const BODY_DISPLAY_MAX = 200_000;
-const STATUS_OPTIONS = [['all', 'Tous les statuts'], ['2xx', '2xx · succès'], ['3xx', '3xx · redirection'], ['4xx', '4xx · erreur client'], ['5xx', '5xx · erreur serveur'], ['err', 'Échecs réseau']];
+const STATUS_OPTIONS = [['all', 'All statuses'], ['2xx', '2xx · success'], ['3xx', '3xx · redirect'], ['4xx', '4xx · client error'], ['5xx', '5xx · server error'], ['err', 'Network failures']];
 
 export async function peek() {
-  // Pas d'analyse de la page : le badge indique seulement qu'une capture tourne.
+  // No page analysis: the badge only shows that a capture is running.
   const r = await command('traffic:state').catch(() => null);
   return r && r.status === 'active' ? { badge: 'REC' } : null;
 }
@@ -42,7 +42,7 @@ export function mount(root, ctx) {
     confirmClear: false,
   };
 
-  // ---------- Squelette : zones indépendantes pour ne pas perdre le focus des champs ----------
+  // ---------- Skeleton: independent areas so that fields do not lose focus ----------
   const controlsEl = h('section', { class: 'card' });
   const warningsEl = h('div', { class: 'stack' });
   const summaryEl = h('div', { class: 'stats-row' });
@@ -56,7 +56,7 @@ export function mount(root, ctx) {
   const detailWrap = h('div', { class: 'stack', hidden: true });
   root.append(h('div', { class: 'traffic stack' }, controlsEl, warningsEl, listWrap, detailWrap));
 
-  // ---------- Données ----------
+  // ---------- Data ----------
   async function refreshState() {
     try {
       st.state = await command('traffic:state');
@@ -80,7 +80,7 @@ export function mount(root, ctx) {
 
   const filtered = () => applyFilters(st.recs, st.filters);
 
-  // ---------- Commandes ----------
+  // ---------- Commands ----------
   async function run(type, payload, okMessage) {
     try {
       st.state = await command(type, payload);
@@ -94,7 +94,7 @@ export function mount(root, ctx) {
   async function start() {
     const tab = await getActiveTab();
     if (st.scope === 'tab' && (!tab || !isInjectable(tab.url))) {
-      ctx.toast('Cette page ne peut pas être capturée. Ouvre un site web ordinaire.', 'error');
+      ctx.toast('This page cannot be captured. Open an ordinary website.', 'error');
       return;
     }
     st.filters = { text: '', type: 'all', status: 'all', party: 'all', domain: '', endpoint: '' };
@@ -113,30 +113,30 @@ export function mount(root, ctx) {
       return;
     }
     st.confirmClear = false;
-    run('traffic:clear', {}, 'Données effacées');
+    run('traffic:clear', {}, 'Data cleared');
   }
 
-  // ---------- Contrôles de capture ----------
+  // ---------- Capture controls ----------
   function renderControls() {
     const s = st.state;
     const status = s ? s.status : 'idle';
-    const label = status === 'active' ? 'Capture en cours' : status === 'paused' ? 'Capture en pause' : st.session ? 'Capture arrêtée' : 'Prête';
-    const head = h('div', { class: 'rec-line' }, h('span', { class: 'dot ' + status, 'aria-hidden': 'true' }), h('b', null, label), h('span', { class: 'stats' }, st.recs.length ? st.recs.length + ' requêtes' : ''));
+    const label = status === 'active' ? 'Capturing' : status === 'paused' ? 'Capture paused' : st.session ? 'Capture stopped' : 'Ready';
+    const head = h('div', { class: 'rec-line' }, h('span', { class: 'dot ' + status, 'aria-hidden': 'true' }), h('b', null, label), h('span', { class: 'stats' }, st.recs.length ? st.recs.length + ' requests' : ''));
     const body = [head];
 
     if (status === 'idle') {
       body.push(
-        h('label', { class: 'field' }, 'Portée', h('select', { onchange: (e) => (st.scope = e.target.value) }, h('option', { value: 'tab', selected: st.scope === 'tab' }, 'Onglet actuel' + (st.tabHost ? ' (' + st.tabHost + ')' : '')), h('option', { value: 'all', selected: st.scope === 'all' }, 'Tous les onglets'))),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary grow', onclick: start }, icon('record'), st.session ? 'Nouvelle capture' : 'Démarrer la capture'), clearButton()),
-        h('p', { class: 'stats' }, 'Chrome affichera une bannière « débogage en cours » tant que la capture tourne. Recharge la page après le démarrage pour capturer son chargement.'),
+        h('label', { class: 'field' }, 'Scope', h('select', { onchange: (e) => (st.scope = e.target.value) }, h('option', { value: 'tab', selected: st.scope === 'tab' }, 'Current tab' + (st.tabHost ? ' (' + st.tabHost + ')' : '')), h('option', { value: 'all', selected: st.scope === 'all' }, 'All tabs'))),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary grow', onclick: start }, icon('record'), st.session ? 'New capture' : 'Start capture'), clearButton()),
+        h('p', { class: 'stats' }, 'Chrome will show a "debugging" banner while the capture is running. Reload the page after starting to capture its loading.'),
       );
     } else {
       body.push(
         h(
           'div',
           { class: 'row' },
-          status === 'active' ? h('button', { class: 'btn grow', onclick: () => run('traffic:pause') }, icon('pause'), 'Pause') : h('button', { class: 'btn primary grow', onclick: () => run('traffic:resume') }, icon('play'), 'Reprendre'),
-          h('button', { class: 'btn danger solid grow', onclick: () => run('traffic:stop', {}, 'Capture arrêtée') }, icon('stop'), 'Arrêter'),
+          status === 'active' ? h('button', { class: 'btn grow', onclick: () => run('traffic:pause') }, icon('pause'), 'Pause') : h('button', { class: 'btn primary grow', onclick: () => run('traffic:resume') }, icon('play'), 'Resume'),
+          h('button', { class: 'btn danger solid grow', onclick: () => run('traffic:stop', {}, 'Capture stopped') }, icon('stop'), 'Stop'),
           clearButton(),
         ),
       );
@@ -146,7 +146,7 @@ export function mount(root, ctx) {
 
   function clearButton() {
     if (!st.recs.length) return null;
-    return h('button', { class: 'btn danger' + (st.confirmClear ? ' solid' : ''), title: 'Effacer toutes les données capturées', onclick: askClear }, icon('trash'), st.confirmClear ? 'Confirmer l\'effacement' : 'Effacer');
+    return h('button', { class: 'btn danger' + (st.confirmClear ? ' solid' : ''), title: 'Clear all captured data', onclick: askClear }, icon('trash'), st.confirmClear ? 'Confirm deletion' : 'Clear');
   }
 
   function renderWarnings() {
@@ -154,53 +154,53 @@ export function mount(root, ctx) {
     for (const w of (st.state && st.state.warnings) || []) warningsEl.append(h('p', { class: 'notice error' }, icon('alert'), h('span', null, w)));
   }
 
-  // ---------- Résumé ----------
+  // ---------- Summary ----------
   function renderSummary() {
     clear(summaryEl);
     if (!st.recs.length) return;
     const s = summary(st.recs);
     const stat = (v, l) => h('div', { class: 'stat' }, h('b', null, v), h('span', null, l));
-    summaryEl.append(stat(s.count, 'requêtes'), stat(fmtBytes(s.bytes), 'transférés'), stat(s.errors, 'erreurs'), stat(s.third, 'vers des tiers'), stat(s.domains, 'domaines'));
+    summaryEl.append(stat(s.count, 'requests'), stat(fmtBytes(s.bytes), 'transferred'), stat(s.errors, 'errors'), stat(s.third, 'to third parties'), stat(s.domains, 'domains'));
   }
 
-  // ---------- Vues ----------
+  // ---------- Views ----------
   function renderTabs() {
     clear(tabsEl);
-    for (const [id, label] of [['list', 'Requêtes'], ['domains', 'Domaines'], ['endpoints', 'Endpoints']]) {
+    for (const [id, label] of [['list', 'Requests'], ['domains', 'Domains'], ['endpoints', 'Endpoints']]) {
       tabsEl.append(h('button', { class: 'seg-btn', role: 'tab', 'aria-selected': String(st.view === id), onclick: () => ((st.view = id), renderAll()) }, label));
     }
   }
 
   function buildFilters() {
-    const search = h('input', { type: 'search', id: 'tf-text', placeholder: 'Filtrer par URL, méthode, statut…', 'aria-label': 'Filtrer', oninput: (e) => ((st.filters.text = e.target.value), (st.limit = PAGE_SIZE), renderContent()) });
-    const type = h('select', { id: 'tf-type', 'aria-label': 'Type', onchange: (e) => ((st.filters.type = e.target.value), (st.limit = PAGE_SIZE), renderContent()) }, h('option', { value: 'all' }, 'Tous les types'), Object.entries(TYPE_LABELS).map(([k, v]) => h('option', { value: k }, v)));
-    const status = h('select', { id: 'tf-status', 'aria-label': 'Statut', onchange: (e) => ((st.filters.status = e.target.value), (st.limit = PAGE_SIZE), renderContent()) }, STATUS_OPTIONS.map(([k, v]) => h('option', { value: k }, v)));
-    const party = h('select', { id: 'tf-party', 'aria-label': 'Origine', onchange: (e) => ((st.filters.party = e.target.value), (st.limit = PAGE_SIZE), renderContent()) }, h('option', { value: 'all' }, 'Toutes origines'), h('option', { value: 'first' }, '1re partie'), h('option', { value: 'third' }, 'Tiers'));
-    const saved = h('select', { id: 'tf-saved', 'aria-label': 'Filtres enregistrés', onchange: (e) => applySaved(e.target.value) });
-    const saveBtn = h('button', { class: 'btn', title: 'Enregistrer les filtres actuels', onclick: saveFilter }, 'Enregistrer le filtre');
+    const search = h('input', { type: 'search', id: 'tf-text', placeholder: 'Filter by URL, method, status…', 'aria-label': 'Filter', oninput: (e) => ((st.filters.text = e.target.value), (st.limit = PAGE_SIZE), renderContent()) });
+    const type = h('select', { id: 'tf-type', 'aria-label': 'Type', onchange: (e) => ((st.filters.type = e.target.value), (st.limit = PAGE_SIZE), renderContent()) }, h('option', { value: 'all' }, 'All types'), Object.entries(TYPE_LABELS).map(([k, v]) => h('option', { value: k }, v)));
+    const status = h('select', { id: 'tf-status', 'aria-label': 'Status', onchange: (e) => ((st.filters.status = e.target.value), (st.limit = PAGE_SIZE), renderContent()) }, STATUS_OPTIONS.map(([k, v]) => h('option', { value: k }, v)));
+    const party = h('select', { id: 'tf-party', 'aria-label': 'Origin', onchange: (e) => ((st.filters.party = e.target.value), (st.limit = PAGE_SIZE), renderContent()) }, h('option', { value: 'all' }, 'All origins'), h('option', { value: 'first' }, 'First party'), h('option', { value: 'third' }, 'Third party'));
+    const saved = h('select', { id: 'tf-saved', 'aria-label': 'Saved filters', onchange: (e) => applySaved(e.target.value) });
+    const saveBtn = h('button', { class: 'btn', title: 'Save current filters', onclick: saveFilter }, 'Save filter');
     loadSaved(saved);
     return h('div', { class: 'filters' }, search, h('div', { class: 'opts3' }, type, status, party), h('div', { class: 'row' }, saved, saveBtn));
   }
 
-  // ---------- Filtres enregistrés ----------
+  // ---------- Saved filters ----------
   async function loadSaved(sel = filtersEl && filtersEl.querySelector('#tf-saved')) {
     const list = (await chrome.storage.local.get(SAVED_KEY))[SAVED_KEY] || [];
     clear(sel);
-    sel.append(h('option', { value: '' }, list.length ? 'Filtres enregistrés…' : 'Aucun filtre enregistré'), ...list.map((f, i) => h('option', { value: String(i) }, f.name)), list.length ? h('option', { value: 'del' }, 'Supprimer un filtre…') : null);
+    sel.append(h('option', { value: '' }, list.length ? 'Saved filters…' : 'No saved filters'), ...list.map((f, i) => h('option', { value: String(i) }, f.name)), list.length ? h('option', { value: 'del' }, 'Delete a filter…') : null);
   }
   async function saveFilter() {
-    const name = prompt('Nom du filtre :', st.filters.text || st.filters.domain || 'Mon filtre');
+    const name = prompt('Filter name:', st.filters.text || st.filters.domain || 'My filter');
     if (!name) return;
     const list = (await chrome.storage.local.get(SAVED_KEY))[SAVED_KEY] || [];
     list.push({ name, filters: { ...st.filters } });
     await chrome.storage.local.set({ [SAVED_KEY]: list });
     loadSaved();
-    ctx.toast('Filtre enregistré');
+    ctx.toast('Filter saved');
   }
   async function applySaved(v) {
     const list = (await chrome.storage.local.get(SAVED_KEY))[SAVED_KEY] || [];
     if (v === 'del') {
-      const name = prompt('Nom du filtre à supprimer :\n' + list.map((f) => '· ' + f.name).join('\n'));
+      const name = prompt('Name of the filter to delete:\n' + list.map((f) => '· ' + f.name).join('\n'));
       await chrome.storage.local.set({ [SAVED_KEY]: list.filter((f) => f.name !== name) });
       return loadSaved();
     }
@@ -222,9 +222,9 @@ export function mount(root, ctx) {
 
   function renderChips() {
     clear(chipsEl);
-    const chip = (label, key) => h('button', { class: 'chip-btn', title: 'Retirer ce filtre', onclick: () => ((st.filters[key] = ''), (st.view = 'list'), renderAll()) }, label, h('span', { 'aria-hidden': 'true' }, ' ×'));
-    if (st.filters.domain) chipsEl.append(chip('Domaine : ' + st.filters.domain, 'domain'));
-    if (st.filters.endpoint) chipsEl.append(chip('Endpoint : ' + st.filters.endpoint, 'endpoint'));
+    const chip = (label, key) => h('button', { class: 'chip-btn', title: 'Remove this filter', onclick: () => ((st.filters[key] = ''), (st.view = 'list'), renderAll()) }, label, h('span', { 'aria-hidden': 'true' }, ' ×'));
+    if (st.filters.domain) chipsEl.append(chip('Domain: ' + st.filters.domain, 'domain'));
+    if (st.filters.endpoint) chipsEl.append(chip('Endpoint: ' + st.filters.endpoint, 'endpoint'));
   }
 
   function requestRow(r) {
@@ -233,22 +233,22 @@ export function mount(root, ctx) {
       'button',
       { class: 'req', onclick: () => openDetail(r.id) },
       h('span', { class: 'req-top' }, h('b', { class: 'method' }, r.method), h('span', { class: 'status s-' + cls }, statusLabel(r)), h('span', { class: 'path', title: r.url }, pathOf(r.url))),
-      h('span', { class: 'req-sub' }, h('span', null, r.domain || '—'), h('span', null, TYPE_LABELS[typeGroup(r)]), h('span', null, fmtBytes(r.encodedLength)), h('span', null, fmtMs(r.durationMs)), isThirdParty(r) ? h('span', { class: 'kind' }, 'tiers') : null),
+      h('span', { class: 'req-sub' }, h('span', null, r.domain || '—'), h('span', null, TYPE_LABELS[typeGroup(r)]), h('span', null, fmtBytes(r.encodedLength)), h('span', null, fmtMs(r.durationMs)), isThirdParty(r) ? h('span', { class: 'kind' }, 'third party') : null),
     );
   }
 
   function renderContent() {
     clear(contentEl);
     if (!st.recs.length) {
-      contentEl.append(h('p', { class: 'notice' }, icon('traffic'), h('span', null, st.state && st.state.status !== 'idle' ? 'En attente de trafic… Recharge la page ou navigue sur le site.' : 'Aucune donnée. Lance une capture, puis navigue ou recharge la page.')));
+      contentEl.append(h('p', { class: 'notice' }, icon('traffic'), h('span', null, st.state && st.state.status !== 'idle' ? 'Waiting for traffic… Reload the page or browse the site.' : 'No data. Start a capture, then browse or reload the page.')));
       return;
     }
     const list = filtered();
     if (st.view === 'list') {
-      if (!list.length) return void contentEl.append(h('p', { class: 'notice' }, 'Aucune requête ne correspond aux filtres.'));
-      contentEl.append(h('p', { class: 'stats' }, list.length === st.recs.length ? list.length + ' requêtes, les plus récentes en haut' : list.length + ' sur ' + st.recs.length + ' requêtes'));
+      if (!list.length) return void contentEl.append(h('p', { class: 'notice' }, 'No request matches the filters.'));
+      contentEl.append(h('p', { class: 'stats' }, list.length === st.recs.length ? list.length + ' requests, most recent first' : list.length + ' of ' + st.recs.length + ' requests'));
       contentEl.append(h('div', { class: 'reqs' }, list.slice(0, st.limit).map(requestRow)));
-      if (list.length > st.limit) contentEl.append(h('button', { class: 'btn', onclick: () => ((st.limit += PAGE_SIZE), renderContent()) }, 'Afficher ' + Math.min(PAGE_SIZE, list.length - st.limit) + ' de plus (' + (list.length - st.limit) + ' restantes)'));
+      if (list.length > st.limit) contentEl.append(h('button', { class: 'btn', onclick: () => ((st.limit += PAGE_SIZE), renderContent()) }, 'Show ' + Math.min(PAGE_SIZE, list.length - st.limit) + ' more (' + (list.length - st.limit) + ' left)'));
     } else if (st.view === 'domains') {
       const doms = domainStats(applyFilters(st.recs, { ...st.filters, domain: '' }));
       contentEl.append(
@@ -258,15 +258,15 @@ export function mount(root, ctx) {
           h(
             'table',
             null,
-            h('thead', null, h('tr', null, ['Domaine', 'Req.', 'Taille', 'Err.', 'Origine'].map((t) => h('th', null, t)))),
-            h('tbody', null, doms.map((d) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => filterBy('domain', d.key), onkeydown: (e) => e.key === 'Enter' && filterBy('domain', d.key) }, h('td', { title: d.domain }, d.domain), h('td', null, d.count), h('td', null, fmtBytes(d.bytes)), h('td', null, d.errors || ''), h('td', null, d.third ? 'tiers' : '1re partie')))),
+            h('thead', null, h('tr', null, ['Domain', 'Req.', 'Size', 'Err.', 'Origin'].map((t) => h('th', null, t)))),
+            h('tbody', null, doms.map((d) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => filterBy('domain', d.key), onkeydown: (e) => e.key === 'Enter' && filterBy('domain', d.key) }, h('td', { title: d.domain }, d.domain), h('td', null, d.count), h('td', null, fmtBytes(d.bytes)), h('td', null, d.errors || ''), h('td', null, d.third ? 'third party' : 'First party')))),
           ),
         ),
-        h('p', { class: 'stats' }, 'Clique sur un domaine pour voir ses requêtes. « Tiers » : domaine différent de celui de la page.'),
+        h('p', { class: 'stats' }, 'Click a domain to see its requests. "Third party": a domain different from the page\'s own.'),
       );
     } else {
       const eps = endpointStats(applyFilters(st.recs, { ...st.filters, endpoint: '' }));
-      if (!eps.length) return void contentEl.append(h('p', { class: 'notice' }, 'Aucun appel d\'API (Fetch/XHR ou réponse JSON) dans cette capture.'));
+      if (!eps.length) return void contentEl.append(h('p', { class: 'notice' }, 'No API call (Fetch/XHR or JSON response) in this capture.'));
       contentEl.append(
         h(
           'div',
@@ -276,11 +276,11 @@ export function mount(root, ctx) {
               'button',
               { class: 'req', onclick: () => filterBy('endpoint', e.key) },
               h('span', { class: 'req-top' }, h('span', { class: 'path', title: e.key }, e.key), h('span', { class: 'kind' }, '×' + e.count)),
-              h('span', { class: 'req-sub' }, h('span', null, e.statuses.map(([s, n]) => (n > 1 ? s + ' ×' + n : s)).join(' · ')), h('span', null, 'moy. ' + fmtMs(e.avgMs)), h('span', null, fmtBytes(e.bytes)), e.hasBody ? h('span', null, 'avec corps') : null),
+              h('span', { class: 'req-sub' }, h('span', null, e.statuses.map(([s, n]) => (n > 1 ? s + ' ×' + n : s)).join(' · ')), h('span', null, 'moy. ' + fmtMs(e.avgMs)), h('span', null, fmtBytes(e.bytes)), e.hasBody ? h('span', null, 'with body') : null),
             ),
           ),
         ),
-        h('p', { class: 'stats' }, 'Les segments variables sont regroupés : /users/42 et /users/57 donnent /users/{id}.'),
+        h('p', { class: 'stats' }, 'Variable segments are grouped: /users/42 and /users/57 become /users/{id}.'),
       );
     }
   }
@@ -297,11 +297,11 @@ export function mount(root, ctx) {
     return h(
       'section',
       { class: 'card', id: 'tf-export' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Exporter la liste affichée')),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => (st.redact = e.target.checked) }), 'Masquer cookies, jetons et clés d\'API'),
+      h('div', { class: 'card-head' }, h('h2', null, 'Export the displayed list')),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => (st.redact = e.target.checked) }), 'Hide cookies, tokens and API keys'),
       h('div', { class: 'row' }, h('button', { class: 'btn grow', onclick: () => doExport('har') }, icon('download'), 'HAR'), h('button', { class: 'btn grow', onclick: () => doExport('json') }, icon('download'), 'JSON')),
-      h('p', { class: 'stats' }, 'Les corps de réponse peuvent contenir des données sensibles que le masquage ne reconnaît pas : relis un export avant de le partager.'),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: compare }, 'Comparer avec la session précédente')),
+      h('p', { class: 'stats' }, 'Response bodies may contain sensitive data that redaction does not recognize: review an export before sharing it.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: compare }, 'Compare with the previous session')),
       compareEl,
     );
   }
@@ -309,32 +309,32 @@ export function mount(root, ctx) {
   async function compare() {
     clear(compareEl);
     const sessions = (await tdb.getAll('sessions')).sort((a, b) => b.startedAt - a.startedAt);
-    if (sessions.length < 2) return add(compareEl, h('p', { class: 'notice' }, 'Il faut au moins deux sessions de capture (les 3 dernières sont gardées).'));
+    if (sessions.length < 2) return add(compareEl, h('p', { class: 'notice' }, 'You need at least two capture sessions (the last 3 are kept).'));
     const [b, a] = await Promise.all(sessions.slice(0, 2).map((s) => tdb.getAllByIndex('requests', 'bySession', s.id)));
     const c = compareSessions(a, b);
-    const when = (s) => new Date(s.startedAt).toLocaleString('fr-FR');
-    const list = (items, fmt) => (items.length ? h('ul', { class: 'plain' }, items.slice(0, 60).map((x) => h('li', { class: 'mono' }, fmt(x)))) : h('p', { class: 'stats' }, 'Aucun.'));
-    add(compareEl, h('p', { class: 'stats' }, when(sessions[1]) + ' (' + c.totals.before + ' requêtes) → ' + when(sessions[0]) + ' (' + c.totals.after + ')'),
-      h('b', null, 'Nouveaux endpoints (' + c.added.length + ')'), list(c.added, (x) => x.key + ' ×' + x.count),
-      h('b', null, 'Disparus (' + c.removed.length + ')'), list(c.removed, (x) => x.key + ' ×' + x.count),
-      h('b', null, 'Modifiés (' + c.changed.length + ')'), list(c.changed, (x) => x.key + (x.statusChanged ? ' · statut ' + (x.before.statuses || '—') + ' → ' + (x.after.statuses || '—') : '') + (x.slower ? ' · plus lent ' + Math.round(x.before.ms) + ' → ' + Math.round(x.after.ms) + ' ms' : x.faster ? ' · plus rapide ' + Math.round(x.before.ms) + ' → ' + Math.round(x.after.ms) + ' ms' : '') + (x.before.count !== x.after.count ? ' · ×' + x.before.count + ' → ×' + x.after.count : '')));
+    const when = (s) => new Date(s.startedAt).toLocaleString('en-GB');
+    const list = (items, fmt) => (items.length ? h('ul', { class: 'plain' }, items.slice(0, 60).map((x) => h('li', { class: 'mono' }, fmt(x)))) : h('p', { class: 'stats' }, 'None.'));
+    add(compareEl, h('p', { class: 'stats' }, when(sessions[1]) + ' (' + c.totals.before + ' requests) → ' + when(sessions[0]) + ' (' + c.totals.after + ')'),
+      h('b', null, 'New endpoints (' + c.added.length + ')'), list(c.added, (x) => x.key + ' ×' + x.count),
+      h('b', null, 'Gone (' + c.removed.length + ')'), list(c.removed, (x) => x.key + ' ×' + x.count),
+      h('b', null, 'Changed (' + c.changed.length + ')'), list(c.changed, (x) => x.key + (x.statusChanged ? ' · status ' + (x.before.statuses || '—') + ' → ' + (x.after.statuses || '—') : '') + (x.slower ? ' · slower ' + Math.round(x.before.ms) + ' → ' + Math.round(x.after.ms) + ' ms' : x.faster ? ' · faster ' + Math.round(x.before.ms) + ' → ' + Math.round(x.after.ms) + ' ms' : '') + (x.before.count !== x.after.count ? ' · ×' + x.before.count + ' → ×' + x.after.count : '')));
   }
 
   async function doExport(kind) {
     const list = filtered();
-    if (!list.length) return ctx.toast('Rien à exporter.', 'error');
+    if (!list.length) return ctx.toast('Nothing to export.', 'error');
     try {
       const bodies = await loadBodiesFor(list);
-      const stem = fileStem(hostOf((list[0] && list[0].topUrl) || '') || 'capture', 'trafic');
+      const stem = fileStem(hostOf((list[0] && list[0].topUrl) || '') || 'capture', 'traffic');
       if (kind === 'har') download(stem + '.har', JSON.stringify(buildHar(list, bodies, { redact: st.redact }), null, 2), 'application/json');
       else download(stem + '.json', JSON.stringify(buildJson(list, bodies, { redact: st.redact }), null, 2), 'application/json');
-      ctx.toast(list.length + ' requêtes exportées');
+      ctx.toast(list.length + ' requests exported');
     } catch (e) {
-      ctx.toast('Export impossible : ' + (e && e.message ? e.message : e), 'error');
+      ctx.toast('Export failed: ' + (e && e.message ? e.message : e), 'error');
     }
   }
 
-  // ---------- Détail d'une requête ----------
+  // ---------- Request details ----------
   async function openDetail(id) {
     st.detailId = id;
     st.detailTab = 'headers';
@@ -355,11 +355,11 @@ export function mount(root, ctx) {
   const kvTable = (entries) =>
     entries.length
       ? h('div', { class: 'kv' }, entries.map(([k, v]) => h('div', { class: 'kv-row' }, h('span', { class: 'k' }, k), h('span', { class: 'v' }, String(v)))))
-      : h('p', { class: 'stats' }, 'Aucun.');
+      : h('p', { class: 'stats' }, 'None.');
 
   const section = (title, ...children) => h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, title)), ...children);
 
-  const copy = (text, label) => navigator.clipboard.writeText(text).then(() => ctx.toast(label + ' copié'), () => ctx.toast('Copie refusée par le navigateur', 'error'));
+  const copy = (text, label) => navigator.clipboard.writeText(text).then(() => ctx.toast(label + ' copied'), () => ctx.toast('Copy refused by the browser', 'error'));
 
   function bodyBlock(title, body, fallback) {
     if (!body) return section(title, h('p', { class: 'stats' }, fallback));
@@ -367,9 +367,9 @@ export function mount(root, ctx) {
     const shown = text.length > BODY_DISPLAY_MAX ? text.slice(0, BODY_DISPLAY_MAX) : text;
     return section(
       title,
-      h('div', { class: 'row' }, h('span', { class: 'stats grow' }, (body.mimeType || 'type inconnu') + ' · ' + body.size + ' car.' + (body.truncated ? ' · tronqué' : '')), h('button', { class: 'link-btn', onclick: () => copy(text, 'Corps') }, 'Copier')),
+      h('div', { class: 'row' }, h('span', { class: 'stats grow' }, (body.mimeType || 'unknown type') + ' · ' + body.size + ' car.' + (body.truncated ? ' · truncated' : '')), h('button', { class: 'link-btn', onclick: () => copy(text, 'Body') }, 'Copy')),
       h('pre', { class: 'code' }, shown),
-      text.length > BODY_DISPLAY_MAX ? h('p', { class: 'stats' }, 'Affichage limité aux ' + BODY_DISPLAY_MAX / 1000 + ' premiers milliers de caractères ; « Copier » prend tout.') : null,
+      text.length > BODY_DISPLAY_MAX ? h('p', { class: 'stats' }, 'Display limited to the first ' + BODY_DISPLAY_MAX / 1000 + ' thousand characters; "Copy" takes everything.') : null,
     );
   }
 
@@ -382,31 +382,31 @@ export function mount(root, ctx) {
     const cls = statusClass(r);
 
     add(detailWrap, 
-      h('button', { class: 'link-btn back', onclick: () => (closeDetail(), renderAll()) }, icon('back', 14), ' Retour à la liste'),
-      h('section', { class: 'card' }, h('div', { class: 'rec-line' }, h('b', { class: 'method' }, r.method), h('span', { class: 'status s-' + cls }, statusLabel(r) + (r.statusText ? ' ' + r.statusText : ''))), h('p', { class: 'url' }, r.url), h('div', { class: 'row' }, ...[['URL', () => r.url], ['cURL', () => toCurl(r, reqBody)], ['fetch', () => toFetch(r, reqBody)], ['Python', () => toPython(r, reqBody)]].map(([label, fn]) => h('button', { class: 'btn', onclick: () => copy(fn(), label) }, icon('copy', 14), label)), h('button', { class: 'btn primary', title: 'Ouvrir cette requête dans le module Requêtes pour la modifier et la rejouer', onclick: async () => (await setPending(draftFromRecord(r, reqBody)), ctx.open('requests')) }, icon('requests', 14), 'Rejouer dans Requêtes'), h('button', { class: 'btn', title: 'Créer une règle Mock qui renvoie cette réponse', onclick: async () => { await chrome.storage.local.set({ 'mock:pendingRule': ruleFromRecord(r, bodies.response ? bodies.response.text : '') }); ctx.open('mock'); } }, icon('mock', 14), 'Simuler dans Mock'))),
-      h('div', { class: 'seg', role: 'tablist' }, [['headers', 'En-têtes'], ['body', 'Corps'], ['info', 'Infos']].map(([id, label]) => h('button', { class: 'seg-btn', role: 'tab', 'aria-selected': String(st.detailTab === id), onclick: () => ((st.detailTab = id), renderDetail()) }, label))),
+      h('button', { class: 'link-btn back', onclick: () => (closeDetail(), renderAll()) }, icon('back', 14), ' Back to the list'),
+      h('section', { class: 'card' }, h('div', { class: 'rec-line' }, h('b', { class: 'method' }, r.method), h('span', { class: 'status s-' + cls }, statusLabel(r) + (r.statusText ? ' ' + r.statusText : ''))), h('p', { class: 'url' }, r.url), h('div', { class: 'row' }, ...[['URL', () => r.url], ['cURL', () => toCurl(r, reqBody)], ['fetch', () => toFetch(r, reqBody)], ['Python', () => toPython(r, reqBody)]].map(([label, fn]) => h('button', { class: 'btn', onclick: () => copy(fn(), label) }, icon('copy', 14), label)), h('button', { class: 'btn primary', title: 'Open this request in the Requests module to edit and replay it', onclick: async () => (await setPending(draftFromRecord(r, reqBody)), ctx.open('requests')) }, icon('requests', 14), 'Replay in Requests'), h('button', { class: 'btn', title: 'Create a Mock rule that returns this response', onclick: async () => { await chrome.storage.local.set({ 'mock:pendingRule': ruleFromRecord(r, bodies.response ? bodies.response.text : '') }); ctx.open('mock'); } }, icon('mock', 14), 'Simulate in Mock'))),
+      h('div', { class: 'seg', role: 'tablist' }, [['headers', 'Headers'], ['body', 'Body'], ['info', 'Infos']].map(([id, label]) => h('button', { class: 'seg-btn', role: 'tab', 'aria-selected': String(st.detailTab === id), onclick: () => ((st.detailTab = id), renderDetail()) }, label))),
     );
 
     if (st.detailTab === 'headers') {
       const q = queryOf(r.url);
       add(detailWrap, 
-        section('Général', kvTable([['Méthode', r.method], ['Statut', statusLabel(r) + (r.statusText ? ' ' + r.statusText : '')], ['Protocole', r.protocol || '—'], ['IP distante', r.remoteIP || '—'], ['Type', r.resourceType], ['Initiateur', r.initiator && r.initiator.url ? r.initiator.url : r.initiator && r.initiator.type ? r.initiator.type : '—'], ['Page', r.topUrl || '—']])),
-        q.length ? section('Paramètres de l\'URL', kvTable(q.map((p) => [p.name, p.value]))) : null,
-        section('En-têtes de la requête', kvTable(headerEntries(r.requestHeaders))),
-        section('En-têtes de la réponse', kvTable(headerEntries(r.responseHeaders))),
+        section('General', kvTable([['Method', r.method], ['Status', statusLabel(r) + (r.statusText ? ' ' + r.statusText : '')], ['Protocol', r.protocol || '—'], ['Remote IP', r.remoteIP || '—'], ['Type', r.resourceType], ['Initiator', r.initiator && r.initiator.url ? r.initiator.url : r.initiator && r.initiator.type ? r.initiator.type : '—'], ['Page', r.topUrl || '—']])),
+        q.length ? section('URL parameters', kvTable(q.map((p) => [p.name, p.value]))) : null,
+        section('Request headers', kvTable(headerEntries(r.requestHeaders))),
+        section('Response headers', kvTable(headerEntries(r.responseHeaders))),
       );
     } else if (st.detailTab === 'body') {
-      if (!st.detailData) add(detailWrap, h('p', { class: 'notice' }, 'Chargement…'));
+      if (!st.detailData) add(detailWrap, h('p', { class: 'notice' }, 'Loading…'));
       else {
-        add(detailWrap, bodyBlock('Corps de la requête', bodies.request, 'Pas de corps envoyé.'), bodyBlock('Corps de la réponse', bodies.response, BODY_STATE_LABEL[r.bodyState] || 'Indisponible.'));
+        add(detailWrap, bodyBlock('Request body', bodies.request, 'No body sent.'), bodyBlock('Response body', bodies.response, BODY_STATE_LABEL[r.bodyState] || 'Unavailable.'));
         if (r.resourceType === 'WebSocket') add(detailWrap, framesBlock());
       }
     } else {
       const t = r.timing;
       add(detailWrap, 
-        section('Temps', kvTable([['Début', fmtTime(r.startedAt)], ['Durée totale', fmtMs(r.durationMs)], ['Résolution DNS', fmtMs(t && t.dns)], ['Connexion', fmtMs(t && t.connect)], ['dont TLS', fmtMs(t && t.ssl)], ['Envoi', fmtMs(t && t.send)], ['Attente du serveur', fmtMs(t && t.wait)]])),
-        section('Taille et cache', kvTable([['Transférée', fmtBytes(r.encodedLength)], ['Décompressée', fmtBytes(r.decodedLength)], ['Cache disque', r.fromDiskCache ? 'oui' : 'non'], ['Cache mémoire', r.fromMemoryCache ? 'oui' : 'non'], ['Service worker', r.fromServiceWorker ? 'oui' : 'non']])),
-        r.redirectTo || r.redirectFrom || r.failureText || r.incomplete ? section('Particularités', kvTable([r.redirectTo ? ['Redirigée vers', r.redirectTo] : null, r.redirectFrom ? ['Issue d\'une redirection', 'oui'] : null, r.failureText ? ['Échec', r.failureText + (r.blockedReason ? ' (' + r.blockedReason + ')' : '')] : null, r.incomplete ? ['État', 'incomplète à l\'arrêt de la capture'] : null].filter(Boolean))) : null,
+        section('Time', kvTable([['Start', fmtTime(r.startedAt)], ['Total duration', fmtMs(r.durationMs)], ['DNS resolution', fmtMs(t && t.dns)], ['Connection', fmtMs(t && t.connect)], ['including TLS', fmtMs(t && t.ssl)], ['Sending', fmtMs(t && t.send)], ['Waiting for the server', fmtMs(t && t.wait)]])),
+        section('Size and cache', kvTable([['Transferred', fmtBytes(r.encodedLength)], ['Uncompressed', fmtBytes(r.decodedLength)], ['Disk cache', r.fromDiskCache ? 'yes' : 'no'], ['Memory cache', r.fromMemoryCache ? 'yes' : 'no'], ['Service worker', r.fromServiceWorker ? 'yes' : 'no']])),
+        r.redirectTo || r.redirectFrom || r.failureText || r.incomplete ? section('Notable points', kvTable([r.redirectTo ? ['Redirected to', r.redirectTo] : null, r.redirectFrom ? ['Result of a redirect', 'yes'] : null, r.failureText ? ['Failure', r.failureText + (r.blockedReason ? ' (' + r.blockedReason + ')' : '')] : null, r.incomplete ? ['Status', 'incomplete when the capture stopped'] : null].filter(Boolean))) : null,
       );
     }
   }
@@ -414,14 +414,14 @@ export function mount(root, ctx) {
   function framesBlock() {
     const frames = st.detailData ? st.detailData.frames : [];
     return section(
-      'Messages WebSocket (' + frames.length + ')',
+      'WebSocket messages (' + frames.length + ')',
       frames.length
-        ? h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Heure', 'Sens', 'Taille', 'Contenu'].map((x) => h('th', null, x)))), h('tbody', null, frames.slice(0, 300).map((f) => h('tr', null, h('td', null, fmtTime(f.time)), h('td', null, f.dir === 'sent' ? 'envoyé' : 'reçu'), h('td', null, f.length), h('td', { title: f.payload }, f.payload))))))
-        : h('p', { class: 'stats' }, 'Aucun message.'),
+        ? h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Time', 'Direction', 'Size', 'Content'].map((x) => h('th', null, x)))), h('tbody', null, frames.slice(0, 300).map((f) => h('tr', null, h('td', null, fmtTime(f.time)), h('td', null, f.dir === 'sent' ? 'sent' : 'received'), h('td', null, f.length), h('td', { title: f.payload }, f.payload))))))
+        : h('p', { class: 'stats' }, 'No messages.'),
     );
   }
 
-  // ---------- Rendu global ----------
+  // ---------- Overall rendering ----------
   function renderAll() {
     renderControls();
     renderWarnings();
@@ -436,7 +436,7 @@ export function mount(root, ctx) {
     exportEl.hidden = !st.recs.length;
   }
 
-  // ---------- Cycle de vie ----------
+  // ---------- Life cycle ----------
   let timer = null;
   const off = onChanged(() => {
     clearTimeout(timer);

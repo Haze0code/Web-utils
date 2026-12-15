@@ -1,4 +1,4 @@
-// Médias : inventaire injecté dans la page (fonction autonome) et utilitaires purs.
+// Media: inventory injected into the page (self-contained function) and pure helpers.
 
 export function collectMedia(maxBg) {
   const abs = (u) => { try { return new URL(u, location.href).href; } catch { return ''; } };
@@ -47,7 +47,7 @@ export function collectMedia(maxBg) {
   return { url: location.href, items: [...out.values()], svgs };
 }
 
-export const KIND_LABELS = { image: 'Images', video: 'Vidéos', audio: 'Audio', icon: 'Icônes', font: 'Polices', svg: 'SVG en ligne' };
+export const KIND_LABELS = { image: 'Images', video: 'Videos', audio: 'Audio', icon: 'Icons', font: 'Fonts', svg: 'Inline SVG' };
 
 export function extOf(url, mime = '') {
   if (url.startsWith('data:')) return (/^data:[^/]+\/([\w+.-]+)/.exec(url) || [])[1]?.replace('svg+xml', 'svg') || 'bin';
@@ -57,18 +57,18 @@ export function extOf(url, mime = '') {
   return 'bin';
 }
 
-/** Nom de fichier sûr pour chrome.downloads (dossier web-utils/<hôte>/). */
+/** Safe file name for chrome.downloads (web-utils/<host>/ folder). */
 export function fileNameFor(item, host, i) {
-  let base = 'fichier';
+  let base = 'file';
   if (!item.url.startsWith('data:')) {
-    try { base = decodeURIComponent(new URL(item.url).pathname.split('/').filter(Boolean).pop() || 'index'); } catch { base = 'fichier'; }
+    try { base = decodeURIComponent(new URL(item.url).pathname.split('/').filter(Boolean).pop() || 'index'); } catch { base = 'file'; }
   } else base = item.kind + '-' + (i + 1);
-  base = base.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'fichier';
+  base = base.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'file';
   const ext = extOf(item.url, item.mime);
   return `web-utils/${host.replace(/[^\w.-]+/g, '_')}/${base}.${ext}`;
 }
 
-/** Évite les doublons de nom dans un lot. */
+/** Avoids duplicate names in a batch. */
 export function uniqueNames(names) {
   const seen = new Map();
   return names.map((n) => { const k = (seen.get(n) || 0) + 1; seen.set(n, k); return k === 1 ? n : n.replace(/(\.[^./]+)$/, `-${k}$1`); });

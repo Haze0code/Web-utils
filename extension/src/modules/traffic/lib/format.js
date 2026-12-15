@@ -1,9 +1,9 @@
-// Formats d'affichage et petites aides sur les enregistrements de requêtes.
+// Display formats and small helpers for request records.
 export function fmtBytes(n) {
   if (n == null || Number.isNaN(n)) return '—';
-  if (n < 1024) return n + ' o';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' Ko';
-  return (n / 1024 / 1024).toFixed(1) + ' Mo';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
 }
 
 export function fmtMs(n) {
@@ -47,7 +47,7 @@ export function queryOf(url) {
   }
 }
 
-/** Famille d'une requête, pour les filtres. */
+/** Family of a request, for the filters. */
 export function typeGroup(rec) {
   switch (rec.resourceType) {
     case 'Fetch':
@@ -72,9 +72,9 @@ export function typeGroup(rec) {
   }
 }
 
-export const TYPE_LABELS = { api: 'Fetch/XHR', doc: 'Document', js: 'JS', css: 'CSS', img: 'Image', font: 'Police', media: 'Média', ws: 'WebSocket', other: 'Autre' };
+export const TYPE_LABELS = { api: 'Fetch/XHR', doc: 'Document', js: 'JS', css: 'CSS', img: 'Image', font: 'Font', media: 'Media', ws: 'WebSocket', other: 'Other' };
 
-/** 'err' (échec réseau), '2xx', '3xx', '4xx', '5xx' ou 'pending'. */
+/** 'err' (network failure), '2xx', '3xx', '4xx', '5xx' or 'pending'. */
 export function statusClass(rec) {
   if (rec.failureText) return 'err';
   if (rec.status == null) return 'pending';
@@ -82,30 +82,30 @@ export function statusClass(rec) {
 }
 
 export function statusLabel(rec) {
-  if (rec.failureText) return rec.canceled ? 'annulée' : 'échec';
-  if (rec.status == null) return rec.incomplete ? 'incomplète' : '…';
+  if (rec.failureText) return rec.canceled ? 'cancelled' : 'failed';
+  if (rec.status == null) return rec.incomplete ? 'incomplete' : '…';
   return String(rec.status);
 }
 
-/** Texte JSON indenté si possible, sinon texte brut. */
+/** Indented JSON text if possible, otherwise raw text. */
 export function prettyBody(text, mime) {
   if (text == null) return '';
   if (/json/i.test(mime || '') || /^\s*[[{]/.test(text)) {
     try {
       return JSON.stringify(JSON.parse(text), null, 2);
     } catch {
-      /* pas du JSON complet (tronqué) */
+      /* not complete JSON (truncated) */
     }
   }
   return text;
 }
 
 export const BODY_STATE_LABEL = {
-  none: 'Pas de corps',
-  pending: 'Récupération en cours',
-  stored: 'Corps enregistré',
-  truncated: 'Corps tronqué (limite de taille)',
-  skipped: 'Corps non enregistré (type non textuel)',
-  'too-large': 'Corps trop volumineux, ignoré',
-  failed: 'Corps indisponible',
+  none: 'No body',
+  pending: 'Retrieving',
+  stored: 'Body saved',
+  truncated: 'Body truncated (size limit)',
+  skipped: 'Body not saved (non-text type)',
+  'too-large': 'Body too large, skipped',
+  failed: 'Body unavailable',
 };

@@ -1,4 +1,4 @@
-// GraphQL : repérage des opérations dans les requêtes (corps JSON, lot, requête persistée, GET) et requête d'introspection.
+// GraphQL: spotting operations in requests (JSON body, batch, persisted query, GET) and the introspection query.
 
 const NAME = /[A-Za-z_]\w*/y;
 
@@ -37,7 +37,7 @@ function tokenize(src) {
   return out;
 }
 
-/** { type, name, fields[], variables[] } d'une requête GraphQL (texte). */
+/** { type, name, fields[], variables[] } of a GraphQL query (text). */
 export function parseQuery(src) {
   const toks = tokenize(String(src || ''));
   let i = 0;
@@ -73,7 +73,7 @@ export function parseQuery(src) {
       const prev = toks[i - 1];
       if (prev && (prev.v === '@' || prev.v === '$' || prev.v === '...')) continue;
       if (prev && prev.t === 'n' && prev.v === 'on') continue;
-      // alias : champ
+      // alias: field
       if (toks[i + 1] && toks[i + 1].v === ':' && toks[i + 2] && toks[i + 2].t === 'n') continue;
       fields.push(tk.v);
     }
@@ -83,7 +83,7 @@ export function parseQuery(src) {
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-/** Opérations contenues dans un corps de requête JSON (ou paramètres d'URL). Renvoie [] si ce n'est pas du GraphQL. */
+/** Operations contained in a JSON request body (or URL parameters). Returns [] if it is not GraphQL. */
 export function operationsFromBody(text) {
   let data;
   try {
@@ -120,12 +120,12 @@ export function operationsFromUrl(url) {
 
 export const looksLikeGraphqlUrl = (url) => /\/graphql(\/|\?|$)|\/gql(\/|\?|$)|\/graphiql/i.test(url);
 
-/** Requête d'introspection réduite : noms des types, requêtes, mutations et leurs arguments. */
+/** Reduced introspection query: type names, queries, mutations and their arguments. */
 export const INTROSPECTION_QUERY = 'query IntrospectionLite { __schema { queryType { name } mutationType { name } subscriptionType { name } types { name kind fields { name args { name type { name kind ofType { name kind } } } type { name kind ofType { name kind ofType { name kind } } } } } } }';
 
 const typeName = (t) => (t ? (t.name || (t.ofType ? typeName(t.ofType) : '') || t.kind) : '');
 
-/** Résumé d'une réponse d'introspection : { queries[], mutations[], subscriptions[], types } ou null. */
+/** Summary of an introspection response: { queries[], mutations[], subscriptions[], types } or null. */
 export function summarizeIntrospection(json) {
   const schema = json && json.data && json.data.__schema;
   if (!schema || !Array.isArray(schema.types)) return null;

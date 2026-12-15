@@ -2,9 +2,9 @@ node_modules/
 *.zip
 .venv/
 __pycache__/
-# Essais locaux, hors du projet
+# Local trials, outside the project
 scrapling-demo/
 tests/harness/tmp/
-# Copie d'une page de site tiers, gardée en local pour les tests
+# Copy of a third-party page, kept local for the tests
 tests/fixtures/accorarena-programmation.html
 .claude/settings.local.json

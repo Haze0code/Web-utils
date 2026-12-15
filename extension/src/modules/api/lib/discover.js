@@ -1,8 +1,8 @@
-// Découverte d'API sans capture : requêtes déjà faites par la page, URLs trouvées dans le code JavaScript,
-// documentation publique (OpenAPI / Swagger, WordPress, GraphQL…).
+// API discovery without capture: requests already made by the page, URLs found in the JavaScript code,
+// public documentation (OpenAPI / Swagger, WordPress, GraphQL…).
 import { summarizeIntrospection, INTROSPECTION_QUERY } from './graphql.js';
 
-// ---------- Côté page (injecté avec executeScript : doit être autonome) ----------
+// ---------- Page side (injected with executeScript: must be self-contained) ----------
 export function collectInPage(maxInline) {
   const origin = location.origin;
   const resources = performance
@@ -29,7 +29,7 @@ export function collectInPage(maxInline) {
   return { origin, url: location.href, resources, scripts, inline, links, globals };
 }
 
-// ---------- Recherche d'URLs d'API dans du code ----------
+// ---------- Looking for API URLs in code ----------
 const STATIC = /\.(js|mjs|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp4|webm|map|html?|txt|pdf)(\?|#|$)/i;
 const API_PATH = /^\/(?:api|rest|graphql|gql|v\d+|trpc|wp-json|services|ajax|backend|gateway|_next\/data|odata|rpc|jsonrpc|query|data|search|auth|oauth|users?|accounts?|items?|products?|orders?)\b[\w\-./{}$:?=&%,[\]@+]*$/i;
 const LITERAL = /(["'`])((?:https?:)?\/\/[^"'`\s]{6,200}|\/[^"'`\s]{2,200})\1/g;
@@ -37,7 +37,7 @@ const CALL = /(?:\.|\b)(get|post|put|patch|delete|request|fetch|ajax)\s*\(\s*(["
 
 const clean = (u) => u.replace(/\$\{[^}]*\}/g, '{param}').replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
 
-/** Candidats d'API trouvés dans un texte de script. Renvoie [{ url, method, via }] (URL absolue, sans doublon). */
+/** API candidates found in a script's text. Returns [{ url, method, via }] (absolute URL, no duplicates). */
 export function scanSource(text, baseUrl) {
   const found = new Map();
   const base = new URL(baseUrl);
@@ -65,11 +65,11 @@ export function scanSource(text, baseUrl) {
     const method = /^(get|post|put|patch|delete)$/.test(verb) ? verb : m[4] || (verb === 'fetch' ? 'GET' : '');
     add(m[3], method, 'appel ' + verb + '()');
   }
-  for (const m of text.matchAll(LITERAL)) add(m[2], '', 'chaîne dans le code');
+  for (const m of text.matchAll(LITERAL)) add(m[2], '', 'string in the code');
   return [...found.values()].slice(0, 400);
 }
 
-/** Télécharge quelques scripts du même site pour y chercher des URLs d'API. */
+/** Downloads a few scripts from the same site to look for API URLs. */
 export async function fetchScripts(srcs, origin, { limit = 12, maxBytes = 1_500_000, fetchImpl = globalThis.fetch, timeoutMs = 10000 } = {}) {
   const same = [...new Set(srcs)].filter((s) => {
     try {
@@ -79,7 +79,7 @@ export async function fetchScripts(srcs, origin, { limit = 12, maxBytes = 1_500_
       return false;
     }
   });
-  // Les gros bundles « main / app / index » d'abord, on laisse de côté les bibliothèques connues.
+  // Big "main / app / index" bundles first; known libraries are left out.
   same.sort((a, b) => score(b) - score(a));
   const out = [];
   for (const src of same.slice(0, limit)) {
@@ -93,7 +93,7 @@ export async function fetchScripts(srcs, origin, { limit = 12, maxBytes = 1_500_
       const text = (await res.text()).slice(0, maxBytes);
       out.push({ src, text });
     } catch {
-      /* script inaccessible : on passe au suivant */
+      /* script unreachable: go to the next one */
     }
   }
   return out;
@@ -103,7 +103,7 @@ const score = (s) => (/(main|app|index|bundle|chunk|vendor)/i.test(s) ? 2 : 0) +
 // ---------- OpenAPI / Swagger ----------
 const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
 
-/** Lit un document OpenAPI 3 / Swagger 2 (objet JSON). Renvoie null si ce n'en est pas un. */
+/** Reads an OpenAPI 3 / Swagger 2 document (JSON object). Returns null if it is not one. */
 export function parseOpenApi(doc) {
   if (!doc || typeof doc !== 'object' || !doc.paths || typeof doc.paths !== 'object' || !(doc.openapi || doc.swagger)) return null;
   const endpoints = [];
@@ -120,7 +120,7 @@ export function parseOpenApi(doc) {
   return { title: (doc.info && doc.info.title) || '', version: (doc.info && doc.info.version) || '', spec: doc.openapi ? 'OpenAPI ' + doc.openapi : 'Swagger ' + doc.swagger, servers, security: sec, endpoints };
 }
 
-/** Routes d'une API REST WordPress (/wp-json/). */
+/** Routes of a WordPress REST API (/wp-json/). */
 export function parseWpJson(doc) {
   if (!doc || typeof doc !== 'object' || !doc.routes || !doc.namespaces) return null;
   const endpoints = [];
@@ -130,7 +130,7 @@ export function parseWpJson(doc) {
   return { title: doc.name || 'WordPress', version: '', spec: 'WordPress REST', servers: [], security: [], endpoints, namespaces: doc.namespaces };
 }
 
-// ---------- Sondes ----------
+// ---------- Probes ----------
 export const DOC_PATHS = [
   '/openapi.json', '/openapi.yaml', '/swagger.json', '/swagger.yaml', '/api-docs', '/v2/api-docs', '/v3/api-docs', '/api/openapi.json', '/api/swagger.json', '/api/docs',
   '/swagger/v1/swagger.json', '/swagger-ui/', '/swagger-ui.html', '/docs', '/redoc', '/api/v1/openapi.json', '/api/v1/swagger.json', '/.well-known/openid-configuration', '/wp-json/', '/robots.txt',
@@ -159,7 +159,7 @@ const json = (t) => {
   }
 };
 
-/** Cherche une adresse de spécification dans une page Swagger UI / ReDoc / Scalar. */
+/** Looks for a specification address in a Swagger UI / ReDoc / Scalar page. */
 export function specUrlFromHtml(html, pageUrl) {
   const m = /(?:url\s*:\s*|spec-url\s*=\s*|data-url\s*=\s*|specUrl\s*[:=]\s*)["']([^"']+\.(?:json|ya?ml)[^"']*)["']/i.exec(html) || /["']((?:\/|https?:)[^"']*(?:openapi|swagger|api-docs)[^"']*\.json[^"']*)["']/i.exec(html);
   if (!m) return '';
@@ -171,8 +171,8 @@ export function specUrlFromHtml(html, pageUrl) {
 }
 
 /**
- * Sonde un site (requêtes GET sans cookies vers l'origine) à la recherche de documentation d'API.
- * Renvoie { found: [{ path, url, kind, title, version, spec, endpoints, count }], hints: [], probed }.
+ * Probes a site (GET requests without cookies to the origin) for API documentation.
+ * Returns { found: [{ path, url, kind, title, version, spec, endpoints, count }], hints: [], probed }.
  */
 export async function probeDocs(origin, { fetchImpl = globalThis.fetch, onProgress } = {}) {
   const found = [];
@@ -207,7 +207,7 @@ export async function probeDocs(origin, { fetchImpl = globalThis.fetch, onProgre
       continue;
     }
     if (/html/i.test(r.ct) && /swagger-ui|redoc|rapidoc|scalar|openapi/i.test(r.text)) {
-      const entry = { path, url: r.url, kind: 'doc-ui', title: (/<title>([^<]*)/i.exec(r.text) || [])[1] || 'Documentation', version: '', spec: 'interface de documentation', count: 0, endpoints: [] };
+      const entry = { path, url: r.url, kind: 'doc-ui', title: (/<title>([^<]*)/i.exec(r.text) || [])[1] || 'Documentation', version: '', spec: 'documentation interface', count: 0, endpoints: [] };
       const spec = specUrlFromHtml(r.text, r.url);
       if (spec) {
         const sr = await get(spec, { fetchImpl });
@@ -216,15 +216,15 @@ export async function probeDocs(origin, { fetchImpl = globalThis.fetch, onProgre
       }
       found.push(entry);
     } else if (/ya?ml/i.test(r.ct) || (/^(openapi|swagger):/m.test(r.text) && /^paths:/m.test(r.text))) {
-      found.push({ path, url: r.url, kind: 'openapi-yaml', title: (/^\s*title:\s*(.+)$/m.exec(r.text) || [])[1] || '', version: (/^\s*version:\s*(.+)$/m.exec(r.text) || [])[1] || '', spec: 'OpenAPI (YAML, non analysé)', count: 0, endpoints: [] });
+      found.push({ path, url: r.url, kind: 'openapi-yaml', title: (/^\s*title:\s*(.+)$/m.exec(r.text) || [])[1] || '', version: (/^\s*version:\s*(.+)$/m.exec(r.text) || [])[1] || '', spec: 'OpenAPI (YAML, not parsed)', count: 0, endpoints: [] });
     }
   }
   return { found, hints, probed: DOC_PATHS.length };
 }
 
 /**
- * Teste les chemins GraphQL courants avec une requête de lecture seule (« { __typename } »), puis tente l'introspection.
- * Renvoie [{ url, ok, introspection: { queries, mutations, subscriptions, types } | null, error }].
+ * Tests common GraphQL paths with a read-only query ("{ __typename }"), then tries introspection.
+ * Returns [{ url, ok, introspection: { queries, mutations, subscriptions, types } | null, error }].
  */
 export async function probeGraphql(origin, { fetchImpl = globalThis.fetch, extraPaths = [] } = {}) {
   const out = [];
@@ -238,7 +238,7 @@ export async function probeGraphql(origin, { fetchImpl = globalThis.fetch, extra
     const i = await get(url, { fetchImpl, method: 'POST', headers, body: JSON.stringify({ query: INTROSPECTION_QUERY }) });
     const ij = json(i.text);
     entry.introspection = summarizeIntrospection(ij);
-    if (!entry.introspection) entry.error = ij && ij.errors && ij.errors[0] ? String(ij.errors[0].message).slice(0, 160) : 'introspection désactivée';
+    if (!entry.introspection) entry.error = ij && ij.errors && ij.errors[0] ? String(ij.errors[0].message).slice(0, 160) : 'introspection disabled';
     out.push(entry);
   }
   return out;

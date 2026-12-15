@@ -1,4 +1,4 @@
-// Module Émulation : appareil, réseau, processeur, position, langue, fuseau, couleurs, vision, JavaScript.
+// Emulation module: device, network, processor, position, language, time zone, colors, vision, JavaScript.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab, hostOf } from '../../core/page.js';
 import { bgCommand } from '../../core/bg.js';
@@ -9,7 +9,7 @@ const DRAFT = 'emulate:draft';
 const blank = () => ({ device: '', width: 400, height: 800, dpr: 2, mobile: true, network: '', cpu: 1, geo: '', lat: 48.8566, lon: 2.3522, locale: '', timezone: '', colorScheme: '', reducedMotion: false, forcedColors: false, print: false, vision: 'none', noJs: false, userAgent: '' });
 
 export async function peek() {
-  try { const tab = await getActiveTab(); const r = await bgCommand('emulate:state', { tabId: tab.id }); return r.settings ? { badge: 'actif' } : null; } catch { return null; }
+  try { const tab = await getActiveTab(); const r = await bgCommand('emulate:state', { tabId: tab.id }); return r.settings ? { badge: 'on' } : null; } catch { return null; }
 }
 
 export function mount(root, ctx) {
@@ -27,23 +27,23 @@ export function mount(root, ctx) {
   }
 
   async function apply() {
-    if (!st.tab || !/^https?:|^file:/.test(st.tab.url || '')) return ctx.toast('Ouvre une page web ordinaire', 'error');
+    if (!st.tab || !/^https?:|^file:/.test(st.tab.url || '')) return ctx.toast('Open an ordinary web page', 'error');
     st.busy = true;
     render();
     try {
       await chrome.storage.local.set({ [DRAFT]: st.s });
       const r = await bgCommand('emulate:apply', { tabId: st.tab.id, settings: st.s });
       st.active = r.settings;
-      ctx.toast(r.errors && r.errors.length ? 'Appliqué, sauf : ' + r.errors.join(' ; ') : 'Émulation appliquée' + (st.s.network || st.s.noJs || st.s.userAgent || st.s.locale ? ' : recharge la page' : ''), r.errors && r.errors.length ? 'error' : 'info');
+      ctx.toast(r.errors && r.errors.length ? 'Applied, except: ' + r.errors.join('; ') : 'Emulation applied' + (st.s.network || st.s.noJs || st.s.userAgent || st.s.locale ? ': reload the page' : ''), r.errors && r.errors.length ? 'error' : 'info');
     } catch (e) {
-      ctx.toast(/another debugger|already attached/i.test(e.message) ? 'DevTools est ouvert sur cet onglet : ferme-le pour émuler.' : e.message, 'error');
+      ctx.toast(/another debugger|already attached/i.test(e.message) ? 'DevTools is open on this tab: close it to emulate.' : e.message, 'error');
     }
     st.busy = false;
     render();
   }
 
   async function reset() {
-    try { await bgCommand('emulate:clear', { tabId: st.tab.id }); st.active = null; ctx.toast('Émulation retirée'); } catch (e) { ctx.toast(e.message, 'error'); }
+    try { await bgCommand('emulate:clear', { tabId: st.tab.id }); st.active = null; ctx.toast('Emulation removed'); } catch (e) { ctx.toast(e.message, 'error'); }
     render();
   }
 
@@ -56,19 +56,19 @@ export function mount(root, ctx) {
     const chk = (k, l) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s[k], onchange: (e) => (s[k] = e.target.checked) }), l);
     const field = (l, n) => h('label', null, l, n);
     if (st.err) add(el, notice(st.err, 'error'));
-    add(el, card('État', st.active ? 'actif' : 'aucune émulation', st.active ? h('p', null, describe(st.active).join(' · ') || 'Réglages par défaut') : h('p', null, 'L\'onglet s\'affiche normalement.'),
-      h('div', { class: 'row' }, btn(st.busy ? 'Application…' : 'Appliquer à cet onglet', apply, { kind: 'primary', ic: 'play', disabled: st.busy }), st.active ? btn('Tout réinitialiser', reset, { kind: 'danger', ic: 'stop' }) : null),
-      small('Utilise le débogueur de Chrome : la bannière « débogage » reste affichée tant que l\'émulation est active. Les réglages ne valent que pour cet onglet.')));
-    add(el, card('Écran et appareil', null, h('div', { class: 'opts' }, field('Appareil', sel('device', DEVICES.map((d) => [d.id, d.label]), true)),
-      s.device === 'custom' ? [field('Largeur', num('width')), field('Hauteur', num('height')), field('Densité', num('dpr', 0.25))] : null),
-      s.device === 'custom' ? chk('mobile', 'Mobile (tactile, viewport mobile)') : null,
-      field('User-Agent (vide = celui de l\'appareil)', txt('userAgent', 'Mozilla/5.0 …'))));
-    add(el, card('Réseau et processeur', null, h('div', { class: 'opts' }, field('Réseau', sel('network', NETWORKS.map((n) => [n.id, n.label]))), field('Processeur', sel('cpu', [[1, 'Normal'], [4, '4× plus lent'], [6, '6× plus lent'], [20, '20× plus lent']]))), chk('noJs', 'Désactiver JavaScript (recharger la page)')));
-    add(el, card('Lieu et langue', null, h('div', { class: 'opts' }, field('Position', sel('geo', PLACES, true)), s.geo === 'custom' ? [field('Latitude', num('lat', 0.0001)), field('Longitude', num('lon', 0.0001))] : null,
-      field('Langue', sel('locale', [['', 'Réelle'], ['fr-FR', 'Français (France)'], ['en-US', 'Anglais (États-Unis)'], ['en-GB', 'Anglais (Royaume-Uni)'], ['de-DE', 'Allemand'], ['es-ES', 'Espagnol'], ['it-IT', 'Italien'], ['ja-JP', 'Japonais'], ['ar-SA', 'Arabe']])),
-      field('Fuseau horaire', sel('timezone', [['', 'Réel'], ['Europe/Paris', 'Paris'], ['Europe/London', 'Londres'], ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'], ['Asia/Tokyo', 'Tokyo'], ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC']])))));
-    add(el, card('Affichage et vision', null, h('div', { class: 'opts' }, field('Thème du système', sel('colorScheme', [['', 'Réel'], ['dark', 'Sombre'], ['light', 'Clair']])), field('Vision', sel('vision', VISION))),
-      h('div', { class: 'row wrap' }, chk('reducedMotion', 'Animations réduites'), chk('forcedColors', 'Couleurs forcées (contraste élevé)'), chk('print', 'Style d\'impression'))));
+    add(el, card('Status', st.active ? 'on' : 'no emulation', st.active ? h('p', null, describe(st.active).join(' · ') || 'Default settings') : h('p', null, 'The tab displays normally.'),
+      h('div', { class: 'row' }, btn(st.busy ? 'Applying…' : 'Apply to this tab', apply, { kind: 'primary', ic: 'play', disabled: st.busy }), st.active ? btn('Reset everything', reset, { kind: 'danger', ic: 'stop' }) : null),
+      small('Uses Chrome\'s debugger: the "debugging" banner stays while emulation is active. Settings only apply to this tab.')));
+    add(el, card('Screen and device', null, h('div', { class: 'opts' }, field('Device', sel('device', DEVICES.map((d) => [d.id, d.label]), true)),
+      s.device === 'custom' ? [field('Width', num('width')), field('Height', num('height')), field('Density', num('dpr', 0.25))] : null),
+      s.device === 'custom' ? chk('mobile', 'Mobile (touch, mobile viewport)') : null,
+      field('User-Agent (empty = the device\'s own)', txt('userAgent', 'Mozilla/5.0 …'))));
+    add(el, card('Network and processor', null, h('div', { class: 'opts' }, field('Network', sel('network', NETWORKS.map((n) => [n.id, n.label]))), field('Processor', sel('cpu', [[1, 'Normal'], [4, '4× slower'], [6, '6× slower'], [20, '20× slower']]))), chk('noJs', 'Disable JavaScript (reload the page)')));
+    add(el, card('Place and language', null, h('div', { class: 'opts' }, field('Location', sel('geo', PLACES, true)), s.geo === 'custom' ? [field('Latitude', num('lat', 0.0001)), field('Longitude', num('lon', 0.0001))] : null,
+      field('Language', sel('locale', [['', 'Actual'], ['fr-FR', 'French (France)'], ['en-US', 'English (United States)'], ['en-GB', 'English (United Kingdom)'], ['de-DE', 'German'], ['es-ES', 'Spanish'], ['it-IT', 'Italian'], ['ja-JP', 'Japanese'], ['ar-SA', 'Arabic']])),
+      field('Time zone', sel('timezone', [['', 'Actual'], ['Europe/Paris', 'Paris'], ['Europe/London', 'London'], ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'], ['Asia/Tokyo', 'Tokyo'], ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC']])))));
+    add(el, card('Display and vision', null, h('div', { class: 'opts' }, field('System theme', sel('colorScheme', [['', 'Actual'], ['dark', 'Dark'], ['light', 'Light']])), field('Vision', sel('vision', VISION))),
+      h('div', { class: 'row wrap' }, chk('reducedMotion', 'Reduced motion'), chk('forcedColors', 'Forced colors (high contrast)'), chk('print', 'Print style'))));
   }
 
   const off = ctx.onTabChange(load);

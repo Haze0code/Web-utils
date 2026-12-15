@@ -1,4 +1,4 @@
-// Module Arborescence : plan d'un site à partir de son sitemap et de ses liens. Arbre à déplier, schéma, constats, exports.
+// Site tree module: map of a site from its sitemap and its links. Expandable tree, diagram, findings, exports.
 import { h, clear, icon } from '../../core/dom.js';
 import { getActiveTab, hostOf, isInjectable } from '../../core/page.js';
 import { parseHtml } from '../../core/parse.js';
@@ -12,7 +12,7 @@ import { layout, stateOf, toFreeMind, toHtml, toJson, toMarkdown, toMermaid, toR
 
 export async function peek() { return null; }
 
-// Dernier plan dressé : gardé tant que le panneau est ouvert, pour ne pas tout relire en changeant d'outil.
+// Last map drawn: kept while the panel is open, so as not to read everything again when changing tools.
 let last = null;
 const STEP = 60;
 
@@ -24,58 +24,58 @@ export function mount(root, ctx) {
 
   getActiveTab().then((t) => {
     if (t && isInjectable(t.url) && /^https?:/.test(t.url)) st.start = new URL(t.url).origin + '/';
-    // Plan d'un autre site : on ne l'affiche pas, on repart de la page ouverte.
+    // Map of another site: not shown, start again from the open page.
     if (st.res && st.start && !sameSite(st.res.start, st.start)) st.res = null; else if (st.res) st.start = st.res.start;
     drawForm(); drawOut();
   });
 
   async function run() {
     let start;
-    try { start = new URL(/^https?:\/\//i.test(st.start) ? st.start : 'https://' + st.start.trim()); } catch { return ctx.toast('Adresse de départ invalide', 'error'); }
+    try { start = new URL(/^https?:\/\//i.test(st.start) ? st.start : 'https://' + st.start.trim()); } catch { return ctx.toast('Invalid start address', 'error'); }
     const ctrl = (st.running = new AbortController());
-    Object.assign(st, { error: '', res: null, progress: 'Lecture du sitemap…' });
+    Object.assign(st, { error: '', res: null, progress: 'Reading the sitemap…' });
     drawForm(); drawOut();
     let tick = 0;
     const say = (t) => { st.progress = t; if (Date.now() - tick > 250) { tick = Date.now(); const p = form.querySelector('.tree-progress'); if (p) p.textContent = t; } };
     try {
-      // Le site peut renvoyer vers www ou vers une autre langue : on suit, pour explorer le bon domaine.
+      // The site may redirect to www or to another language: follow it, to explore the right domain.
       try { const r = await fetch(start.href, { credentials: st.cookies ? 'include' : 'omit', signal: ctrl.signal }); if (r.url && sameSite(r.url, start.href)) start = new URL(new URL(r.url).origin + start.pathname + start.search); } catch (e) { if (e.name === 'AbortError') throw e; }
       const dir = start.pathname.replace(/[^/]*$/, '');
       const accept = st.folder && dir !== '/' ? (u) => { try { const p = new URL(u).pathname; return p.startsWith(dir) || p + '/' === dir; } catch { return false; } } : () => true;
-      const fetchImpl = politeFetch(fetch.bind(globalThis), { onWait: (ms) => say(`Le site demande de ralentir : pause de ${Math.round(ms / 1000)} s…`) });
-      const sm = await readSitemaps(start.origin, { fetchImpl, signal: ctrl.signal, onProgress: (n, m) => say(`Sitemap : ${n} adresses (${m} fichier${m > 1 ? 's' : ''})…`) });
+      const fetchImpl = politeFetch(fetch.bind(globalThis), { onWait: (ms) => say(`The site asks to slow down: pausing ${Math.round(ms / 1000)} s…`) });
+      const sm = await readSitemaps(start.origin, { fetchImpl, signal: ctrl.signal, onProgress: (n, m) => say(`Sitemap: ${n} addresses (${m} file${m > 1 ? 's' : ''})…`) });
       const seeds = sm.urls.filter(accept);
-      // Rapide : le sitemap suffit. S'il n'y en a pas, on suit les liens des premières pages.
+      // Quick: the sitemap is enough. If there is none, the links of the first pages are followed.
       const max = st.mode === 'full' ? Math.min(2000, Math.max(1, st.max || 200)) : seeds.length ? 1 : 40;
-      const c = ctrl.signal.aborted ? { pages: [], pending: 0 } : await crawl(start.href, { max, fetchImpl, concurrency: 4, delay: Math.max(0, st.delay), parse: parseHtml, signal: ctrl.signal, credentials: st.cookies ? 'include' : 'omit', accept, lateSeeds: st.mode === 'full' ? seeds.map((u) => u.replace(/^https?:\/\/[^/]+/, start.origin)) : [], onPage: (p, s) => say(`${s.done} page${s.done > 1 ? 's' : ''} lue${s.done > 1 ? 's' : ''} · ${s.queued} en attente · ${trunc(new URL(p.url).pathname, 40)}`) });
-      const g = gather({ start: start.href, sitemap: seeds, crawled: c.pages.filter((p) => p.error !== 'arrêté'), accept });
+      const c = ctrl.signal.aborted ? { pages: [], pending: 0 } : await crawl(start.href, { max, fetchImpl, concurrency: 4, delay: Math.max(0, st.delay), parse: parseHtml, signal: ctrl.signal, credentials: st.cookies ? 'include' : 'omit', accept, lateSeeds: st.mode === 'full' ? seeds.map((u) => u.replace(/^https?:\/\/[^/]+/, start.origin)) : [], onPage: (p, s) => say(`${s.done} page${s.done > 1 ? 's' : ''} read · ${s.queued} waiting · ${trunc(new URL(p.url).pathname, 40)}`) });
+      const g = gather({ start: start.href, sitemap: seeds, crawled: c.pages.filter((p) => p.error !== 'stopped'), accept });
       const ok = c.pages.some((p) => p.status > 0);
-      if (!ok && !seeds.length) throw new Error(ctrl.signal.aborted ? 'Arrêté avant d\'avoir trouvé des pages.' : 'Le site n\'a pas répondu, ou il bloque la lecture automatique.');
+      if (!ok && !seeds.length) throw new Error(ctrl.signal.aborted ? 'Stopped before any page was found.' : 'The site did not respond, or blocks automated reading.');
       const full = st.mode === 'full' && !c.pending && !ctrl.signal.aborted;
       const host = hostOf(start.href);
       last = st.res = { ...g, host, at: new Date(), mode: st.mode, sitemap: seeds.length, maps: sm.maps.length, missed: sm.missed.length, truncated: sm.truncated, visited: c.pages.length, pending: c.pending, stopped: ctrl.signal.aborted, trees: { path: pathTree(g.pages, host), click: clickTree(g.pages, start.href, host) } };
       st.res.issues = insights(g, { full, hasSitemap: seeds.length > 0, robots: sm.robots, blocks: robotsBlocks });
       Object.assign(st, { by: 'path', q: '', view: 'tree', open: new Set(), shown: new Map(), titles: false });
-    } catch (e) { st.error = e.name === 'AbortError' ? 'Arrêté.' : e.message; }
+    } catch (e) { st.error = e.name === 'AbortError' ? 'Stopped.' : e.message; }
     st.running = null;
     drawForm(); drawOut();
   }
 
   function drawForm() {
     clear(form);
-    const go = h('input', { type: 'text', class: 'mono', value: st.start, placeholder: 'https://exemple.fr/', 'aria-label': 'Site', disabled: !!st.running, oninput: (e) => (st.start = e.target.value), onkeydown: (e) => e.key === 'Enter' && run() });
+    const go = h('input', { type: 'text', class: 'mono', value: st.start, placeholder: 'https://example.com/', 'aria-label': 'Site', disabled: !!st.running, oninput: (e) => (st.start = e.target.value), onkeydown: (e) => e.key === 'Enter' && run() });
     add(form, card('Site', null, go,
-      seg([['quick', 'Rapide'], ['full', 'Complète']], st.mode, (v) => { if (!st.running) { st.mode = v; drawForm(); } }),
-      small(st.mode === 'quick' ? 'Lit le sitemap du site : quelques secondes, même pour des milliers de pages. Sans sitemap, suit les liens de 40 pages.' : 'Visite aussi les pages une à une : ajoute les titres, les erreurs, les pages oubliées et le plan par clics.'),
-      st.running ? h('div', { class: 'row' }, btn('Arrêter', () => st.running.abort(), { kind: 'danger solid', ic: 'stop' }), h('span', { class: 'stats tree-progress', role: 'status' }, st.progress)) : btn(st.res ? 'Refaire l\'arborescence' : 'Générer l\'arborescence', run, { kind: 'primary', ic: 'tree' }),
-      st.running ? null : h('details', { class: 'foot' }, h('summary', null, 'Plus d\'options'), h('div', { class: 'opts' },
-        st.mode === 'full' ? h('label', null, 'Pages à visiter au plus', h('input', { type: 'number', min: 1, max: 2000, value: st.max, oninput: (e) => (st.max = +e.target.value) })) : null,
-        h('label', null, 'Pause entre pages (ms)', h('input', { type: 'number', min: 0, step: 100, value: st.delay, oninput: (e) => (st.delay = +e.target.value || 0) })),
-        h('label', { class: 'check wide' }, h('input', { type: 'checkbox', checked: st.folder, onchange: (e) => (st.folder = e.target.checked) }), 'Seulement le dossier de l\'adresse (par exemple /blog/)'),
-        h('label', { class: 'check wide' }, h('input', { type: 'checkbox', checked: st.cookies, onchange: (e) => (st.cookies = e.target.checked) }), 'Avec ma session (pages réservées aux connectés)')))));
+      seg([['quick', 'Quick'], ['full', 'Full']], st.mode, (v) => { if (!st.running) { st.mode = v; drawForm(); } }),
+      small(st.mode === 'quick' ? 'Reads the site\'s sitemap: a few seconds, even for thousands of pages. Without a sitemap, follows the links of 40 pages.' : 'Also visits the pages one by one: adds titles, errors, forgotten pages and the map by clicks.'),
+      st.running ? h('div', { class: 'row' }, btn('Stop', () => st.running.abort(), { kind: 'danger solid', ic: 'stop' }), h('span', { class: 'stats tree-progress', role: 'status' }, st.progress)) : btn(st.res ? 'Rebuild the tree' : 'Build the tree', run, { kind: 'primary', ic: 'tree' }),
+      st.running ? null : h('details', { class: 'foot' }, h('summary', null, 'More options'), h('div', { class: 'opts' },
+        st.mode === 'full' ? h('label', null, 'Maximum pages to visit', h('input', { type: 'number', min: 1, max: 2000, value: st.max, oninput: (e) => (st.max = +e.target.value) })) : null,
+        h('label', null, 'Pause between pages (ms)', h('input', { type: 'number', min: 0, step: 100, value: st.delay, oninput: (e) => (st.delay = +e.target.value || 0) })),
+        h('label', { class: 'check wide' }, h('input', { type: 'checkbox', checked: st.folder, onchange: (e) => (st.folder = e.target.checked) }), 'Only this address\'s folder (for example /blog/)'),
+        h('label', { class: 'check wide' }, h('input', { type: 'checkbox', checked: st.cookies, onchange: (e) => (st.cookies = e.target.checked) }), 'With my session (members-only pages)')))));
   }
 
-  // ---------- Résultat ----------
+  // ---------- Result ----------
   const current = () => {
     const t = st.res.trees[st.by], q = st.q.trim().toLowerCase();
     return q ? filterTree(t, (n) => (n.name + ' ' + (n.page ? n.page.title + ' ' + n.page.key : '')).toLowerCase().includes(q)) : t;
@@ -88,29 +88,29 @@ export function mount(root, ctx) {
     const r = st.res;
     if (!r) return;
     const folders = r.trees.path.children.filter((n) => n.children.length).length;
-    add(out, statsRow(stat(r.pages.size, 'pages'), stat(folders, 'rubriques'), stat(depthOf(r.trees.path), 'niveaux'), stat(r.sitemap, 'au sitemap')));
-    const notes = [r.stopped ? 'Arrêtée en cours de route : le plan est partiel.' : '', r.missed ? `${r.missed} sitemap(s) annoncé(s) mais illisible(s) : il peut manquer des pages.` : !r.sitemap ? 'Aucun sitemap trouvé.' : '', r.truncated ? 'Sitemap très gros : les 50 000 premières adresses sont gardées.' : '', r.mode === 'full' && r.pending ? `${r.pending} page(s) trouvée(s) mais pas visitée(s) : elles sont dans le plan, sans titre ni état.` : '', r.mode === 'quick' && !r.sitemap ? 'Lance la version complète pour aller plus loin.' : ''].filter(Boolean);
+    add(out, statsRow(stat(r.pages.size, 'pages'), stat(folders, 'sections'), stat(depthOf(r.trees.path), 'levels'), stat(r.sitemap, 'in sitemap')));
+    const notes = [r.stopped ? 'Stopped along the way: the map is partial.' : '', r.missed ? `${r.missed} sitemap(s) announced but unreadable: some pages may be missing.` : !r.sitemap ? 'No sitemap found.' : '', r.truncated ? 'Very large sitemap: the first 50,000 addresses are kept.' : '', r.mode === 'full' && r.pending ? `${r.pending} page(s) found but not visited: they are on the map, without a title or status.` : '', r.mode === 'quick' && !r.sitemap ? 'Run the full version to go further.' : ''].filter(Boolean);
     if (notes.length) add(out, small(notes.join(' ')));
-    add(out, seg([['tree', 'Arbre'], ['map', 'Schéma'], ['issues', 'Constats', r.issues.length]], st.view, (v) => { st.view = v; drawOut(); }));
-    if (st.view === 'issues') add(out, card('Ce que le plan révèle', r.issues.length, findings(r.issues, { ctx, empty: r.mode === 'quick' ? 'Rien à signaler. La version complète vérifie aussi les erreurs et les pages orphelines.' : 'Rien à signaler.' })));
+    add(out, seg([['tree', 'Tree'], ['map', 'Schema'], ['issues', 'Findings', r.issues.length]], st.view, (v) => { st.view = v; drawOut(); }));
+    if (st.view === 'issues') add(out, card('What the map reveals', r.issues.length, findings(r.issues, { ctx, empty: r.mode === 'quick' ? 'Nothing to report. The full version also checks errors and orphan pages.' : 'Nothing to report.' })));
     else {
       const body = h('div');
       const draw = () => { clear(body); if (st.view === 'tree') drawTree(body); else drawMap(body); };
       add(out, h('div', { class: 'row wrap' },
-        r.visited > 1 ? h('select', { class: 'fit', 'aria-label': 'Classement', onchange: (e) => { st.by = e.target.value; st.open.clear(); draw(); } }, [['path', 'Par adresse'], ['click', 'Par clics depuis l\'accueil']].map(([v, l]) => h('option', { value: v, selected: st.by === v }, l))) : null,
-        hasTitles() ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.titles, onchange: (e) => { st.titles = e.target.checked; draw(); } }), 'Titres des pages') : null),
-      h('input', { type: 'search', placeholder: 'Chercher une page…', 'aria-label': 'Chercher une page', value: st.q, oninput: (e) => { st.q = e.target.value; draw(); } }), body);
+        r.visited > 1 ? h('select', { class: 'fit', 'aria-label': 'Order', onchange: (e) => { st.by = e.target.value; st.open.clear(); draw(); } }, [['path', 'By address'], ['click', 'By clicks from the home page']].map(([v, l]) => h('option', { value: v, selected: st.by === v }, l))) : null,
+        hasTitles() ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.titles, onchange: (e) => { st.titles = e.target.checked; draw(); } }), 'Page titles') : null),
+      h('input', { type: 'search', placeholder: 'Find a page…', 'aria-label': 'Find a page', value: st.q, oninput: (e) => { st.q = e.target.value; draw(); } }), body);
       draw();
     }
-    if (r.subs.size) add(out, card('Sous-domaines liés', r.subs.size, h('ul', { class: 'plain' }, [...r.subs].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([d, n]) => h('li', null, h('a', { href: 'https://' + d, target: '_blank', rel: 'noopener noreferrer' }, d), ` · ${n} lien(s)`)))));
+    if (r.subs.size) add(out, card('Linked subdomains', r.subs.size, h('ul', { class: 'plain' }, [...r.subs].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([d, n]) => h('li', null, h('a', { href: 'https://' + d, target: '_blank', rel: 'noopener noreferrer' }, d), ` · ${n} link(s)`)))));
     add(out, exportCard());
   }
 
   function drawTree(box) {
     const t = current();
-    if (!t) return void add(box, notice('Aucune page ne correspond.'));
+    if (!t) return void add(box, notice('No matching page.'));
     const searching = !!st.q.trim();
-    // auto : déplié d'office (racine, recherche, ou dossier seul dans le sien).
+    // auto: expanded by default (root, search, or folder alone in its parent).
     function row(n, id, d, auto) {
       const li = h('li'), p = n.page, kids = n.children.length;
       const sub = h('ul', { class: 'tree', role: 'group' });
@@ -120,11 +120,11 @@ export function mount(root, ctx) {
         clear(sub);
         const max = st.shown.get(id) || STEP;
         add(sub, n.children.slice(0, max).map((c) => row(c, id + '/' + c.name, d + 1, dflt && n.children.length === 1)));
-        if (n.children.length > max) add(sub, h('li', null, h('button', { class: 'link-btn', onclick: () => { st.shown.set(id, max + STEP * 4); fill(); } }, `Afficher plus (${n.children.length - max} restants)`)));
+        if (n.children.length > max) add(sub, h('li', null, h('button', { class: 'link-btn', onclick: () => { st.shown.set(id, max + STEP * 4); fill(); } }, `Show more (${n.children.length - max} left)`)));
       };
-      const tog = kids ? h('button', { class: 'tree-tog', 'aria-expanded': String(isOpen), 'aria-label': 'Déplier ' + n.name, onclick: () => { isOpen = !isOpen; st.open.delete(id); st.open.delete('+' + id); if (isOpen !== dflt) st.open.add(dflt ? id : '+' + id); tog.setAttribute('aria-expanded', String(isOpen)); sub.hidden = !isOpen; if (isOpen && !sub.childNodes.length) fill(); } }, icon('chevron', 12)) : h('span', { class: 'tree-tog' });
+      const tog = kids ? h('button', { class: 'tree-tog', 'aria-expanded': String(isOpen), 'aria-label': 'Expand ' + n.name, onclick: () => { isOpen = !isOpen; st.open.delete(id); st.open.delete('+' + id); if (isOpen !== dflt) st.open.add(dflt ? id : '+' + id); tog.setAttribute('aria-expanded', String(isOpen)); sub.hidden = !isOpen; if (isOpen && !sub.childNodes.length) fill(); } }, icon('chevron', 12)) : h('span', { class: 'tree-tog' });
       const state = stateOf(p), label = labelOf(n, st.titles);
-      add(li, h('div', { class: 'tree-row' }, tog, p ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', title: (p.title ? p.title + '\n' : '') + p.url }, label) : h('span', { class: 'tree-dir', title: n.group ? null : 'Dossier sans page propre' }, label), kids ? h('small', null, String(n.count)) : null, state ? h('span', { class: 'kind' + (/erreur|injoignable/.test(state) ? ' danger' : '') }, state) : null), sub);
+      add(li, h('div', { class: 'tree-row' }, tog, p ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', title: (p.title ? p.title + '\n' : '') + p.url }, label) : h('span', { class: 'tree-dir', title: n.group ? null : 'Folder without a page of its own' }, label), kids ? h('small', null, String(n.count)) : null, state ? h('span', { class: 'kind' + (/error|unreachable/.test(state) ? ' danger' : '') }, state) : null), sub);
       sub.hidden = !isOpen;
       if (isOpen) fill();
       return li;
@@ -136,59 +136,59 @@ export function mount(root, ctx) {
     const t = current();
     if (!t) return null;
     let cap = st.cap, depth = st.depth, p = prune(t, { cap, depth, titles: st.titles });
-    // Au-delà, le schéma devient illisible et trop grand pour une image.
+    // Beyond this, the diagram becomes unreadable and too large for an image.
     while (layout(p).boxes.length > 1500 && cap > 3) { cap = Math.floor(cap / 2); p = prune(t, { cap, depth, titles: st.titles }); }
     return { ...toSvg(p, { title, interactive: !title }), n: p };
   }
   function drawMap(box) {
     const set = (k) => (e) => { st[k] = +e.target.value; clear(box); drawMap(box); };
     const s = sketch('');
-    if (!s) return void add(box, notice('Aucune page ne correspond.'));
-    // Le SVG vient de nos propres fonctions, textes échappés ; il est tout de même lu comme un document, jamais injecté en HTML.
+    if (!s) return void add(box, notice('No matching page.'));
+    // The SVG comes from our own functions, with escaped texts; it is still read as a document, never injected as HTML.
     const svg = document.importNode(new DOMParser().parseFromString(s.svg, 'image/svg+xml').documentElement, true);
-    const map = h('div', { class: 'tree-map' + (st.fit ? ' fit' : ''), tabindex: '0', 'aria-label': 'Schéma du site' }, svg);
-    const big = () => { const g = toSvg(s.n, { title: 'Arborescence de ' + st.res.host, interactive: true }); chrome.tabs.create({ url: URL.createObjectURL(new Blob([g.svg], { type: 'image/svg+xml' })), active: true }); };
+    const map = h('div', { class: 'tree-map' + (st.fit ? ' fit' : ''), tabindex: '0', 'aria-label': 'Site diagram' }, svg);
+    const big = () => { const g = toSvg(s.n, { title: 'Site tree of ' + st.res.host, interactive: true }); chrome.tabs.create({ url: URL.createObjectURL(new Blob([g.svg], { type: 'image/svg+xml' })), active: true }); };
     const pick = (label, k, list) => h('label', { class: 'field' }, label, h('select', { onchange: set(k) }, list.map(([v, l]) => h('option', { value: v, selected: st[k] === v }, l))));
-    add(box, h('div', { class: 'stack' }, h('div', { class: 'opts' }, pick('Niveaux', 'depth', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [0, 'Tous']]), pick('Pages par rubrique', 'cap', [[5, '5 puis résumé'], [12, '12 puis résumé'], [30, '30 puis résumé'], [0, 'Toutes']])), h('div', { class: 'row wrap' }, btn('Ouvrir en grand', big, { ic: 'external' }), btn(st.fit ? 'Taille réelle' : 'Vue d\'ensemble', () => { st.fit = !st.fit; clear(box); drawMap(box); })), map, small('Fais défiler pour parcourir, clique sur une case pour ouvrir la page.')));
-    // La case de départ est au milieu de la hauteur : on l'amène à l'écran.
+    add(box, h('div', { class: 'stack' }, h('div', { class: 'opts' }, pick('Levels', 'depth', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [0, 'All']]), pick('Pages per section', 'cap', [[5, '5 then summary'], [12, '12 then summary'], [30, '30 then summary'], [0, 'All']])), h('div', { class: 'row wrap' }, btn('Open full size', big, { ic: 'external' }), btn(st.fit ? 'Actual size' : 'Overview', () => { st.fit = !st.fit; clear(box); drawMap(box); })), map, small('Scroll to look around, click a box to open the page.')));
+    // The starting box is halfway down: bring it into view.
     requestAnimationFrame(() => (map.scrollTop = (s.height - map.clientHeight) / 2));
   }
 
   // ---------- Exports ----------
-  const FORMATS = [['html', 'Page web à déplier'], ['png', 'Image du schéma (PNG)'], ['svg', 'Schéma vectoriel (SVG, Figma)'], ['csv', 'Tableau (CSV)'], ['txt', 'Texte'], ['md', 'Markdown'], ['mm', 'Carte mentale (XMind, Freeplane)'], ['mmd', 'Mermaid'], ['json', 'JSON'], ['xml', 'Nouveau sitemap.xml']];
+  const FORMATS = [['html', 'Expandable web page'], ['png', 'Diagram image (PNG)'], ['svg', 'Vector diagram (SVG, Figma)'], ['csv', 'Table (CSV)'], ['txt', 'Text'], ['md', 'Markdown'], ['mm', 'Mind map (XMind, Freeplane)'], ['mmd', 'Mermaid'], ['json', 'JSON'], ['xml', 'New sitemap.xml']];
   function exportCard() {
     const all = () => current() || st.res.trees[st.by];
     const whole = () => prune(all(), { cap: 0, titles: st.titles });
-    // Formats faits pour être lus : mêmes limites que le schéma.
+    // Formats made to be read: same limits as the diagram.
     const short = () => prune(all(), { cap: st.cap, depth: st.depth, titles: st.titles });
     const save = async () => {
-      const r = st.res, stem = fileStem(r.host, 'arborescence'), title = 'Arborescence de ' + r.host;
+      const r = st.res, stem = fileStem(r.host, 'site-tree'), title = 'Site tree of ' + r.host;
       try {
-        if (st.format === 'html') return download(stem + '.html', toHtml(whole(), { title, date: r.at.toLocaleDateString('fr-FR') }), 'text/html');
+        if (st.format === 'html') return download(stem + '.html', toHtml(whole(), { title, date: r.at.toLocaleDateString('en-GB') }), 'text/html');
         if (st.format === 'csv') return downloadCsv(stem, toRows(r.pages));
         if (st.format === 'txt') return download(stem + '.txt', toText(whole()), 'text/plain');
         if (st.format === 'md') return download(stem + '.md', toMarkdown(whole(), title), 'text/markdown');
         if (st.format === 'mm') return download(stem + '.mm', toFreeMind(whole()), 'application/xml');
         if (st.format === 'mmd') return download(stem + '.mmd', toMermaid(short()), 'text/plain');
         if (st.format === 'json') return download(stem + '.json', JSON.stringify(toJson(whole()), null, 2), 'application/json');
-        if (st.format === 'xml') { const s = toSitemap(r.pages); if (!s.count) throw new Error('aucune page valide à y mettre.'); download('sitemap.xml', s.xml, 'application/xml'); return ctx.toast(s.count + ' adresses dans le sitemap'); }
+        if (st.format === 'xml') { const s = toSitemap(r.pages); if (!s.count) throw new Error('no valid page to include.'); download('sitemap.xml', s.xml, 'application/xml'); return ctx.toast(s.count + ' addresses in the sitemap'); }
         const s = sketch(title);
-        if (!s) throw new Error('rien à dessiner.');
+        if (!s) throw new Error('nothing to draw.');
         if (st.format === 'svg') return download(stem + '.svg', s.svg, 'image/svg+xml');
         const img = new Image();
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.svg);
         await img.decode();
-        // Net sur écran haute densité, sans dépasser ce que Chrome sait dessiner.
+        // Sharp on a high-density screen, without exceeding what Chrome can draw.
         const k = Math.min(2, 16000 / s.width, 16000 / s.height, Math.sqrt(120e6 / (s.width * s.height)));
         const c = h('canvas');
         c.width = Math.round(s.width * k);
         c.height = Math.round(s.height * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         download(stem + '.png', await encodeCanvas(c), 'image/png');
-        if (k < 0.8) ctx.toast('Schéma très grand, image réduite : le SVG reste net.');
-      } catch (e) { ctx.toast('Export impossible : ' + e.message, 'error'); }
+        if (k < 0.8) ctx.toast('Very large diagram, image scaled down: the SVG stays sharp.');
+      } catch (e) { ctx.toast('Export failed: ' + e.message, 'error'); }
     };
-    return card('Exporter', null, h('div', { class: 'row wrap' }, h('select', { class: 'fit', 'aria-label': 'Format', onchange: (e) => (st.format = e.target.value) }, FORMATS.map(([v, l]) => h('option', { value: v, selected: st.format === v }, l))), btn('Télécharger', save, { kind: 'primary', ic: 'download' }), btn('Copier en texte', () => copy(ctx, toText(short()), 'Arborescence copiée'), { ic: 'copy' })));
+    return card('Export', null, h('div', { class: 'row wrap' }, h('select', { class: 'fit', 'aria-label': 'Format', onchange: (e) => (st.format = e.target.value) }, FORMATS.map(([v, l]) => h('option', { value: v, selected: st.format === v }, l))), btn('Download', save, { kind: 'primary', ic: 'download' }), btn('Copy as text', () => copy(ctx, toText(short()), 'Tree copied'), { ic: 'copy' })));
   }
 
   return { unmount() { if (st.running) st.running.abort(); } };

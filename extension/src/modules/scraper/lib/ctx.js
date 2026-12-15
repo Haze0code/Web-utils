@@ -1,10 +1,10 @@
-// Fonction injectée (autonome) : agit sur l'élément du dernier clic droit, retenu par src/content/ctx.js.
-//   mode 'copy'  : copie un sélecteur CSS unique dans le presse-papiers
-//   mode 'rect'  : rectangle de l'élément (coordonnées du document)
-//   mode 'table' : description d'extraction (lignes répétées et colonnes) pour le sélecteur personnalisé du Scraper
+// Injected function (self-contained): acts on the element of the last right click, remembered by src/content/ctx.js.
+//   mode 'copy' : copies a unique CSS selector to the clipboard
+//   mode 'rect' : rectangle of the element (document coordinates)
+//   mode 'table': extraction description (repeated rows and columns) for the Scraper's custom selector
 export function ctxInfo(mode, el0) {
   const el = el0 || window.__wuCtx;
-  if (!el || !el.isConnected) return { error: 'Élément introuvable : fais un clic droit directement sur l\'élément.' };
+  if (!el || !el.isConnected) return { error: 'Element not found: right-click directly on the element.' };
   const unique = (s) => { try { return document.querySelectorAll(s).length === 1; } catch { return false; } };
   const cssPath = (e) => {
     if (e.id && /^[A-Za-z][\w-]*$/.test(e.id) && unique('#' + e.id)) return '#' + e.id;
@@ -34,7 +34,7 @@ export function ctxInfo(mode, el0) {
     ta.remove();
     if (!ok && navigator.clipboard) navigator.clipboard.writeText(sel).catch(() => {});
     const tip = document.createElement('div');
-    tip.textContent = 'Sélecteur copié : ' + sel;
+    tip.textContent = 'Selector copied: ' + sel;
     tip.style.cssText = 'position:fixed;z-index:2147483647;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;font:13px system-ui,sans-serif;padding:8px 12px;border-radius:6px;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     document.documentElement.append(tip);
     setTimeout(() => tip.remove(), 2200);
@@ -45,16 +45,16 @@ export function ctxInfo(mode, el0) {
     const r = el.getBoundingClientRect();
     return { rect: { x: r.left + scrollX, y: r.top + scrollY, width: Math.max(1, r.width), height: Math.max(1, r.height) } };
   }
-  // mode 'table' : tableau, liste ou bloc répété le plus proche.
+  // mode 'table': nearest table, list or repeated block.
   const table = el.closest('table');
   if (table) {
     const sel = cssPath(table);
     const head = [...(table.tHead ? table.tHead.rows[0].cells : (table.rows[0] ? table.rows[0].cells : []))].map((c) => c.textContent.replace(/\s+/g, ' ').trim());
     const width = Math.max(...[...table.rows].map((r) => r.cells.length), 0);
-    const fields = Array.from({ length: width }, (_, i) => ({ name: head[i] || 'colonne ' + (i + 1), sel: `:scope > :nth-child(${i + 1})`, attr: 'text' }));
+    const fields = Array.from({ length: width }, (_, i) => ({ name: head[i] || 'column ' + (i + 1), sel: `:scope > :nth-child(${i + 1})`, attr: 'text' }));
     return { spec: { item: sel + (table.tBodies.length ? ' > tbody > tr' : ' tr'), fields } };
   }
-  // Remonte jusqu'à un élément dont le parent a plusieurs enfants semblables.
+  // Goes up to an element whose parent has several similar children.
   let e = el;
   while (e && e.parentElement && e !== document.body) {
     const same = [...e.parentElement.children].filter((c) => c.tagName === e.tagName && c.className === e.className);
@@ -62,12 +62,12 @@ export function ctxInfo(mode, el0) {
       const parentSel = cssPath(e.parentElement);
       const cls = [...e.classList].filter((c) => /^[A-Za-z_][\w-]*$/.test(c)).slice(0, 2);
       const item = parentSel + ' > ' + e.tagName.toLowerCase() + (cls.length ? '.' + cls.join('.') : '');
-      const fields = [{ name: 'texte', sel: '', attr: 'text' }];
-      if (e.querySelector('a[href]') || e.matches('a[href]')) fields.push({ name: 'lien', sel: e.matches('a[href]') ? '' : 'a[href]', attr: 'href' });
+      const fields = [{ name: 'text', sel: '', attr: 'text' }];
+      if (e.querySelector('a[href]') || e.matches('a[href]')) fields.push({ name: 'link', sel: e.matches('a[href]') ? '' : 'a[href]', attr: 'href' });
       if (e.querySelector('img')) fields.push({ name: 'image', sel: 'img', attr: 'src' });
       return { spec: { item, fields } };
     }
     e = e.parentElement;
   }
-  return { spec: { item: cssPath(el), fields: [{ name: 'texte', sel: '', attr: 'text' }] } };
+  return { spec: { item: cssPath(el), fields: [{ name: 'text', sel: '', attr: 'text' }] } };
 }

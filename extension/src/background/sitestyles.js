@@ -1,7 +1,7 @@
-// Styles et scripts personnels par site.
-// CSS : injecté par chrome.scripting.insertCSS à chaque chargement d'une page qui correspond.
-// JS : enregistré via chrome.userScripts (Chrome 120+), qui exige que l'utilisateur active
-//      « Autoriser les scripts utilisateur » dans les détails de l'extension.
+// Personal styles and scripts per site.
+// CSS: injected by chrome.scripting.insertCSS on every load of a matching page.
+// JS: registered through chrome.userScripts (Chrome 120+), which requires the user to turn on
+//      "Allow user scripts" in the extension's details.
 import { KEY, matchesHost, toMatchPatterns } from '../modules/userscripts/lib/sites.js';
 
 export class SiteStyles {
@@ -32,7 +32,7 @@ export class SiteStyles {
     try { host = new URL(url).hostname; } catch { return; }
     for (const s of this.list) {
       if (s.enabled === false || !s.css || !s.css.trim() || !matchesHost(s.pattern, host)) continue;
-      try { await this.c.scripting.insertCSS({ target: { tabId }, css: s.css, origin: 'USER' }); } catch { /* page interdite ou pas encore prête */ }
+      try { await this.c.scripting.insertCSS({ target: { tabId }, css: s.css, origin: 'USER' }); } catch { /* forbidden page or not ready yet */ }
     }
   }
 
@@ -56,6 +56,6 @@ export class SiteStyles {
   async handleMessage(msg) {
     if (msg.type === 'sites:status') return { userScripts: this.userScriptsAvailable(), sync: await this.syncScripts() };
     if (msg.type === 'sites:applyNow') { await this.applyCss(msg.tabId, msg.url); return { ok: true }; }
-    return { error: 'commande inconnue' };
+    return { error: 'unknown command' };
   }
 }

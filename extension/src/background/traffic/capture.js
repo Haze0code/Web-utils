@@ -1,5 +1,5 @@
-// Gestionnaire de capture : attache le débogueur Chrome aux onglets, route les événements CDP vers le
-// processeur et garde l'état (session, onglets suivis, avertissements). Tourne dans le service worker.
+// Capture manager: attaches the Chrome debugger to tabs, routes CDP events to the
+// processor and keeps the state (session, followed tabs, warnings). Runs in the service worker.
 import * as db from './db.js';
 import { TrafficStore } from './store.js';
 import { NetworkProcessor } from './processor.js';
@@ -37,7 +37,7 @@ export class TrafficCapture {
     });
   }
 
-  /** À appeler de façon synchrone au chargement du service worker (exigence de Manifest V3). */
+  /** Call synchronously when the service worker loads (Manifest V3 requirement). */
   listen() {
     const c = this.c;
     if (this.ownHub) this.hub.listen();
@@ -69,14 +69,14 @@ export class TrafficCapture {
     this.targetTabId = stored.targetTabId ?? null;
     this.status = stored.status || 'idle';
     if (this.status === 'active') {
-      // Le service worker a redémarré : on repart d'un état propre côté débogueur.
+      // The service worker restarted: start from a clean state on the debugger side.
       await this.detachAll();
       await this.attachScope();
     }
     await this.updateBadge();
   }
 
-  // ---------- Commandes ----------
+  // ---------- Commands ----------
   async handleMessage(msg) {
     switch (msg.type) {
       case 'traffic:state':
@@ -102,7 +102,7 @@ export class TrafficCapture {
 
   async start({ mode = 'tab', tabId = null, config = {} } = {}) {
     if (this.status !== 'idle') await this.stop();
-    if (mode === 'tab' && tabId == null) throw new Error('Aucun onglet à capturer.');
+    if (mode === 'tab' && tabId == null) throw new Error('No tab to capture.');
     this.config = { ...this.config, ...pick(config, ['maxBodyBytes', 'maxRequests', 'captureBodies']), mode };
     this.targetTabId = mode === 'tab' ? tabId : null;
     const startedAt = Date.now();
@@ -143,7 +143,7 @@ export class TrafficCapture {
 
   async stop() {
     if (this.status === 'idle') return this.getState();
-    this.status = 'paused'; // plus de nouveaux événements pendant l'arrêt
+    this.status = 'paused'; // no new events while stopping
     await this.processor.drain();
     await this.detachAll();
     this.processor.finalize();
@@ -179,7 +179,7 @@ export class TrafficCapture {
     return { status: this.status, session: this.session, config: this.config, tabId: this.targetTabId, attached: [...this.attached.keys()], warnings: this.warnings.slice() };
   }
 
-  // ---------- Débogueur ----------
+  // ---------- Debugger ----------
   async attachScope() {
     try {
       if (this.config.mode === 'tab') {
@@ -190,7 +190,7 @@ export class TrafficCapture {
         await Promise.allSettled(tabs.map((t) => this.attachTab(t)));
       }
     } catch (e) {
-      this.warn('Onglet introuvable : ' + errText(e));
+      this.warn('Tab not found: ' + errText(e));
     }
   }
 
@@ -208,7 +208,7 @@ export class TrafficCapture {
       await this.c.debugger.sendCommand(target, 'Target.setAutoAttach', AUTO_ATTACH);
     } catch (e) {
       this.attached.delete(tab.id);
-      this.warn(/another debugger|already attached/i.test(errText(e)) ? `Onglet ${tab.id} : un autre débogueur est déjà attaché (DevTools ouvert ou autre extension).` : `Onglet ${tab.id} : impossible d'attacher le débogueur (${errText(e)}).`);
+      this.warn(/another debugger|already attached/i.test(errText(e)) ? `Tab ${tab.id}: another debugger is already attached (DevTools open, or another extension).` : `Tab ${tab.id}: could not attach the debugger (${errText(e)}).`);
     }
   }
 
@@ -232,7 +232,7 @@ export class TrafficCapture {
     this.processor.handle(ctx, method, params || {});
   }
 
-  /** Iframes d'un autre processus et workers : on active aussi le réseau sur leur session. */
+  /** Out-of-process iframes and workers: the network is also enabled on their session. */
   async onChildAttached(source, params) {
     if (!params || !params.sessionId) return;
     const d = { tabId: source.tabId, sessionId: params.sessionId };
@@ -240,7 +240,7 @@ export class TrafficCapture {
       await this.c.debugger.sendCommand(d, 'Network.enable', NETWORK_PARAMS);
       await this.c.debugger.sendCommand(d, 'Target.setAutoAttach', AUTO_ATTACH);
     } catch {
-      /* la cible a pu disparaître entre-temps */
+      /* the target may have disappeared in the meantime */
     }
   }
 
@@ -248,12 +248,12 @@ export class TrafficCapture {
     if (source.tabId == null || !this.attached.has(source.tabId)) return;
     this.attached.delete(source.tabId);
     if (reason === 'canceled_by_user') {
-      this.warn('Capture interrompue : la bannière « débogage » a été fermée dans Chrome.');
+      this.warn('Capture interrupted: the "debugging" banner was closed in Chrome.');
       if (this.status === 'active' && this.attached.size === 0) this.pause();
-    } else if (reason !== 'target_closed') this.warn(`Débogueur détaché de l'onglet ${source.tabId} (${reason}).`);
+    } else if (reason !== 'target_closed') this.warn(`Debugger detached from tab ${source.tabId} (${reason}).`);
   }
 
-  // ---------- Divers ----------
+  // ---------- Misc ----------
   warn(message) {
     if (!this.warnings.includes(message)) this.warnings = [...this.warnings, message].slice(-5);
     this.notify(true);
@@ -273,11 +273,11 @@ export class TrafficCapture {
       await this.c.action.setBadgeText({ text: this.status === 'active' ? 'REC' : this.status === 'paused' ? 'II' : '' });
       await this.c.action.setBadgeBackgroundColor({ color: '#000000' });
     } catch {
-      /* sans gravité */
+      /* harmless */
     }
   }
 
-  /** Prévient les pages de l'extension (panneau) que les données ont changé, au plus ~2 fois par seconde. */
+  /** Tells the extension's pages (panel) that the data changed, at most ~2 times per second. */
   notify(force = false) {
     const send = () => {
       this.lastNotify = Date.now();
@@ -286,7 +286,7 @@ export class TrafficCapture {
         const r = this.c.runtime.sendMessage({ type: 'traffic:changed' });
         if (r && r.catch) r.catch(() => {});
       } catch {
-        /* personne n'écoute */
+        /* nobody is listening */
       }
     };
     if (force || Date.now() - this.lastNotify > 500) return send();

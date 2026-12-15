@@ -1,7 +1,7 @@
-// Règles du module Mock : correspondance d'URL et utilitaires (partagés par le panneau et le service worker).
+// Rules of the Mock module: URL matching and helpers (shared by the panel and the service worker).
 
-export const ACTIONS = [['fulfill', 'Réponse simulée'], ['block', 'Bloquer'], ['error', 'Erreur réseau'], ['delay', 'Ralentir seulement'], ['headers', 'Modifier les en-têtes envoyés'], ['redirect', 'Rediriger']];
-export const MATCHES = [['contains', 'Contient'], ['glob', 'Motif (*)'], ['regex', 'Expression régulière']];
+export const ACTIONS = [['fulfill', 'Simulated response'], ['block', 'Block'], ['error', 'Network error'], ['delay', 'Slow down only'], ['headers', 'Change the headers sent'], ['redirect', 'Redirect']];
+export const MATCHES = [['contains', 'Contains'], ['glob', 'Pattern (*)'], ['regex', 'Regular expression']];
 export const ERRORS = ['Failed', 'TimedOut', 'ConnectionRefused', 'ConnectionReset', 'NameNotResolved', 'InternetDisconnected', 'AccessDenied', 'Aborted'];
 export const TYPES = ['', 'Document', 'XHR', 'Fetch', 'Script', 'Stylesheet', 'Image', 'Font', 'Media', 'WebSocket', 'Other'];
 
@@ -19,12 +19,12 @@ export function matchRule(rule, url, method, type) {
 }
 
 export function validateRule(r) {
-  if (!r.pattern || !r.pattern.trim()) return 'Indique l\'URL (ou une partie) à intercepter.';
-  if (r.match === 'regex') { try { new RegExp(r.pattern); } catch (e) { return 'Expression régulière invalide : ' + e.message; } }
-  if (r.action === 'fulfill' && /json/.test(r.contentType || '') && r.body) { try { JSON.parse(r.body); } catch { return 'Le corps n\'est pas du JSON valide.'; } }
-  if (r.action === 'redirect' && !/^https?:\/\//.test(r.redirectTo || '')) return 'L\'adresse de redirection doit commencer par http(s)://';
+  if (!r.pattern || !r.pattern.trim()) return 'Enter the URL (or part of it) to intercept.';
+  if (r.match === 'regex') { try { new RegExp(r.pattern); } catch (e) { return 'Invalid regular expression: ' + e.message; } }
+  if (r.action === 'fulfill' && /json/.test(r.contentType || '') && r.body) { try { JSON.parse(r.body); } catch { return 'The body is not valid JSON.'; } }
+  if (r.action === 'redirect' && !/^https?:\/\//.test(r.redirectTo || '')) return 'The redirect address must start with http(s)://';
   const s = +r.status;
-  if (r.action === 'fulfill' && (!s || s < 100 || s > 599)) return 'Code HTTP entre 100 et 599.';
+  if (r.action === 'fulfill' && (!s || s < 100 || s > 599)) return 'HTTP code between 100 and 599.';
   return '';
 }
 
@@ -37,7 +37,7 @@ export function toBase64(text) {
   return btoa(bin);
 }
 
-/** Règle prête à l'emploi depuis une requête capturée (module Trafic). */
+/** Ready-to-use rule from a captured request (Traffic module). */
 export function ruleFromRecord(rec, body) {
   const r = newRule();
   try { const u = new URL(rec.url); r.pattern = u.origin + u.pathname; } catch { r.pattern = rec.url; }

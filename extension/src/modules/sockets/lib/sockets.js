@@ -1,4 +1,4 @@
-// WebSocket / SSE : mise en forme des trames capturées par le module Trafic. Fonctions pures.
+// WebSocket / SSE: formatting of the frames captured by the Traffic module. Pure functions.
 
 export const isSocket = (r) => r.resourceType === 'WebSocket' || /^wss?:/i.test(r.url) || r.sse || /text\/event-stream/i.test(r.mimeType || '');
 export const kindOf = (r) => (r.resourceType === 'WebSocket' || /^wss?:/i.test(r.url) ? 'ws' : 'sse');
@@ -9,7 +9,7 @@ export function tryJson(s) {
   try { return JSON.parse(t); } catch { return null; }
 }
 
-/** Libellé court d'un message : type/event/op/action/method courant dans les protocoles JSON. */
+/** Short label of a message: type/event/op/action/method, common in JSON protocols. */
 export function msgType(payload) {
   const o = tryJson(payload);
   if (o && !Array.isArray(o)) for (const k of ['type', 'event', 'op', 'action', 'method', 'cmd', 'channel', 't']) if (typeof o[k] === 'string' || typeof o[k] === 'number') return k + '=' + o[k];
@@ -19,7 +19,7 @@ export function msgType(payload) {
   return '';
 }
 
-/** Statistiques d'une connexion. */
+/** Statistics of a connection. */
 export function socketStats(frames) {
   const sent = frames.filter((f) => f.dir === 'sent'), recv = frames.filter((f) => f.dir === 'received');
   const types = {};
@@ -32,7 +32,7 @@ export function framesToJson(rec, frames) {
   return JSON.stringify({ url: rec.url, kind: kindOf(rec), frames: frames.map((f) => ({ n: f.n, time: new Date(f.time).toISOString(), dir: f.dir, event: f.event, payload: tryJson(f.payload) ?? f.payload })) }, null, 2);
 }
 
-/** Protocole probable d'après l'URL, les en-têtes et les premiers messages. */
+/** Likely protocol from the URL, the headers and the first messages. */
 export function guessProtocol(rec, frames) {
   const proto = Object.entries(rec.requestHeaders || {}).find(([k]) => k.toLowerCase() === 'sec-websocket-protocol');
   if (proto) return proto[1];

@@ -1,4 +1,4 @@
-// Empreintes : SHA-1/256/384/512 (WebCrypto), HMAC, et MD5 (absent de WebCrypto, fourni pour les usages hérités).
+// Hashes: SHA-1/256/384/512 (WebCrypto), HMAC, and MD5 (missing from WebCrypto, provided for legacy uses).
 const enc = new TextEncoder();
 const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -9,7 +9,7 @@ export async function digest(algo, text) {
   return toHex(await crypto.subtle.digest(algo, enc.encode(text)));
 }
 
-/** Empreinte d'octets (fichier). */
+/** Hash of bytes (file). */
 export const digestBytes = async (algo, bytes) => (algo === 'MD5' ? md5(bytes) : toHex(await crypto.subtle.digest(algo, bytes)));
 
 export async function hmac(algo, key, text) {
