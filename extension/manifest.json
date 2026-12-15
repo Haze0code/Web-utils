@@ -1,0 +1,65 @@
+{
+  "manifest_version": 3,
+  "name": "Web-utils",
+  "version": "0.8.0",
+  "description": "Boîte à outils web : scraping, requêtes, API, trafic, cookies, sécurité, SEO, performance, accessibilité, design et plus.",
+  "minimum_chrome_version": "125",
+  "permissions": [
+    "sidePanel",
+    "scripting",
+    "storage",
+    "debugger",
+    "unlimitedStorage",
+    "cookies",
+    "downloads",
+    "alarms",
+    "notifications",
+    "offscreen",
+    "contextMenus",
+    "userScripts",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Web-utils",
+    "default_icon": {
+      "16": "src/assets/icon-16.png",
+      "32": "src/assets/icon-32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "src/panel/index.html"
+  },
+  "icons": {
+    "16": "src/assets/icon-16.png",
+    "32": "src/assets/icon-32.png",
+    "48": "src/assets/icon-48.png",
+    "128": "src/assets/icon-128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+W"
+      },
+      "description": "Ouvrir Web-utils"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content/ctx.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

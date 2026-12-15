@@ -1,0 +1,55 @@
+// Module Notes : notes et repères attachés à chaque site, avec recherche et export Markdown.
+import { h, clear } from '../../core/dom.js';
+import { getActiveTab } from '../../core/page.js';
+import { download } from '../../core/export.js';
+import { add, card, notice, small, btn, copy, trunc } from '../../core/ui.js';
+import { NOTES_KEY, hostKey, searchNotes, toMarkdown } from './lib/notes.js';
+
+export async function peek() {
+  const all = (await chrome.storage.local.get(NOTES_KEY))[NOTES_KEY] || {};
+  const tab = await getActiveTab();
+  const n = all[hostKey(tab && tab.url)];
+  return n && (n.text || (n.links || []).length) ? { badge: '•' } : null;
+}
+
+export function mount(root, ctx) {
+  const st = { all: {}, tab: null, host: '', q: '' };
+  const el = h('div', { class: 'notes stack' });
+  add(root, el);
+  let timer;
+  const save = () => { clearTimeout(timer); timer = setTimeout(() => chrome.storage.local.set({ [NOTES_KEY]: st.all }), 400); };
+  const cur = () => (st.all[st.host] ||= { text: '', links: [], updated: Date.now() });
+
+  async function load() {
+    st.all = (await chrome.storage.local.get(NOTES_KEY))[NOTES_KEY] || {};
+    st.tab = await getActiveTab();
+    st.host = hostKey(st.tab && st.tab.url);
+    render();
+  }
+
+  const refocus = () => { const s = el.querySelector('input[type=search]'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } };
+
+  function render() {
+    clear(el);
+    if (st.host) {
+      const n = st.all[st.host] || { text: '', links: [] };
+      const ta = h('textarea', { rows: 8, placeholder: 'Notes sur ' + st.host + ' : accès, contacts, idées, choses à vérifier… (Markdown accepté)', oninput: (e) => { cur().text = e.target.value; cur().updated = Date.now(); save(); } }, n.text || '');
+      add(el, card(st.host, n.updated ? 'modifié le ' + new Date(n.updated).toLocaleDateString('fr-FR') : null, ta,
+        h('div', { class: 'row wrap' }, btn('Ajouter cette page aux repères', () => {
+          const c = cur();
+          if (c.links.some((l) => l.url === st.tab.url)) return ctx.toast('Déjà dans les repères');
+          c.links.unshift({ url: st.tab.url, title: st.tab.title || st.tab.url, at: Date.now() });
+          c.updated = Date.now(); save(); render();
+        }, { kind: 'primary' }), btn('Copier en Markdown', () => copy(ctx, toMarkdown({ [st.host]: cur() }), 'Notes copiées'), { ic: 'copy' })),
+        n.links && n.links.length ? h('ul', { class: 'plain bookmarks' }, n.links.map((l) => h('li', null, h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, trunc(l.title, 80)), h('small', { class: 'stats' }, ' · ' + new Date(l.at).toLocaleDateString('fr-FR') + ' '), h('button', { class: 'link-btn', onclick: () => { cur().links = cur().links.filter((x) => x.url !== l.url); save(); render(); } }, 'retirer')))) : null));
+    } else add(el, notice('Ouvre un site pour y attacher des notes.'));
+    const others = searchNotes(st.all, st.q).filter((x) => x.host !== st.host);
+    add(el, card('Tous les sites', Object.keys(st.all).length, h('input', { type: 'search', placeholder: 'Chercher dans toutes les notes…', value: st.q, oninput: (e) => { st.q = e.target.value; render(); refocus(); } }),
+      others.length ? h('div', { class: 'reqs' }, others.slice(0, 100).map((x) => h('div', { class: 'req' }, h('span', { class: 'req-top' }, h('b', null, x.host), h('span', { class: 'stats grow-right' }, (x.note.links || []).length + ' repère(s)')), x.excerpt ? h('span', { class: 'req-sub' }, x.excerpt) : null))) : small(st.q ? 'Aucun résultat.' : 'Pas d\'autres notes.'),
+      Object.keys(st.all).length ? btn('Tout exporter (Markdown)', () => download('web-utils_notes.md', toMarkdown(st.all), 'text/markdown'), { ic: 'download' }) : null));
+  }
+
+  const off = ctx.onTabChange(load);
+  load();
+  return { unmount() { off(); clearTimeout(timer); chrome.storage.local.set({ [NOTES_KEY]: st.all }); } };
+}

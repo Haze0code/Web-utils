@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Programmation (défilement infini)</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 12px; }
+  .feed { height: 420px; overflow-y: auto; border: 1px solid #999; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .card { display: flex; gap: 10px; padding: 10px; border-bottom: 1px solid #ddd; min-height: 90px; }
+  .card__image { flex: none; width: 70px; height: 70px; background-size: cover; background-color: #ccc; }
+  .card__label { margin: 0; font-size: 16px; }
+  .sentinel { height: 40px; text-align: center; color: #666; }
+</style></head>
+<body>
+<h1>Programmation</h1>
+<div id="host"></div>
+<script>
+  const mode = new URLSearchParams(location.search).get('mode') || 'inner';
+  const TOTAL = 30, BATCH = 6;
+  const months = ['janvier', 'février', 'mars', 'avril'];
+  const host = document.getElementById('host');
+  let scroller = null;
+  if (mode === 'inner') { scroller = document.createElement('div'); scroller.className = 'feed'; host.append(scroller); }
+  const ul = document.createElement('ul'); ul.className = 'card-list';
+  (scroller || host).append(ul);
+  const sentinel = document.createElement('div'); sentinel.className = 'sentinel'; sentinel.textContent = 'Chargement…';
+  (scroller || host).append(sentinel);
+  let n = 0, loading = false;
+  function card(i) {
+    const d = 1 + (i % 27), m = months[i % 4];
+    return `<li class="card"><span class="card__image" style="background-image:url('/uploads/img-${i}.jpg')"></span>
+      <div><h2 class="card__label"><a href="/evenement/${i}">Spectacle numéro ${i}</a></h2>
+      <div class="card__period">${d} ${m} 2027</div><div class="card__price">À partir de : ${10 + i},00 €</div>
+      <a class="btn" href="https://billetterie.example/ev/${i}">Je réserve</a></div></li>`;
+  }
+  function more() {
+    if (loading || n >= TOTAL) return;
+    loading = true;
+    setTimeout(() => {
+      for (let k = 0; k < BATCH && n < TOTAL; k++) ul.insertAdjacentHTML('beforeend', card(++n));
+      loading = false;
+      if (n >= TOTAL) sentinel.remove();
+    }, 250);
+  }
+  new IntersectionObserver((e) => e[0].isIntersecting && more(), { root: scroller, rootMargin: '0px' }).observe(sentinel);
+  more();
+</script>
+</body></html>

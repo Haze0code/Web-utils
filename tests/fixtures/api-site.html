@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Boutique (API de démonstration)</title></head>
+<body>
+<h1>Boutique</h1><p>Page de test du module API : elle appelle sa propre API au chargement.</p>
+<script>
+  fetch('/api/v1/products?page=1&limit=20').then((r) => r.json());
+  fetch('/api/v1/products/101').then((r) => r.json());
+  // Adresses présentes dans le code mais pas appelées au chargement :
+  const routes = { cart: '/api/v1/cart', search: '/api/v1/search?q=', checkout: '/api/v1/checkout' };
+  function addToCart(id) { return axios.post('/api/v1/cart/add', { id }); }
+  const logo = '/assets/logo.png';
+</script>
+</body></html>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "banc-d-essai",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tests/harness/server.mjs"],
+      "port": 5173
+    }
+  ]
+}

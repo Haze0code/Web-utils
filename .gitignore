@@ -1,0 +1,10 @@
+node_modules/
+*.zip
+.venv/
+__pycache__/
+# Essais locaux, hors du projet
+scrapling-demo/
+tests/harness/tmp/
+# Copie d'une page de site tiers, gardée en local pour les tests
+tests/fixtures/accorarena-programmation.html
+.claude/settings.local.json

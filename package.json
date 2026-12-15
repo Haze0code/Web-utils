@@ -1,0 +1,15 @@
+{
+  "name": "web-utils",
+  "private": true,
+  "version": "0.3.0",
+  "description": "Extension Chrome : boîte à outils web (scraping, requêtes, API, trafic, cookies, sécurité, SEO, performance, accessibilité, design…).",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.mjs && node tests/scraper-more.mjs && node tests/traffic.mjs && node tests/requests.mjs && node tests/tech.mjs && node tests/network.mjs && node tests/audit.mjs && node tests/toolbox.mjs && node tests/api.mjs && node tests/tools.mjs && node tests/tools2.mjs && node tests/tools3.mjs && node tests/tools4.mjs && node tests/tree.mjs && node tests/videos.mjs && node tests/diagnose.mjs"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^26.0.0",
+    "jsqr": "^1.4.0"
+  }
+}
