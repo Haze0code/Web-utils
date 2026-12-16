@@ -28,7 +28,7 @@ async function readInFrame(url, range, peek, max) {
     } else b = new Uint8Array(await r.arrayBuffer());
     let s = '';
     for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-    return { b64: btoa(s), range: r.headers.get('content-range') || '', type: r.headers.get('content-type') || '' };
+    return { b64: btoa(s), range: r.headers.get('content-range') || '', type: r.headers.get('content-type') || '', url: r.url };
   } catch (e) { return { error: String((e && e.message) || e) }; }
 }
 
@@ -43,13 +43,13 @@ export function makeNet({ tabId, frameId, signal = null, onWait = () => {}, trie
     const r = await polite(url, { credentials: 'include', signal: s, headers: range ? { Range: `bytes=${range[0]}-${range[1]}` } : {} });
     if (!r.ok) throw refusal(r);
     if (peek) { const o = { total: size(r.headers.get('content-range')) || (r.status === 206 ? 0 : +r.headers.get('content-length') || 0), type: r.headers.get('content-type') || '' }; if (r.body) r.body.cancel().catch(() => {}); return o; }
-    return { bytes: new Uint8Array(await r.arrayBuffer()), total: size(r.headers.get('content-range')), type: r.headers.get('content-type') || '' };
+    return { bytes: new Uint8Array(await r.arrayBuffer()), total: size(r.headers.get('content-range')), type: r.headers.get('content-type') || '', url: r.url };
   }
   async function inPage(url, range, peek = false) {
     const [res] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId || 0] }, func: readInFrame, args: [url, range || null, peek] });
     const r = res && res.result;
     if (!r || r.error) throw new Error('The page cannot read this file' + (r ? ' (' + r.error + ')' : '') + '.');
-    return { bytes: Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0)), total: size(r.range) || r.len || 0, type: r.type };
+    return { bytes: Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0)), total: size(r.range) || r.len || 0, type: r.type, url: r.url };
   }
   async function get(url, range = null, peek = false) {
     if (viaPage) { try { return await inPage(url, range, peek); } catch { viaPage = false; } }
@@ -81,8 +81,11 @@ export function makeNet({ tabId, frameId, signal = null, onWait = () => {}, trie
   }
   return {
     get, sample,
-    text: async (u) => new TextDecoder().decode((await get(u)).bytes),
-    /** Type and size of a file, without reading the content. direct: Chrome can download it without help. */
+    async manifest(url) {
+      const response = await get(url);
+      return { text: new TextDecoder().decode(response.bytes), url: response.url || url };
+    },
+    /** File type and size from headers. A direct file can be downloaded by Chrome. */
     async head(u) { const r = await get(u, [0, 1], true); return { size: r.total, type: r.type, direct: !viaPage }; },
   };
 }

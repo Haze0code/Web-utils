@@ -228,7 +228,7 @@ console.log('Finding');
   eq('address type', [kindOf('https://x/a.M3U8?b'), kindOf('https://x/a.mpd'), kindOf('https://x/a.mp4#m3u8')], ['hls', 'dash', 'file']);
   eq('closed services', [closedService('https://www.youtube.com/watch?v=1'), closedService('https://music.youtube.com/'), closedService('https://notyoutube.com/'), closedService('https://www.netflix.com/x')], ['YouTube', 'YouTube', '', 'Netflix']);
   const texts = { 'https://c/m.m3u8': '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="VF",LANGUAGE="fr",URI="fr.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="VO",LANGUAGE="en",URI="en.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,AUDIO="a"\nv.m3u8', 'https://c/v.m3u8': '#EXTM3U\n#EXTINF:10,\n1.ts\n#EXT-X-ENDLIST', 'https://c/en.m3u8': '#EXTM3U\n#EXTINF:10,\nen1.aac\n#EXT-X-ENDLIST', 'https://c/html.m3u8': '<html>' };
-  const net = { text: async (u) => texts[u], head: async () => ({ size: 5, type: 'text/html; charset=utf-8', direct: true }) };
+  const net = { manifest: async (u) => ({ text: texts[u], url: u }), head: async () => ({ size: 5, type: 'text/html; charset=utf-8', direct: true }) };
   const x = await inspect({ url: 'https://c/m.m3u8', kind: 'hls' }, net);
   eq('open stream', [x.duration, x.live, x.langs.map((a) => a.name), x.children.includes('https://c/v.m3u8'), estimate(x, x.qualities[0])], [10, false, ['VF', 'VO'], true, 1000000]);
   const tr = await pickTracks(x, x.qualities[0], x.langs[1].id, net);

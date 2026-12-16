@@ -96,7 +96,9 @@ Values are never displayed in full, neither in the panel nor in the reports. Exp
 
 - Image and sound are copied as is, without re-encoding: fast and lossless. The assembler (`modules/videos/lib`) reads MPEG-TS (H.264, AAC) and fragmented MP4, and writes a classic MP4. A rare format is kept as `.ts`, which VLC can read.
 - Segments go through a temporary file of the extension, deleted at the end: a video of several GB does not fill up the memory. The panel must stay open until the end.
-- Not supported: encrypted or DRM-protected videos, live streams, and services that forbid downloading (YouTube, Netflix, Prime Video, Disney+…).
+- Install the optional [Windows yt-dlp host](../extension/native-host/README.md) to check a page video's size, set a maximum resolution, and save selected subtitle tracks as separate files.
+- New videos and subtitles go to Downloads by default. Chrome-managed downloads use Chrome's configured download location.
+- The built-in assembler works with unencrypted recorded streams. Download only content you are authorized to save.
 - A stream is only found once the player has requested it: start playback, then search again.
 
 ### Diagnosis

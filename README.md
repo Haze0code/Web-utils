@@ -12,7 +12,7 @@ The extension is not on the Chrome Web Store. It needs Chrome 125 or later.
 3. Click **Load unpacked** and choose the `extension/` folder.
 4. Click the Web-utils icon: the panel opens.
 
-There is nothing to build: the code is native JavaScript, with no dependency in the extension.
+The browser extension needs no build. The optional [Windows yt-dlp host](extension/native-host/README.md) handles downloads from sites supported by yt-dlp.
 
 ## The tools
 
@@ -81,14 +81,14 @@ Each tool in detail, with its limits: [docs/tools.md](docs/tools.md).
 ## Privacy and permissions
 
 - No account, no server, no usage statistics. Settings and history stay in your browser.
-- Tools only read a page when you ask, or if you turn on "Analyze automatically". A small script present everywhere only remembers the last element you right-clicked, for the extension's menu.
+- Tools read a page when you ask or enable "Analyze automatically". The Videos tool starts detection when you open it. A small script remembers the last element you right-clicked for the extension menu.
+- When you start a size check or download for a YouTube video and YouTube asks for sign-in, the extension can retry once with the YouTube session from your Chrome profile. The optional yt-dlp host processes those cookies locally in memory.
 - A few tools (Network, Audit, Archive…) query public services such as DNS, crt.sh or the Wayback Machine, when you run them.
 - The extension asks for broad permissions (all pages, debugger, cookies, downloads) because its tools need them. The code is here so you can check what it does with them.
 
 ## Responsible use
 
-Only analyze and extract what you are allowed to use, and respect site terms and copyright. The Videos tool bypasses no protection:
-it refuses encrypted or DRM-protected videos, and services that forbid downloading.
+Only analyze and download content you are authorized to use. The Videos tool requires an accessible source without encryption or DRM.
 
 ## Develop
 

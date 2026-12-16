@@ -1,0 +1,122 @@
+// Native Messaging bridge to the locally installed yt-dlp engine.
+const HOST = 'com.web_utils.ytdlp';
+
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be']);
+const YOUTUBE_COOKIE_DOMAINS = new Set(['.youtube.com', 'youtube.com', 'www.youtube.com']);
+const YOUTUBE_SIGN_IN = /sign in to confirm|use --cookies-from-browser/i;
+
+const isYouTubeUrl = (url) => {
+  try {
+    const source = new URL(url);
+    return source.protocol === 'https:' && !source.port && !source.username && !source.password && YOUTUBE_HOSTS.has(source.hostname);
+  } catch {
+    return false;
+  }
+};
+
+export const inspectWithYtDlp = (job) => downloadWithYtDlp({ ...job, inspect: true });
+
+export async function downloadWithYtDlp({ onProgress = () => {}, ...job }) {
+  try {
+    return await runYtDlp({ ...job, onProgress });
+  } catch (error) {
+    if (job.useYouTubeSession || job.signal?.aborted || !isYouTubeUrl(job.url) ||
+        !YOUTUBE_SIGN_IN.test(error.message)) throw error;
+    onProgress({ total: 0, done: 0, bytes: 0, note: 'Retrying with the YouTube session from Chrome…' });
+    const result = await runYtDlp({ ...job, onProgress, useYouTubeSession: true });
+    return { ...result, usedYouTubeSession: true };
+  }
+}
+
+async function youtubeSession(tabId) {
+  let storeId;
+  if (tabId != null) {
+    const stores = await chrome.cookies.getAllCookieStores();
+    storeId = stores.find((store) => store.tabIds.includes(tabId))?.id;
+    if (storeId == null) throw new Error('Reopen the video in Chrome and try again.');
+  }
+
+  const cookies = await chrome.cookies.getAll({
+    url: 'https://www.youtube.com/',
+    ...(storeId == null ? {} : { storeId })
+  });
+  const session = cookies.filter((cookie) =>
+    YOUTUBE_COOKIE_DOMAINS.has(cookie.domain) && !cookie.partitionKey
+  );
+  if (!session.some((cookie) => /^(?:SAPISID|__Secure-3PAPISID)$/.test(cookie.name))) {
+    throw new Error('Sign in to YouTube in this Chrome window and try again.');
+  }
+
+  return session.map(({ name, value, domain, hostOnly, path, secure, expirationDate }) =>
+    ({ name, value, domain, hostOnly, path, secure, expirationDate })
+  );
+}
+
+async function runYtDlp({
+  url, signal, useYouTubeSession = false, tabId, maxHeight, onProgress, inspect = false, subtitleLanguages = []
+}) {
+  signal?.throwIfAborted();
+  if (useYouTubeSession && !isYouTubeUrl(url)) {
+    throw new Error('The Chrome session can only be used with YouTube HTTPS addresses.');
+  }
+
+  const type = inspect ? 'inspect' : 'download';
+  const suffix = inspect ? '' : subtitleLanguages.length ? '-subtitles' : maxHeight ? '-quality' : '';
+  const request = { action: type + (useYouTubeSession ? '-youtube' : '') + suffix, url };
+  if (maxHeight) request.maxHeight = maxHeight;
+  if (subtitleLanguages.length) request.subtitleLanguages = subtitleLanguages;
+  if (useYouTubeSession) request.session = await youtubeSession(tabId);
+
+  return new Promise((resolve, reject) => {
+    let port;
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', abort);
+      try { port?.disconnect(); } catch { /* port already closed */ }
+      if (error) reject(error); else resolve(value);
+    };
+    const abort = () => finish(Object.assign(new Error('Download stopped.'), { name: 'AbortError' }));
+
+    if (signal?.aborted) return abort();
+    try {
+      port = chrome.runtime.connectNative(HOST);
+    } catch (e) {
+      return finish(new Error('Install the yt-dlp native host with native-host/install.ps1, then reload the extension.'));
+    }
+    signal?.addEventListener('abort', abort, { once: true });
+    port.onMessage.addListener((message) => {
+      if (!message || typeof message !== 'object') return;
+      if (message.type === 'progress') {
+        onProgress({
+          total: 100,
+          done: Number.isFinite(message.percent) ? message.percent : 0,
+          bytes: Number(message.downloaded_bytes) || 0,
+          note: message.status === 'finished'
+            ? 'Assembling the file…'
+            : [message.percent != null ? `${Math.round(message.percent)} %` : 'Downloading…',
+                message.speed ? `${(message.speed / 1024 / 1024).toFixed(1)} MB/s` : '',
+                message.eta != null ? `${Math.max(0, Math.round(message.eta))} s left` : ''].filter(Boolean).join(' · ')
+        });
+      } else if (message.type === 'result') {
+        if (message.ok) finish(null, message);
+        else if ((inspect || useYouTubeSession || suffix) && ['Unknown action.', 'Action inconnue.'].includes(message.error)) {
+          finish(new Error('Update the local engine with native-host/install.ps1 and try again.'));
+        } else finish(new Error(message.error || 'yt-dlp could not process this address.'));
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      const detail = chrome.runtime.lastError?.message;
+      finish(new Error(detail
+        ? `Connection to the yt-dlp engine was interrupted: ${detail}`
+        : 'The yt-dlp engine disconnected before finishing the request.'));
+    });
+    try {
+      port.postMessage(request);
+    } catch (e) {
+      finish(new Error(`Could not start yt-dlp: ${e.message}`));
+    }
+  });
+}

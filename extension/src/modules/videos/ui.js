@@ -4,157 +4,888 @@ import { getActiveTab, isInjectable } from '../../core/page.js';
 import { add, btn, card, copy, fmtBytes, kv, notice, pageTool, small, trunc } from '../../core/ui.js';
 import { openUrl } from '../../core/gallery.js';
 import { take } from '../../core/handoff.js';
-import { closedService, collectVideos, estimate, inspect, kindOf, sortFound, soundSource } from './lib/find.js';
+import { closedService, collectVideos, estimate, httpUrl, inspect, kindOf, sortFound, soundSource } from './lib/find.js';
 import { qualityLabel } from './lib/manifest.js';
 import { fmtTime } from '../media/lib/player.js';
-import { activeJobs, forget, jobs, onJobs, startJob } from './jobs.js';
+import { activeJobs, downloadSubtitle, forget, jobs, onJobs, startJob } from './jobs.js';
 import { makeNet } from './net.js';
+import { inspectWithYtDlp } from './native.js';
+import { observeVideoResponses } from './network-sources.js';
 import { diagnose, explain, facts, safeUrl, toText } from './lib/diagnose.js';
 
-export async function peek() { const n = activeJobs(); return n ? { badge: '↓' + n } : null; }
+export async function peek() {
+  const n = activeJobs();
+  return n ? { badge: '↓' + n } : null;
+}
 
-const inFrames = async (tabId) => (await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectVideos }).catch(() => chrome.scripting.executeScript({ target: { tabId }, func: collectVideos }))).map((r) => ({ frameId: r.frameId || 0, data: r.result })).filter((f) => f.data);
-const weight = (n) => (n >= 1e9 ? (n / 1024 ** 3).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1024 ** 2) + ' MB' : fmtBytes(n));
-const langName = (l) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(l); } catch { return l; } };
+const inFrames = async (tabId, quick) => (
+  await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: collectVideos,
+    args: [quick]
+  }).catch(() => chrome.scripting.executeScript({
+    target: { tabId },
+    func: collectVideos,
+    args: [quick]
+  }))
+).map((r) => ({
+  frameId: r.frameId || 0,
+  documentId: r.documentId,
+  data: r.result
+})).filter((f) => f.data);
+
+const weight = (n) => (
+  n >= 1e9
+    ? (n / 1024 ** 3).toFixed(1) + ' GB'
+    : n >= 1e6
+      ? Math.round(n / 1024 ** 2) + ' MB'
+      : fmtBytes(n)
+);
+
+const langName = (l) => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(l);
+  } catch {
+    return l;
+  }
+};
 
 /** Report: cause, solutions, then folded details. */
 function report(d, ctx, { retry = null } = {}) {
   const v = d.verdict;
+
   return h('div', { class: 'diag stack', role: 'status' },
-    h('div', { class: 'diag-head' }, icon(v.blocked ? 'alert' : 'check', 18), h('b', null, v.title)), h('p', null, v.why),
-    v.todo.length ? h('div', { class: 'stack tight' }, h('b', null, v.blocked ? 'What to do' : 'Advice'), h('ul', { class: 'diag-todo' }, v.todo.map((t) => h('li', null, t)))) : null,
-    h('details', { class: 'foot' }, h('summary', null, 'Diagnosis details'), kv(facts(d)), d.url ? h('p', { class: 'mono' }, safeUrl(d.url)) : null),
-    h('div', { class: 'row wrap' }, v.code === 'live' ? btn('Open Capture', () => ctx.open('capture'), { ic: 'capture' }) : null, retry ? btn('Try again', retry, { ic: 'refresh' }) : null, btn('Copy report', () => copy(ctx, toText(d), 'Report copied, without tokens or the full address'), { ic: 'copy' })));
+    h('div', { class: 'diag-head' },
+      icon(v.blocked ? 'alert' : 'check', 18),
+      h('b', null, v.title)
+    ),
+    h('p', null, v.why),
+
+    v.todo.length
+      ? h('div', { class: 'stack tight' },
+          h('b', null, v.blocked ? 'What to do' : 'Tip'),
+          h('ul', { class: 'diag-todo' },
+            v.todo.map((t) => h('li', null, t))
+          )
+        )
+      : null,
+
+    h('details', { class: 'foot' },
+      h('summary', null, 'Diagnostic details'),
+      kv(facts(d)),
+      d.url ? h('p', { class: 'mono' }, safeUrl(d.url)) : null
+    ),
+
+    h('div', { class: 'row wrap' },
+      v.code === 'live'
+        ? btn('Open Capture', () => ctx.open('capture'), { ic: 'capture' })
+        : null,
+      retry ? btn('Retry', retry, { ic: 'refresh' }) : null,
+      btn(
+        'Copy report',
+        () => copy(ctx, toText(d), 'Report copied with sensitive URL details removed'),
+        { ic: 'copy' }
+      )
+    )
+  );
 }
-/** Verdict without any request: closed service, locked player. */
-const quick = (o) => { const f = { url: '', service: '', pageLocked: false, format: '', protection: { level: 'none', systems: [], schemes: [], methods: [] }, probes: [], at: Date.now(), ...o }; return { ...f, verdict: explain(f) }; };
+
+/** Verdict for a locked player or an immediate error. */
+const quick = (o) => {
+  const f = {
+    url: '',
+    service: '',
+    pageLocked: false,
+    format: '',
+    protection: {
+      level: 'none',
+      systems: [],
+      schemes: [],
+      methods: []
+    },
+    probes: [],
+    at: Date.now(),
+    ...o
+  };
+
+  return { ...f, verdict: explain(f) };
+};
+
+const QUALITY_LIMITS = [2160, 1440, 1080, 720, 480, 360, 240];
+
+function videoHeading({ poster, title }, info) {
+  const empty = () => h('div', { class: 'video-poster empty' }, icon('media', 22));
+  return h('div', { class: 'video-top' },
+    poster
+      ? h('img', {
+          class: 'video-poster',
+          src: poster,
+          alt: '',
+          decoding: 'async',
+          onerror: (e) => e.currentTarget.replaceWith(empty())
+        })
+      : empty(),
+    h('div', { class: 'grow' },
+      h('b', null, trunc(title || 'Video', 90)),
+      info ? h('small', null, info) : null
+    )
+  );
+}
+
+function subtitleChoices(tracks, selected) {
+  return h('details', { class: 'foot' },
+    h('summary', null, 'Separate subtitle files'),
+    h('div', { class: 'video-subtitles' },
+      tracks.map(({ id, label }) => h('label', null,
+        h('input', {
+          type: 'checkbox',
+          checked: selected.has(id),
+          onchange: (e) => {
+            if (e.target.checked) selected.add(id);
+            else selected.delete(id);
+          }
+        }),
+        label
+      ))
+    )
+  );
+}
 
 export function mount(root, ctx) {
   const manual = h('div', { class: 'stack' });
   const queue = h('div', { class: 'stack' });
   const list = h('div');
-  add(root, h('div', { class: 'videos stack' }, queue, list));
+  const nativeOptions = new Map();
+  let firstScan = true;
+  let refreshTimer;
+  let refreshGeneration = 0;
+  const network = observeVideoResponses(() => {
+    const { api } = tool;
+    if (api.st.data && !api.st.loading && !api.st.data.items.length) {
+      refreshIn(api.st.tab, api, 250);
+    }
+  });
+  const stopWatching = ctx.onTabChange(() => {
+    network.stop();
+    clearTimeout(refreshTimer);
+    for (const [key, controls] of nativeOptions) {
+      controls.reset();
+      if (key !== 'adresse') nativeOptions.delete(key);
+    }
+    firstScan = true;
+  });
+
+  add(root, h('div', { class: 'videos stack' }, queue, list,
+    small('Save to Downloads')
+  ));
 
   /** Starts the examination of an address and shows the report in box. */
   async function examine(box, item, tabId, opts = {}) {
     clear(box);
-    add(box, small('Diagnosing…'));
-    const d = await diagnose(item, makeNet({ tabId, frameId: item.frameId, tries: 0 }), { service: closedService(item.url), pageLocked: !!item.pageLocked }).catch((e) => quick({ url: item.url, probes: [{ what: 'diagnosis', url: item.url, status: 0, error: e.message, life: null }] }));
+    add(box, small('Running diagnostics…'));
+
+    const d = await diagnose(
+      item,
+      makeNet({ tabId, frameId: item.frameId, tries: 0 }),
+      {
+        service: closedService(item.url),
+        pageLocked: !!item.pageLocked
+      }
+    ).catch((e) => quick({
+      url: item.url,
+      probes: [{
+        what: 'diagnostic',
+        url: item.url,
+        status: 0,
+        error: e.message,
+        life: null
+      }]
+    }));
+
     clear(box);
     add(box, report(d, ctx, opts));
+
     return d;
   }
 
   // ---------- Downloads ----------
   const drawJobs = () => {
     clear(queue);
+
     for (const j of jobs) {
-      const p = j.total ? Math.round((j.done / j.total) * 100) : 0, sec = (Date.now() - j.t0) / 1000;
-      const left = j.done > 2 ? ((j.total - j.done) * sec) / j.done : 0;
+      const p = j.total
+        ? Math.round((j.done / j.total) * 100)
+        : 0;
+
+      const sec = (Date.now() - j.t0) / 1000;
+      const left = j.done > 2
+        ? ((j.total - j.done) * sec) / j.done
+        : 0;
+
       const run = j.state === 'run' || j.state === 'save';
-      const line = j.state === 'run' ? j.note || (j.total ? `${p}% · ${weight(j.bytes)}${left > 5 ? ' · about ' + (left > 90 ? Math.round(left / 60) + ' min' : Math.round(left) + ' s') : ''}` : 'Preparing…')
-        : j.state === 'save' ? 'Saving the file…' : j.state === 'done' ? (j.handed ? 'Handed over to Chrome: see its downloads.' : `Done · ${weight(j.size)} · Downloads/web-utils/videos`) : j.state === 'stopped' ? 'Stopped.' : j.error;
-      add(queue, h('section', { class: 'card job' },
-        h('div', { class: 'row' }, h('b', { class: 'grow' }, trunc(j.title, 70), j.label ? h('small', null, ' · ' + j.label) : null),
-          run ? btn('Stop', j.stop, { kind: 'danger', ic: 'stop', disabled: j.state === 'save' }) : h('button', { class: 'icon-btn', title: 'Remove from list', 'aria-label': 'Remove from list', onclick: () => forget(j) }, icon('close', 14))),
-        run ? h('div', { class: 'progress-bar' }, h('i', null, h('b', { style: `width:${j.state === 'save' ? 100 : p}%` }))) : null,
-        h('small', { class: j.state === 'error' ? 'danger-text' : '', role: 'status' }, line), j.warn ? h('small', null, j.warn) : null,
-        j.state === 'error' ? (j.diag ||= h('div', null, btn('Why?', () => examine(j.diag, j.item, j.tabId), { ic: 'search' }))) : null));
+
+      const line = j.state === 'run'
+        ? j.note || (
+            j.total
+              ? `${p} % · ${weight(j.bytes)}${
+                  left > 5
+                    ? ' · about ' + (
+                        left > 90
+                          ? Math.round(left / 60) + ' min'
+                          : Math.round(left) + ' s'
+                      )
+                    : ''
+                }`
+              : 'Preparing…'
+          )
+        : j.state === 'save'
+          ? 'Saving the file…'
+          : j.state === 'done'
+            ? (
+                j.native
+                  ? ['Done', j.videoCount > 1 ? j.videoCount + ' videos' : j.filename, j.size ? weight(j.size) : ''].filter(Boolean).join(' · ')
+                  : j.handed
+                    ? 'Check Chrome Downloads for progress.'
+                    : ['Done', j.size ? weight(j.size) : '', 'Downloads'].filter(Boolean).join(' · ')
+              )
+            : j.state === 'stopped'
+              ? 'Stopped.'
+              : j.error;
+
+      add(queue,
+        h('section', { class: 'card job' },
+          h('div', { class: 'row' },
+            h('b', { class: 'grow' },
+              trunc(j.title, 70),
+              j.label ? h('small', null, ' · ' + j.label) : null
+            ),
+
+            run
+              ? btn('Stop', j.stop, {
+                  kind: 'danger',
+                  ic: 'stop',
+                  disabled: j.state === 'save'
+                })
+              : h('button', {
+                  class: 'icon-btn',
+                  title: 'Remove from list',
+                  'aria-label': 'Remove from list',
+                  onclick: () => forget(j)
+                }, icon('close', 14))
+          ),
+
+          run
+            ? h('div', { class: 'progress-bar' },
+                h('i', null,
+                  h('b', {
+                    style: `width:${j.state === 'save' ? 100 : p}%`
+                  })
+                )
+              )
+            : null,
+
+          h('small', {
+            class: j.state === 'error' ? 'danger-text' : '',
+            role: 'status'
+          }, line),
+
+          j.state === 'done' && j.downloadId != null
+            ? btn('Show in folder', () => chrome.downloads.show(j.downloadId), { ic: 'external' })
+            : null,
+
+          j.subtitleCount
+            ? small(j.subtitleCount + (j.subtitleCount === 1 ? ' subtitle file' : ' subtitle files'))
+            : null,
+
+          j.warn ? h('small', null, j.warn) : null,
+
+          j.state === 'error' && j.item.engine === 'yt-dlp' &&
+            /\[youtube\].*sign in to confirm/i.test(j.error)
+            ? btn('YouTube sign-in help', () => openUrl(
+                'https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies'
+              ), { ic: 'external' })
+            : null,
+
+          j.state === 'error' && j.item.engine !== 'yt-dlp'
+            ? (
+                j.diag ||= h('div', null,
+                  btn('Why?', () => examine(j.diag, j.item, j.tabId), {
+                    ic: 'search'
+                  })
+                )
+              )
+            : null
+        )
+      );
     }
-    if (activeJobs()) add(queue, small('Keep the panel open until the end. You can switch tools or tabs.'));
+
+    if (activeJobs()) {
+      add(queue, small(
+        'Keep the panel open until the download finishes. You can switch tools or tabs.'
+      ));
+    }
   };
+
   const off = onJobs(drawJobs);
   drawJobs();
 
-  // ---------- One video ----------
+  // ---------- Page extraction with yt-dlp ----------
+  function nativeControls(key, readSource, input) {
+    const existing = nativeOptions.get(key);
+    if (existing) {
+      existing.readSource = readSource;
+      return existing.node;
+    }
+
+    let pending = null;
+    const show = h('div', { class: 'stack tight' });
+    const status = h('small', { role: 'status', hidden: true });
+    const select = h('select', { onchange: reset },
+      h('option', { value: '' }, 'Best available'),
+      QUALITY_LIMITS.map((height) => h('option', { value: String(height) }, height + 'p'))
+    );
+    const verify = btn('Check file size', prepare, { kind: 'primary', ic: 'search' });
+    const node = h('div', { class: 'stack tight' },
+      h('div', { class: 'row wrap video-download' },
+        h('label', { class: 'grow' }, 'Maximum quality', select),
+        verify
+      ),
+      status,
+      show
+    );
+    const controls = { node, readSource, reset };
+    nativeOptions.set(key, controls);
+    input?.addEventListener('input', reset);
+    return node;
+
+    function setStatus(message) {
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function reset() {
+      pending?.abort();
+      pending = null;
+      verify.disabled = false;
+      setStatus('');
+      clear(show);
+    }
+
+    async function prepare() {
+      const source = controls.readSource();
+      const url = httpUrl(source.url);
+      if (!url) return ctx.toast('Enter an HTTP or HTTPS address.', 'error');
+
+      reset();
+      const controller = new AbortController();
+      pending = controller;
+      verify.disabled = true;
+      setStatus('Checking file size and subtitles…');
+      const maxHeight = Number(select.value) || null;
+
+      try {
+        const tabId = source.tabId ?? (await getActiveTab().catch(() => null))?.id;
+        const result = await inspectWithYtDlp({
+          url, tabId, maxHeight, signal: controller.signal,
+          onProgress: (progress) => {
+            if (pending === controller) setStatus(progress.note);
+          }
+        });
+        if (pending !== controller) return;
+
+        const label = result.videoCount > 1 ? 'Total video size' : 'Video size';
+        setStatus(result.size ? label + ' : ' + (result.estimated ? 'about ' : '') + weight(result.size) : label + ' unavailable.');
+
+        const chosen = new Set();
+        const tracks = (result.subtitles || []).map((track) => ({
+          id: track.language,
+          label: (langName(track.language) || track.name || track.language) + (track.automatic ? ' (automatic)' : '')
+        }));
+        add(show,
+          tracks.length ? subtitleChoices(tracks, chosen) : small('No subtitles available.'),
+          btn('Download with yt-dlp', () => {
+            startJob({
+              item: {
+                url, kind: 'external', engine: 'yt-dlp', title: source.title || 'Video',
+                maxHeight, subtitleLanguages: [...chosen], useYouTubeSession: result.usedYouTubeSession
+              },
+              tabId,
+              label: maxHeight ? 'yt-dlp · ≤ ' + maxHeight + 'p' : 'yt-dlp'
+            });
+            root.scrollIntoView({ block: 'start' });
+          }, { kind: 'primary', ic: 'download' })
+        );
+      } catch (error) {
+        if (pending === controller) setStatus(error.message);
+      } finally {
+        if (pending === controller) {
+          pending = null;
+          verify.disabled = false;
+        }
+      }
+    }
+  }
+
+  // ---------- Video ----------
   function videoCard(item, tabId) {
     const box = h('section', { class: 'card video-card' });
-    const head = (x, info) => h('div', { class: 'video-top' }, x.poster ? h('img', { class: 'video-poster', src: x.poster, alt: '', onerror: (e) => e.target.remove() }) : h('div', { class: 'video-poster empty' }, icon('media', 22)),
-      h('div', { class: 'grow' }, h('b', null, trunc(x.title || 'Video', 90)), h('small', null, info)));
-    const links = (x) => h('details', { class: 'foot' }, h('summary', null, 'Address'), h('p', { class: 'mono' }, trunc(x.url, 300)), h('div', { class: 'row wrap' }, btn('Copy', () => copy(ctx, x.url, 'Address copied'), { ic: 'copy' }), x.kind === 'file' ? btn('Open', () => openUrl(x.url), { ic: 'external' }) : null,
-      btn('Diagnose', (e) => { const b = e.target.closest('button'), out = h('div'); b.closest('details').append(out); b.remove(); examine(out, x, tabId); }, { ic: 'search' })));
-    add(box, head(item, 'Reading qualities…'));
-    const net = makeNet({ tabId, frameId: item.frameId, tries: 0 });
+
+    const links = (x) => h('details', { class: 'foot' },
+      h('summary', null, 'Address'),
+      h('p', { class: 'mono' }, trunc(x.url, 300)),
+
+      h('div', { class: 'row wrap' },
+        btn('Copy', () => copy(ctx, x.url, 'Address copied'), {
+          ic: 'copy'
+        }),
+
+        x.kind === 'file'
+          ? btn('Open', () => openUrl(x.url), { ic: 'external' })
+          : null,
+
+        btn('Diagnose', (e) => {
+          const b = e.target.closest('button');
+          const out = h('div');
+          b.closest('details').append(out);
+          b.remove();
+          examine(out, x, tabId);
+        }, { ic: 'search' })
+      )
+    );
+
+    add(box, videoHeading(item, 'Checking available qualities…'));
+
+    const net = makeNet({
+      tabId,
+      frameId: item.frameId,
+      tries: 0
+    });
+
     const ready = inspect(item, net).then((x) => {
-      const state = { q: 0, lang: x.langs && x.langs[0] ? x.langs[0].id : '' };
-      const kind = x.kind === 'file' ? 'File' : 'Stream ' + (x.kind === 'hls' ? 'HLS' : 'DASH');
-      const base = [x.duration ? fmtTime(x.duration) : '', kind].filter(Boolean).join(' · ');
+      const state = {
+        q: 0,
+        lang: x.langs && x.langs[0] ? x.langs[0].id : ''
+      };
+      const checked = new Set();
+      const tracks = x.soundOnly ? [] : [...new Map((x.subtitles || []).map((track) => [track.url, track])).values()];
+
+      const kind = x.kind === 'file'
+        ? 'File'
+        : 'Stream ' + (x.kind === 'hls' ? 'HLS' : 'DASH');
+
+      const base = [
+        x.duration ? fmtTime(x.duration) : '',
+        kind
+      ].filter(Boolean).join(' · ');
+
       const draw = () => {
         clear(box);
-        if (x.locked || x.live) { const out = h('div'); add(box, head(x, x.live ? 'Live' : base), out); return void examine(out, x, tabId); }
+
+        if (x.locked || x.live) {
+          const out = h('div');
+
+          add(
+            box,
+            videoHeading(x, x.live ? 'Live' : base),
+            out
+          );
+
+          return void examine(out, x, tabId);
+        }
+
         const q = x.qualities && x.qualities[state.q];
-        // The quality is read at click time: it may have changed since it was displayed.
-        const go = (mode) => { const now = x.qualities && x.qualities[state.q], q = mode === 'audio' ? soundSource(x, now) : now; startJob({ item: x, quality: q, lang: state.lang, mode, tabId, label: mode === 'audio' ? 'sound' : q ? qualityLabel(q) : '' }); root.scrollIntoView({ block: 'start' }); };
-        const size = x.kind === 'file' ? x.size : 0;
-        add(box, head(x, [base, size ? weight(size) : '', x.kind === 'file' && x.height ? x.height + 'p' : ''].filter(Boolean).join(' · ')));
-        if (q && (x.qualities.length > 1 || x.langs.length > 1)) add(box, h('div', { class: 'opts' },
-          x.qualities.length > 1 ? h('label', { class: x.langs.length > 1 ? '' : 'wide' }, 'Quality', h('select', { onchange: (e) => { state.q = +e.target.value; } }, x.qualities.map((v, i) => { const s = estimate(x, v); return h('option', { value: i, selected: i === state.q }, qualityLabel(v) + (s ? ' · approx. ' + weight(s) : '')); }))) : null,
-          x.langs.length > 1 ? h('label', null, 'Sound', h('select', { onchange: (e) => (state.lang = e.target.value) }, x.langs.map((l) => h('option', { value: l.id, selected: l.id === state.lang }, [l.lang ? langName(l.lang) : '', l.name || (l.role && l.role !== 'main' ? l.role : '')].filter(Boolean).join(' · ') || 'Audio track')))) : null));
-        add(box, h('div', { class: 'row wrap' }, btn(x.soundOnly ? 'Download sound' : 'Download', () => go('video'), { kind: 'primary', ic: 'download' }), q && !x.soundOnly ? btn('Sound only', () => go('audio'), { ic: 'sound', title: 'M4A file' }) : null), links(x));
+
+        // Read the selected quality when the download starts.
+        const go = (mode) => {
+          const now = x.qualities && x.qualities[state.q];
+          const selected = mode === 'audio'
+            ? soundSource(x, now)
+            : now;
+
+          startJob({
+            item: x,
+            quality: selected,
+            lang: state.lang,
+            mode,
+            tabId,
+            subtitles: mode === 'video' ? tracks.filter((track) => checked.has(track.url)) : [],
+            label: mode === 'audio'
+              ? 'audio'
+              : selected
+                ? qualityLabel(selected)
+                : ''
+          });
+
+          root.scrollIntoView({ block: 'start' });
+        };
+
+        const size = h('small', { role: 'status' });
+        const updateSize = () => {
+          const bytes = x.kind === 'file' ? x.size : estimate(x, x.qualities?.[state.q], state.lang);
+          size.textContent = bytes
+            ? 'Size: ' + (x.kind === 'file' ? '' : 'about ') + weight(bytes)
+            : 'Size unavailable.';
+        };
+        updateSize();
+
+        add(
+          box,
+          videoHeading(x, [
+            base,
+            x.kind === 'file' && x.height ? x.height + 'p' : ''
+          ].filter(Boolean).join(' · '))
+        );
+
+        if (q && (x.qualities.length > 1 || x.langs.length > 1)) {
+          add(box,
+            h('div', { class: 'opts' },
+
+              x.qualities.length > 1
+                ? h('label', {
+                    class: x.langs.length > 1 ? '' : 'wide'
+                  },
+                    'Quality',
+                    h('select', {
+                      onchange: (e) => {
+                        state.q = +e.target.value;
+                        updateSize();
+                      }
+                    },
+                      x.qualities.map((v, i) => {
+                        const s = estimate(x, v, state.lang);
+
+                        return h('option', {
+                          value: i,
+                          selected: i === state.q
+                        },
+                          qualityLabel(v) +
+                          (s ? ' · about ' + weight(s) : '')
+                        );
+                      })
+                    )
+                  )
+                : null,
+
+              x.langs.length > 1
+                ? h('label', null,
+                    'Audio',
+                    h('select', {
+                      onchange: (e) => {
+                        state.lang = e.target.value;
+                        updateSize();
+                      }
+                    },
+                      x.langs.map((l) => h('option', {
+                        value: l.id,
+                        selected: l.id === state.lang
+                      },
+                        [
+                          l.lang ? langName(l.lang) : '',
+                          l.name || (
+                            l.role && l.role !== 'main'
+                              ? l.role
+                              : ''
+                          )
+                        ].filter(Boolean).join(' · ') || 'Audio track'
+                      ))
+                    )
+                  )
+                : null
+            )
+          );
+        }
+
+        add(box,
+          size,
+          tracks.length ? subtitleChoices(tracks.map((track) => ({ id: track.url, label: track.label })), checked) : null,
+          h('div', { class: 'row wrap' },
+            btn(
+              x.soundOnly ? 'Download audio' : 'Download',
+              () => go('video'),
+              { kind: 'primary', ic: 'download' }
+            ),
+
+            q && !x.soundOnly
+              ? btn('Audio only', () => go('audio'), {
+                  ic: 'sound',
+                  title: 'M4A file'
+                })
+              : null
+          ),
+          links(x)
+        );
       };
+
       draw();
       return x;
     }, () => {
-      // Failure: the cause is looked for right away, with the option to retry on the spot.
       const out = h('div');
+
       clear(box);
-      add(box, head(item, 'Unreadable'), out);
-      examine(out, item, tabId, { retry: () => { const n = videoCard(item, tabId); box.replaceWith(n.box); } });
+      add(box, videoHeading(item, 'Unreadable'), out);
+
+      examine(out, item, tabId, {
+        retry: () => {
+          const n = videoCard(item, tabId);
+          box.replaceWith(n.box);
+        }
+      });
+
       return null;
     });
+
     return { box, ready };
   }
 
   // ---------- Page ----------
-  const tool = pageTool(list, ctx, {
-    label: 'Find videos',
-    collect: async (tab) => {
-      const frames = await inFrames(tab.id), service = closedService(tab.url);
-      return { tabId: tab.id, service, items: service ? [] : sortFound(frames), players: frames.flatMap((f) => f.data.players), subs: frames.flatMap((f) => f.data.subs), embed: service ? '' : frames.map((f) => closedService(f.data.page)).find(Boolean) || '' };
-    },
-    render(body, d) {
-      if (d.service) return void add(body, h('section', { class: 'card' }, report(quick({ service: d.service }), ctx)));
-      if (d.embed) add(body, small(`This page also contains a ${d.embed} player, which does not allow downloads.`));
-      if (!d.items.length) {
-        const play = d.players.some((p) => p.stream);
-        if (d.players.some((p) => p.locked)) return void add(body, h('section', { class: 'card' }, report(quick({ pageLocked: true }), ctx)));
-        return void add(body, notice(play || d.players.length ? 'There is a player, but its stream has not been found yet. Start playback for a few seconds, then search again.' : 'No video found. If it appears after a click, start it, then search again.'));
+  async function scan(tab, quick) {
+    const frames = await inFrames(tab.id, quick);
+    network.include(frames);
+
+    const main = frames.find((f) => f.frameId === 0)?.data;
+    const pageUrl = httpUrl(tab.url);
+    const items = sortFound(frames);
+    return {
+      tabId: tab.id,
+      pageUrl,
+      pageTitle: main?.title || tab.title || 'Video',
+      poster: main?.hasVideo ? main.poster : items.find((item) => item.poster)?.poster,
+      hasVideo: Boolean(main?.hasVideo || items.length),
+      embeds: [...new Map(frames.flatMap(({ frameId, data }) => {
+        const url = httpUrl(data.page);
+        if (!frameId || !url || url === pageUrl ||
+            !data.players.length || data.players.some((p) => p.locked)) return [];
+        return [[url, { url, title: data.title, poster: data.poster }]];
+      })).values()],
+      items,
+      players: frames.flatMap((f) => f.data.players),
+      subs: frames.flatMap((f) => f.data.subs)
+    };
+  }
+
+  function refreshIn(tab, api, delay, retry = false) {
+    clearTimeout(refreshTimer);
+    const run = api.st.run;
+    const generation = ++refreshGeneration;
+    refreshTimer = setTimeout(async () => {
+      if (run !== api.st.run || api.st.loading || !api.st.data) return;
+      const updated = await scan(tab, false).catch(() => null);
+      if (!updated || run !== api.st.run || generation !== refreshGeneration) return;
+
+      const current = api.st.data;
+      const known = new Set(current.items.map((item) => item.url));
+      const embeds = new Map(current.embeds.map((item) => [item.url, item.poster]));
+      if (updated.items.some((item) => !known.has(item.url)) ||
+          updated.embeds.some((item) => !embeds.has(item.url) || (item.poster && !embeds.get(item.url))) ||
+          (!current.hasVideo && updated.hasVideo) || (!current.poster && updated.poster) ||
+          (!current.players.some((p) => p.locked) && updated.players.some((p) => p.locked))) {
+        api.st.data = updated;
+        api.redraw();
       }
-      const cards = d.items.slice(0, 20).map((it) => videoCard(it, d.tabId));
-      const shown = h('div', { class: 'stack' }, cards.map((c) => c.box));
-      const rest = h('details', { class: 'foot', hidden: true });
-      add(body, shown, d.items.length > 20 ? small(`${d.items.length - 20} more address(es) not shown.`) : null, rest);
-      Promise.all(cards.map((c) => c.ready)).then((done) => {
-        // The lists of a single quality duplicate the full stream.
-        const kids = new Set(done.filter(Boolean).flatMap((x) => x.children || []));
-        cards.forEach((c, i) => { if (done[i] && kids.has(done[i].url)) c.box.remove(); });
-        const dead = cards.filter((c, i) => !done[i]);
-        if (dead.length && dead.length < cards.length) { add(rest, h('summary', null, `${dead.length} unreadable address(es)`), dead.map((c) => c.box)); rest.hidden = false; }
-      });
-      if (d.subs.length) add(body, card('Subtitles', d.subs.length, h('ul', { class: 'plain' }, d.subs.map((s) => h('li', null, h('button', { class: 'link-btn', onclick: () => chrome.downloads.download({ url: s.url, filename: 'web-utils/videos/subtitles' + (s.lang ? '-' + s.lang.replace(/[^\w-]/g, '') : '') + '.vtt', conflictAction: 'uniquify' }).then(() => ctx.toast('Subtitles downloaded'), (e) => ctx.toast(e.message, 'error')) }, s.label))))));
+
+      if (retry && !updated.poster && !updated.items.length) refreshIn(tab, api, 1800);
+    }, delay);
+  }
+
+  const tool = pageTool(list, { ...ctx, auto: () => true }, {
+    label: 'Find videos',
+
+    collect: async (tab, api) => {
+      clearTimeout(refreshTimer);
+      network.watch(tab.id);
+      const quick = firstScan;
+      firstScan = false;
+      const run = api.st.run;
+      const data = await scan(tab, quick);
+      if (quick && run === api.st.run) refreshIn(tab, api, 450, true);
+      return data;
     },
-    foot: 'Only download videos you have the right to keep. Protected videos (DRM, encrypted) and services that forbid it are not supported.',
+
+    render(body, d) {
+      const pageExtractorCard = () => h('section', { class: 'card video-card' },
+        videoHeading({ title: d.pageTitle, poster: d.poster }, d.hasVideo ? 'Video on this page' : 'Extract from this page'),
+        nativeControls(d.pageUrl, () => ({ url: d.pageUrl, title: d.pageTitle, tabId: d.tabId }))
+      );
+
+      const locked = d.players.some((p) => p.locked);
+      if (d.pageUrl && !locked) add(body, pageExtractorCard());
+
+      if (d.embeds.length) {
+        add(body, card('Embedded players', null,
+          h('div', { class: 'stack' }, d.embeds.map(({ url, title, poster }) =>
+            h('div', { class: 'stack' },
+              videoHeading({ poster, title: title || new URL(url).hostname }),
+              nativeControls(url, () => ({ url, title, tabId: d.tabId }))
+            )
+          ))
+        ));
+      }
+
+      if (!d.items.length) {
+        const hasPlayer = d.hasVideo || d.players.length || d.embeds.length;
+
+        if (locked) {
+          return void add(
+            body,
+            h('section', { class: 'card' },
+              report(quick({ pageLocked: true }), ctx)
+            )
+          );
+        }
+
+        add(body, notice(
+          hasPlayer
+            ? 'Start playback to detect streams loaded by the player.'
+            : 'No video detected on this page.'
+        ));
+
+        return;
+      }
+
+      const cards = d.items.slice(0, 20).map(
+        (it) => videoCard(it, d.tabId)
+      );
+
+      const shown = h('div', { class: 'stack' },
+        cards.map((c) => c.box)
+      );
+
+      const rest = h('details', {
+        class: 'foot',
+        hidden: true
+      });
+
+      add(
+        body,
+        shown,
+        d.items.length > 20
+          ? small(`${d.items.length - 20} more addresses hidden.`)
+          : null,
+        rest
+      );
+
+      Promise.all(cards.map((c) => c.ready)).then((done) => {
+        const kids = new Set(
+          done.filter(Boolean).flatMap((x) => x.children || [])
+        );
+
+        cards.forEach((c, i) => {
+          if (done[i] && kids.has(done[i].url)) c.box.remove();
+        });
+
+        const dead = cards.filter((c, i) => !done[i]);
+
+        if (dead.length && dead.length < cards.length) {
+          add(
+            rest,
+            h('summary', null, `${dead.length} unreadable addresses`),
+            dead.map((c) => c.box)
+          );
+
+          rest.hidden = false;
+        }
+      });
+
+      if (d.subs.length) {
+        add(body,
+          card(
+            'Subtitles',
+            d.subs.length,
+            h('ul', { class: 'plain' },
+              d.subs.map((s) =>
+                h('li', null,
+                  h('button', {
+                    class: 'link-btn',
+                    onclick: () => downloadSubtitle(s, d.pageTitle).then(
+                      () => ctx.toast('Subtitles downloaded'),
+                      (e) => ctx.toast(e.message, 'error')
+                    )
+                  }, s.label)
+                )
+              )
+            )
+          )
+        );
+      }
+    },
+
+    foot: 'Download only content you are authorized to save. DRM-protected and encrypted streams are unsupported.'
   });
 
   // ---------- Address given by hand ----------
   const found = h('div', { class: 'stack' });
+
   async function fromUrl(url) {
-    url = url.trim();
-    if (!/^https?:\/\/\S+$/i.test(url)) return ctx.toast('Invalid address', 'error');
+    url = httpUrl(url);
+
+    if (!url) {
+      return ctx.toast('Enter an HTTP or HTTPS address.', 'error');
+    }
+
     clear(found);
-    const s = closedService(url);
-    if (s) return void add(found, h('section', { class: 'card' }, report(quick({ url, service: s }), ctx)));
+
     const t = await getActiveTab();
     let title = 'video';
-    try { title = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || 'video').replace(/\.\w+$/, ''); } catch { /* unreadable name */ }
-    add(found, videoCard({ url, kind: kindOf(url), frameId: 0, title, poster: '', duration: 0 }, t && isInjectable(t.url) ? t.id : null).box);
+
+    try {
+      title = decodeURIComponent(
+        new URL(url).pathname.split('/').filter(Boolean).pop() || 'video'
+      ).replace(/\.\w+$/, '');
+    } catch {
+      // Invalid title.
+    }
+
+    add(found,
+      videoCard({
+        url,
+        kind: kindOf(url),
+        frameId: 0,
+        title,
+        poster: '',
+        duration: 0
+      }, t && isInjectable(t.url) ? t.id : null).box
+    );
   }
-  const inp = h('input', { type: 'text', class: 'mono', placeholder: 'https://…/video.m3u8, .mpd or .mp4', 'aria-label': 'Video address', onkeydown: (e) => e.key === 'Enter' && fromUrl(inp.value) });
-  const det = h('details', { class: 'foot' }, h('summary', null, 'I have the video\'s address'), h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), btn('Read', () => fromUrl(inp.value), { ic: 'play' })), found);
+
+  const inp = h('input', {
+    type: 'text',
+    class: 'mono',
+    placeholder: 'https://…/page or .m3u8, .mpd, .mp4 address',
+    'aria-label': 'Video address',
+    onkeydown: (e) => e.key === 'Enter' && fromUrl(inp.value)
+  });
+
+  const det = h('details', { class: 'foot' },
+    h('summary', null, 'I have the video or page address'),
+
+    h('div', { class: 'row' },
+      h('div', { class: 'grow' }, inp),
+      btn('Inspect', () => fromUrl(inp.value), { ic: 'play' })
+    ),
+    nativeControls('adresse', () => ({ url: inp.value, title: 'Video' }), inp),
+    found
+  );
+
   add(manual, det);
   root.firstChild.append(manual);
-  const sent = take('videos');
-  if (sent && sent.url) { det.open = true; inp.value = sent.url; fromUrl(sent.url); }
 
-  return { unmount() { off(); tool.unmount(); } };
+  const sent = take('videos');
+
+  if (sent && sent.url) {
+    det.open = true;
+    inp.value = sent.url;
+    fromUrl(sent.url);
+  }
+
+  return {
+    unmount() {
+      off();
+      for (const { reset } of nativeOptions.values()) reset();
+      nativeOptions.clear();
+      clearTimeout(refreshTimer);
+      stopWatching();
+      network.stop();
+      tool.unmount();
+    }
+  };
 }

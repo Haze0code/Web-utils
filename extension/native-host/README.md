@@ -1,0 +1,35 @@
+# Windows yt-dlp host
+
+Install the native host to use yt-dlp from the Videos panel in Chrome.
+
+## Installation
+
+1. Load the `extension` folder in `chrome://extensions` in Developer mode.
+2. Copy the extension ID from its card.
+3. Open PowerShell in `extension/native-host` and run the installer with that ID.
+
+```powershell
+.\install.ps1 -ExtensionId YOUR_EXTENSION_ID
+```
+
+4. Reload the extension and reopen its side panel.
+
+The installer needs Python 3.10 or later with the Python Launcher. It installs yt-dlp and PyInstaller, builds the host, and registers it for the specified extension ID. FFmpeg helps yt-dlp merge separate video and audio tracks.
+
+## Downloads
+
+Videos searches the active page and its frames when you open the tool. A preview appears when the page or player provides one.
+
+Choose **Maximum quality** or **Best available**, then select **Check file size**. The panel shows the exact size or an estimate when the source provides enough information. Open **Separate subtitle files** to select languages, then choose **Download with yt-dlp**. Videos and subtitle files go directly to `%USERPROFILE%\Downloads`. Chrome-managed downloads use the location configured in Chrome.
+
+You can also paste a page, stream, or file address under **I have the video or page address**.
+
+## YouTube sign-in
+
+If YouTube requests sign-in after you start a size check or download, the extension retries once with your YouTube session from Chrome. The local host handles those cookies in memory. YouTube can still restrict downloads from authenticated accounts. [yt-dlp YouTube guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
+
+Download only media you are authorized to save.
+
+## Uninstall
+
+Run `./uninstall.ps1` from this folder to remove the Chrome registration and the compiled host.
