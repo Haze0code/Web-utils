@@ -46,34 +46,132 @@ export const TRANSFORMS = [
 export const transform = (id, t) => { for (const [, l] of TRANSFORMS) for (const [k, , fn] of l) if (k === id) return fn(t); throw new Error('unknown transformation'); };
 
 // ---------- Links ----------
-const TRACK = /^(utm_\w+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|twclid|ttclid|yclid|li_fat_id|epik|igshid|igsh|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|hsctatracking|vero_id|oly_\w+|_openstat|wt_mc|at_(medium|campaign|custom\d|source\w*)|xtor|ref_src|ref_url|spm|scm|trk|trkinfo|s_kwcid|srsltid|cmpid|ncid|_branch_match_id|_ga|_gl)$/i;
-const PER_HOST = [[/(^|\.)(youtube\.com|youtu\.be|spotify\.com)$/, /^(si|feature|pp|context)$/i], [/(^|\.)amazon\./, /^(tag|ref|ref_|pd_rd_\w+|pf_rd_\w+|qid|sr|crid|sprefix|keywords|dib|dib_tag|psc|linkcode|linkid|ascsubtag|content-id)$/i], [/(^|\.)(twitter|x)\.com$/, /^(s|t|ref_src)$/i], [/(^|\.)(tiktok|instagram|facebook)\.com$/, /^(is_from_webapp|sender_device|_r|_t|mibextid|rdid|share_url)$/i]];
+const TRACK = /^(utm_[\w-]+|mtm_[\w-]+|pk_(campaign|kwd|keyword|source|medium|content)|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|twclid|ttclid|yclid|li_fat_id|epik|igshid|igsh|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|hsctatracking|vero_id|oly_\w+|_openstat|wt_mc|at_(medium|campaign|custom\d|source\w*)|xtor|ref_src|ref_url|spm|scm|trk|trkinfo|s_kwcid|srsltid|cmpid|ncid|_branch_match_id|_ga|_gl)$/i;
+const AFFILIATE = /^(aff|aff_?id|aff_ref|aff_sub\d*|affiliate(?:_?(?:id|code))?|irclickid|irgwc|awc|cjevent|sscid|zanpid)$/i;
+const GENERIC = /^(source|ref|referrer|referral|campaign|medium)$/i;
+const SIGNATURE = /^(sig|signature|hmac|x-amz-signature|x-goog-signature|hdnea|hdnts|__gda__)$/i;
+const AMAZON = /(^|\.)amazon\.(?:com|ca|fr|de|es|it|nl|se|pl|in|sg|ae|sa|eg|ie|be|co\.uk|co\.jp|com\.(?:au|br|mx|tr|be))\.?$/i;
+const AMAZON_TAGS = /^(tag|ref|ref_|pd_rd_\w+|pf_rd_\w+|linkcode|linkid|ascsubtag|content-id)$/i;
+const PER_HOST = [
+  [/(^|\.)(youtube\.com|youtu\.be)\.?$/, /^(si|feature|pp)$/i],
+  [/(^|\.)spotify\.com\.?$/, /^si$/i],
+  [AMAZON, AMAZON_TAGS],
+  [/(^|\.)(twitter|x)\.com\.?$/, /^(s|t)$/i],
+  [/(^|\.)(tiktok|instagram|facebook)\.com\.?$/, /^(is_from_webapp|sender_device|_r|_t|mibextid|rdid|share_url)$/i],
+];
+const REDIRECTS = [
+  [/^(?:www\.)?google\.(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})\.?$/, /^\/url$/, ['q', 'url']],
+  [/^(?:l|lm)\.(?:facebook|instagram)\.com\.?$/, /^\/(?:l\.php)?$/, ['u']],
+  [/(^|\.)youtube\.com\.?$/, /^\/redirect$/, ['q']],
+  [/^(?:out\.reddit\.com|(?:[\w-]+\.)?safelinks\.protection\.outlook\.com)\.?$/, /^\//, ['url']],
+  [/^www\.linkedin\.com\.?$/, /^\/(?:safety\/go|redir\/redirect)\/?$/, ['url']],
+  [/^(?:www\.)?awin1\.com\.?$/, /^\/cread\.php$/, ['ued']],
+  [/^click\.linksynergy\.com\.?$/, /^\/deeplink\/?$/, ['murl']],
+];
 
-/** Cleans a link: { url, removed: [names], unwrapped }. Useful parameters are never touched. */
-export function cleanLink(input) {
-  let u;
-  try { u = new URL(input); } catch { return { url: input, removed: [], unwrapped: false }; }
-  let unwrapped = false;
-  for (let i = 0; i < 3; i++) {
-    // Gateways that hide the real address (Google, Facebook, YouTube, Instagram…).
-    const h = u.hostname, q = u.searchParams;
-    const t = /(^|\.)google\.[a-z.]+$/.test(h) && u.pathname === '/url' ? q.get('q') || q.get('url') : /^(l|lm)\.(facebook|instagram)\.com$/.test(h) ? q.get('u') : /(^|\.)youtube\.com$/.test(h) && u.pathname === '/redirect' ? q.get('q') : /(^|\.)(out\.reddit\.com|safelinks\.protection\.outlook\.com)$/.test(h) ? q.get('url') : h === 'www.linkedin.com' && /^\/(safety\/go|redir\/redirect)/.test(u.pathname) ? q.get('url') : null;
-    if (!t || !/^https?:\/\//i.test(t)) break;
-    try { u = new URL(t); unwrapped = true; } catch { break; }
+function parseWebLink(input) {
+  if (!/^https?:\/\//i.test(input)) return null;
+  try {
+    const url = new URL(input);
+    return url.username || url.password ? null : url;
+  } catch {
+    return null;
   }
-  const extra = PER_HOST.find(([h]) => h.test(u.hostname));
-  const removed = [];
-  // Rewrites the text rather than searchParams: the other parameters keep their exact form.
-  const keep = u.search.slice(1).split('&').filter((p) => { if (!p) return false; let k = p.split('=')[0]; try { k = decodeURIComponent(k); } catch { /* raw name */ } const bad = TRACK.test(k) || (extra && extra[1].test(k)); if (bad) removed.push(k); return !bad; });
-  if (removed.length) u.search = keep.length ? '?' + keep.join('&') : '';
-  if (/(^|\.)amazon\./.test(u.hostname)) { const m = /\/(?:[^/]+\/)?(dp|gp\/product)\/([A-Z0-9]{10})/.exec(u.pathname); if (m && u.pathname !== '/dp/' + m[2]) { u.pathname = '/dp/' + m[2]; } }
-  if (/^#(xtor|utm_|at_)/i.test(u.hash)) { removed.push(u.hash.slice(1).split('=')[0]); u.hash = ''; }
-  return { url: u.href, removed, unwrapped };
 }
-export function cleanText(t) {
+
+function parameterName(part) {
+  const name = part.split('=', 1)[0].replace(/\+/g, ' ');
+  try { return decodeURIComponent(name); } catch { return name; }
+}
+
+/** Clean an HTTP(S) URL while preserving the original encoding of retained fields. */
+export function cleanLink(input, { removeGeneric = false, preserve = () => false } = {}) {
+  let link = input;
+  let parsed = parseWebLink(link);
+  let unwrapped = false;
+  const removed = [];
+  if (!parsed) return { url: link, removed, unwrapped };
+
+  for (let depth = 0; ; depth++) {
+    if ([...parsed.searchParams.keys()].some((name) => SIGNATURE.test(name))) {
+      return { url: link, removed, unwrapped, signed: true };
+    }
+    if (depth === 3) break;
+
+    const redirect = REDIRECTS.find(([host, path]) => host.test(parsed.hostname) && path.test(parsed.pathname));
+    const target = redirect?.[2].map((name) => parsed.searchParams.get(name)).find(Boolean);
+    const destination = target && target !== link && parseWebLink(target);
+    if (!destination) break;
+    link = target;
+    parsed = destination;
+    unwrapped = true;
+  }
+
+  const extra = PER_HOST.find(([host]) => host.test(parsed.hostname))?.[1];
+  const hashAt = link.indexOf('#');
+  const beforeHash = hashAt < 0 ? link : link.slice(0, hashAt);
+  let hash = hashAt < 0 ? '' : link.slice(hashAt);
+  const queryAt = beforeHash.indexOf('?');
+  let base = queryAt < 0 ? beforeHash : beforeHash.slice(0, queryAt);
+  let query = queryAt < 0 ? '' : beforeHash.slice(queryAt);
+
+  const product = AMAZON.test(parsed.hostname) &&
+    /^\/(?:[^/]+\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/ref=[^/]*)?\/?$/i.exec(parsed.pathname);
+  if (query) {
+    const keep = query.slice(1).split('&').filter((part) => {
+      const field = parameterName(part);
+      if (!(TRACK.test(field) || AFFILIATE.test(field) || extra?.test(field) ||
+          (product && /^(qid|sr|crid|sprefix|keywords|dib|dib_tag|psc)$/i.test(field)) ||
+          (removeGeneric && GENERIC.test(field)))) return true;
+      if (preserve(parsed.hostname, field)) return true;
+      removed.push(field);
+      return false;
+    });
+    if (removed.length) query = keep.some(Boolean) ? '?' + keep.join('&') : '';
+  }
+
+  if (product && parsed.pathname !== '/dp/' + product[1]) base = parsed.origin + '/dp/' + product[1];
+
+  const fragment = hash.slice(1).split('&');
+  if (fragment.every((part) => part.includes('=') && TRACK.test(parameterName(part)))) {
+    const keep = fragment.filter((part) => {
+      const field = parameterName(part);
+      if (preserve(parsed.hostname, field)) return true;
+      removed.push(field);
+      return false;
+    });
+    hash = keep.length ? '#' + keep.join('&') : '';
+  }
+  return { url: base + query + hash, removed, unwrapped };
+}
+
+export function cleanText(t, options = {}) {
   const links = [];
-  const text = t.replace(/https?:\/\/[^\s<>"']+?(?=[)\].,;:!?]*(?:[\s<>"']|$))/g, (m) => { const r = cleanLink(m); links.push({ from: m, ...r }); return r.removed.length || r.unwrapped ? r.url : m; });
+  const text = t.replace(/https?:\/\/[^\s<>"'«»“”]+/gi, (match) => {
+    let url = match.replace(/[.,;:!?]+$/, '');
+    for (const [left, right] of [['(', ')'], ['[', ']']]) {
+      let excess = url.split(right).length - url.split(left).length;
+      while (excess-- > 0 && url.endsWith(right)) url = url.slice(0, -1);
+    }
+    if (!parseWebLink(url)) return match;
+    const index = links.length;
+    const result = cleanLink(url, {
+      ...options, preserve: (site, field) => options.preserve?.(site, field, index)
+    });
+    links.push({ from: url, ...result });
+    return result.url + match.slice(url.length);
+  });
   return { text, links };
+}
+
+export function shareList(links) {
+  const seen = new Set();
+  return links.filter(({ url }) => {
+    const key = new URL(url).href;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map(({ url }) => url).join('\n');
 }
 
 // ---------- Test data ----------

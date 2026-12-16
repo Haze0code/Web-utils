@@ -1,3 +1,5 @@
+import { setupVideoJobs } from './video-jobs.js';
+import { setupUrlCleanupHistory } from './url-cleaner-history.js';
 import { TrafficCapture } from './traffic/capture.js';
 import { DebugHub } from './debug-hub.js';
 import { MockEngine } from './mock.js';
@@ -26,6 +28,8 @@ const mock = new MockEngine(hub);
 safe('mock', () => mock.listen());
 const watch = new WatchService();
 safe('monitoring', () => watch.listen());
+safe('video downloads', () => setupVideoJobs(watch));
+safe('URL cleanup history', () => setupUrlCleanupHistory(chrome));
 const emulate = new EmulateService(hub);
 const sites = new SiteStyles();
 safe('per-site styles', () => sites.listen());

@@ -62,6 +62,14 @@ export const modules = [
     load: () => import('../modules/audit/ui.js'),
   },
   {
+    id: 'url-cleaner',
+    name: 'URL cleaner',
+    description: 'Remove tracking and affiliate parameters from links',
+    icon: 'links',
+    status: 'ready',
+    load: () => import('../modules/url-cleaner/ui.js'),
+  },
+  {
     id: 'toolbox',
     name: 'Toolbox',
     description: 'Convert, format, generate, encrypt, calculate',

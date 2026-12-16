@@ -1,6 +1,6 @@
 # Web-utils
 
-A Chrome extension that brings 40 web tools together in a side panel: analyze a page, extract its data, follow its
+A Chrome extension that brings 41 web tools together in a side panel: analyze a page, extract its data, follow its
 requests, edit its images, download its videos.
 
 ## Install
@@ -72,6 +72,7 @@ The browser extension needs no build. The optional [Windows yt-dlp host](extensi
 ### Tools
 
 - **Image studio**: compress, convert, favicons, share image, EXIF
+- **URL cleaner** removes tracking and affiliate parameters, restores individual fields, remembers exceptions by host, and creates deduplicated link lists.
 - **Toolbox**: convert, format, generate, encrypt, calculate
 - **Notes**: notes and bookmarks per site
 - **Settings**: back up and restore the extension's data
@@ -81,6 +82,8 @@ Each tool in detail, with its limits: [docs/tools.md](docs/tools.md).
 ## Privacy and permissions
 
 - No account, no server, no usage statistics. Settings and history stay in your browser.
+- Automatic URL cleanup is off by default. In **Tools → URL cleaner**, enable automatic cleanup and optionally generic parameters to remove fields such as `source=chatgpt` and `ref` during navigation. The last 100 cleanups are stored locally with hostnames and removed field names. Parameter values are omitted.
+- Video downloads continue with the panel closed while Chrome is running. The last 50 completed downloads appear in local history with the final size, resolution when known, and saved subtitle filenames.
 - Tools read a page when you ask or enable "Analyze automatically". The Videos tool starts detection when you open it. A small script remembers the last element you right-clicked for the extension menu.
 - When you start a size check or download for a YouTube video and YouTube asks for sign-in, the extension can retry once with the YouTube session from your Chrome profile. The optional yt-dlp host processes those cookies locally in memory.
 - A few tools (Network, Audit, Archive…) query public services such as DNS, crt.sh or the Wayback Machine, when you run them.

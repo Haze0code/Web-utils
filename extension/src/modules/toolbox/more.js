@@ -1,3 +1,4 @@
+import { createUrlCleaner } from '../url-cleaner/ui.js';
 // Toolbox, second part: data, code, security and text. Each function receives the shared building blocks of ui.js.
 // A tool can expose node.receive(files) for files dropped on the home screen.
 import { h, clear, icon } from '../../core/dom.js';
@@ -7,7 +8,7 @@ import { convertData, guessFormat } from './lib/data.js';
 import { formatCode, guessLanguage } from './lib/format.js';
 import { ESCAPES, HTTP, chmodOctal, chmodText, chmodWarnings, explainCron, hiddenChars, nextRuns, parseChmod, parseCron, searchHttp } from './lib/dev.js';
 import { KEY_TYPES, decryptBytes, decryptText, encryptBytes, encryptText, isEncrypted, makeKeys, packFile, parseOtp, signJwt, totp, unpackFile } from './lib/secure.js';
-import { MOCK_FIELDS, TRANSFORMS, cleanText, mockRows, stats, toSql, transform } from './lib/text.js';
+import { MOCK_FIELDS, TRANSFORMS, mockRows, stats, toSql, transform } from './lib/text.js';
 
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
@@ -241,21 +242,6 @@ export function moreTools({ ctx, area, line, seg, toggle, result, kv, hint, tool
       TRANSFORMS.map(([g, l]) => h('div', { class: 'stack tight' }, h('span', { class: 'stats' }, g), h('div', { class: 'row wrap' }, l.map(([id, label]) => h('button', { class: 'chip-btn', onclick: () => apply(id) }, label))))));
   }
 
-  function linksTool() {
-    const out = result();
-    const inp = area('Link, or text containing links', { rows: 5, placeholder: 'https://example.com/page?utm_source=…', onInput: () => run() });
-    const run = () => {
-      const t = inp.el.value;
-      if (!t.trim()) return out.nodes();
-      const r = cleanText(t), hit = r.links.filter((l) => l.removed.length || l.unwrapped);
-      if (!r.links.length) return out.nodes(hint('No links in this text.'));
-      if (!hit.length) return out.nodes(h('p', { class: 'notice' }, icon('check'), h('span', null, 'No known trackers.')));
-      out.text(r.text);
-      out.node.append(h('ul', { class: 'plain' }, hit.slice(0, 50).map((l) => h('li', null, [l.unwrapped ? 'real address recovered' : '', l.removed.length ? 'removed: ' + [...new Set(l.removed)].join(', ') : ''].filter(Boolean).join(' · ')))));
-    };
-    return tool(inp.node, out.node, hint('Removes tracking parameters (utm_, fbclid, gclid…) and recovers the address hidden behind Google or Facebook. The rest of the link is kept.'));
-  }
-
   function mockTool() {
     const st = { fields: new Set(['id', 'first_name', 'last_name', 'email', 'city']), n: 10, as: 'json' };
     const out = result();
@@ -268,5 +254,5 @@ export function moreTools({ ctx, area, line, seg, toggle, result, kv, hint, tool
       hint('Made-up people. Emails (example.com) and phone numbers (reserved for fiction) reach nobody.'));
   }
 
-  return { convert: convertTool, format: formatTool, entities: entitiesTool, cron: cronTool, http: httpTool, chmod: chmodTool, totp: totpTool, jwtgen: jwtGenTool, keys: keysTool, aes: aesTool, text: textTool, links: linksTool, mock: mockTool };
+  return { convert: convertTool, format: formatTool, entities: entitiesTool, cron: cronTool, http: httpTool, chmod: chmodTool, totp: totpTool, jwtgen: jwtGenTool, keys: keysTool, aes: aesTool, text: textTool, links: () => createUrlCleaner(ctx), mock: mockTool };
 }

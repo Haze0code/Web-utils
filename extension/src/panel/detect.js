@@ -1,3 +1,4 @@
+import { cleanLink } from '../modules/toolbox/lib/text.js';
 // Recognizes what is dropped or pasted on the home screen and suggests suitable tools, the most likely first.
 // Returns { kind, actions: [{ label, module, payload }] }. payload is passed as is to the tool (core/handoff.js).
 const box = (label, tool, text) => ({ label, module: 'toolbox', payload: { tool, text } });
@@ -7,7 +8,7 @@ const CRON = /^(@(yearly|annually|monthly|weekly|daily|midnight|hourly)|(\S+\s+)
 const cronish = (t) => t.startsWith('@') || t.split(/\s+/).every((p) => /^(\*|[\d*/,\-]+|[a-z]{3}([,-][a-z]{3})*|\?|L)(\/\d+)?$/i.test(p));
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?$/;
 const IMAGE_URL = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)(?=$|[?#])/i;
-const TRACKERS = /[?&](utm_\w+|fbclid|gclid|gbraid|wbraid|msclkid|mc_eid|igshid|igsh|si)=/i;
+const cleaner = (label, text) => ({ label, module: 'url-cleaner', payload: { text } });
 
 /** Does the text look like a table (same number of separators on several lines)? */
 export function looksCsv(t) {
@@ -29,11 +30,11 @@ export function detectText(raw) {
   if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)?<svg[\s>]/i.test(t)) return r('SVG code', { label: 'Optimize SVG', module: 'studio', payload: { view: 'svg', text: t } }, box('Format', 'format', t));
   if (isJson(t)) return r('JSON', box('Format and query', 'json', t), box('Convert to CSV or YAML', 'convert', t), box('Compare with another', 'diff', t));
   if (one && /^https?:\/\/\S+$/i.test(t)) {
-    const clean = box('Clean the link (trackers)', 'links', t);
+    const clean = cleaner('Clean URL', t);
     const list = [{ label: 'Send a request', module: 'requests', payload: { curl: 'curl ' + "'" + t.replace(/'/g, '%27') + "'" } }, box('Analyze the address', 'url', t), box('Create a QR code', 'qr', t)];
-    if (/\.(m3u8|mpd|mp4|m4v|webm|mov)$/i.test(t.split(/[?#]/)[0])) return r('Video address', { label: 'Download the video', module: 'videos', payload: { url: t } }, ...list);
-    if (IMAGE_URL.test(t.split(/[?#]/)[0])) return r('Image address', { label: 'Open in Image studio', module: 'studio', payload: { url: t } }, ...list);
-    return TRACKERS.test(t) ? r('Address with trackers', clean, ...list) : r('Web address', ...list, clean);
+    if (/\.(m3u8|mpd|mp4|m4v|webm|mov)$/i.test(t.split(/[?#]/)[0])) return r('Video address', { label: 'Download the video', module: 'videos', payload: { url: t } }, ...list, clean);
+    if (IMAGE_URL.test(t.split(/[?#]/)[0])) return r('Image address', { label: 'Open in Image studio', module: 'studio', payload: { url: t } }, ...list, clean);
+    return cleanLink(t).url !== t ? r('Address with trackers', clean, ...list) : r('Web address', ...list, clean);
   }
   if (one && IPV4.test(t) && t.split(/[./]/).slice(0, 4).every((n) => +n < 256)) return r('IP address', box('Calculate the network', 'cidr', t));
   if (one && /^[0-9a-f:]+(\/\d{1,3})?$/i.test(t) && (t.match(/:/g) || []).length > 1 && t.includes('::') | ((t.match(/:/g) || []).length === 7)) return r('IPv6 address', box('Calculate the network', 'cidr', t));
@@ -51,7 +52,7 @@ export function detectText(raw) {
   const urls = t.match(/https?:\/\/\S+/g) || [];
   const base = [box('Count, clean, transform', 'text', t), box('Compare with another text', 'diff', t), box('Calculate the hash', 'hash', t)];
   if (t.length < 1200) base.push(box('Create a QR code', 'qr', t));
-  if (urls.length) base.splice(1, 0, box(`Clean the ${urls.length} link(s)`, 'links', t));
+  if (urls.length) base.splice(1, 0, cleaner(`Clean the ${urls.length} link(s)`, t));
   return r('Text', ...base);
 }
 

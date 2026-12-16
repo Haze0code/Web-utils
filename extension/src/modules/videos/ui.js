@@ -7,14 +7,21 @@ import { take } from '../../core/handoff.js';
 import { closedService, collectVideos, estimate, httpUrl, inspect, kindOf, sortFound, soundSource } from './lib/find.js';
 import { qualityLabel } from './lib/manifest.js';
 import { fmtTime } from '../media/lib/player.js';
-import { activeJobs, downloadSubtitle, forget, jobs, onJobs, startJob } from './jobs.js';
+import { downloadSubtitle } from './jobs.js';
+import { bgCommand } from '../../core/bg.js';
 import { makeNet } from './net.js';
 import { inspectWithYtDlp } from './native.js';
 import { observeVideoResponses } from './network-sources.js';
 import { diagnose, explain, facts, safeUrl, toText } from './lib/diagnose.js';
 
+const command = (action, data = {}) => bgCommand('videos:' + action, {
+  ...data, incognito: !!chrome.extension?.inIncognitoContext
+});
+const running = (j) => j.state === 'run' || j.state === 'save';
+
 export async function peek() {
-  const n = activeJobs();
+  const { jobs } = await command('list');
+  const n = jobs.filter(running).length;
   return n ? { badge: '↓' + n } : null;
 }
 
@@ -209,8 +216,27 @@ export function mount(root, ctx) {
   }
 
   // ---------- Downloads ----------
-  const drawJobs = () => {
+  const historyTitle = h('summary');
+  const past = h('div', { class: 'stack' });
+  const history = h('details', { class: 'foot video-history' }, historyTitle, past);
+  const sources = new Map();
+  const fail = (error) => ctx.toast(error.message, 'error');
+  function startJob(options) {
+    // Other qualities and previews are no longer needed.
+    const { qualities, poster, children, sounds, subtitles, ...item } = options.item;
+    command('start', { options: { ...options, item } }).then(({ id }) => {
+      sources.set(id, { item, tabId: options.tabId });
+      refreshJobs();
+    }, fail);
+  }
+  const drawJobs = (jobs) => {
     clear(queue);
+    clear(past);
+    const completed = jobs.filter((job) => job.state === 'done');
+    if (completed.length) {
+      historyTitle.textContent = 'Download history (' + completed.length + ')';
+      past.append(btn('Clear history', () => command('clear').catch(fail), { ic: 'trash' }));
+    }
 
     for (const j of jobs) {
       const p = j.total
@@ -222,7 +248,7 @@ export function mount(root, ctx) {
         ? ((j.total - j.done) * sec) / j.done
         : 0;
 
-      const run = j.state === 'run' || j.state === 'save';
+      const run = running(j);
 
       const line = j.state === 'run'
         ? j.note || (
@@ -241,18 +267,18 @@ export function mount(root, ctx) {
         : j.state === 'save'
           ? 'Saving the file…'
           : j.state === 'done'
-            ? (
-                j.native
-                  ? ['Done', j.videoCount > 1 ? j.videoCount + ' videos' : j.filename, j.size ? weight(j.size) : ''].filter(Boolean).join(' · ')
-                  : j.handed
-                    ? 'Check Chrome Downloads for progress.'
-                    : ['Done', j.size ? weight(j.size) : '', 'Downloads'].filter(Boolean).join(' · ')
-              )
+            ? [
+                j.videoCount > 1 ? j.videoCount + ' videos' : j.filename,
+                j.audio ? 'Audio only' : j.heights?.length ? j.heights.map((height) => height + 'p').join(', ') : 'Unknown resolution',
+                j.size ? weight(j.size) + ' (' + j.size.toLocaleString('en-US') + ' bytes)' : 'Unknown size'
+              ].filter(Boolean).join(' · ')
             : j.state === 'stopped'
               ? 'Stopped.'
               : j.error;
 
-      add(queue,
+      const source = sources.get(j.id);
+      if (j.state === 'done') sources.delete(j.id);
+      add(j.state === 'done' ? past : queue,
         h('section', { class: 'card job' },
           h('div', { class: 'row' },
             h('b', { class: 'grow' },
@@ -261,7 +287,7 @@ export function mount(root, ctx) {
             ),
 
             run
-              ? btn('Stop', j.stop, {
+              ? btn('Stop', () => command('stop', { id: j.id }).catch(fail), {
                   kind: 'danger',
                   ic: 'stop',
                   disabled: j.state === 'save'
@@ -270,7 +296,7 @@ export function mount(root, ctx) {
                   class: 'icon-btn',
                   title: 'Remove from list',
                   'aria-label': 'Remove from list',
-                  onclick: () => forget(j)
+                  onclick: () => command('forget', { id: j.id }).catch(fail)
                 }, icon('close', 14))
           ),
 
@@ -293,23 +319,26 @@ export function mount(root, ctx) {
             ? btn('Show in folder', () => chrome.downloads.show(j.downloadId), { ic: 'external' })
             : null,
 
-          j.subtitleCount
-            ? small(j.subtitleCount + (j.subtitleCount === 1 ? ' subtitle file' : ' subtitle files'))
-            : null,
+          j.finished ? small(new Date(j.finished).toLocaleString('en-US')) : null,
+          j.subtitleFiles?.length
+            ? small('Subtitles · ' + j.subtitleFiles.join(' · '))
+            : j.subtitleCount
+              ? small(j.subtitleCount + (j.subtitleCount === 1 ? ' subtitle file' : ' subtitle files'))
+              : null,
 
           j.warn ? h('small', null, j.warn) : null,
 
-          j.state === 'error' && j.item.engine === 'yt-dlp' &&
+          j.state === 'error' && j.native &&
             /\[youtube\].*sign in to confirm/i.test(j.error)
             ? btn('YouTube sign-in help', () => openUrl(
                 'https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies'
               ), { ic: 'external' })
             : null,
 
-          j.state === 'error' && j.item.engine !== 'yt-dlp'
+          j.state === 'error' && !j.native && source
             ? (
-                j.diag ||= h('div', null,
-                  btn('Why?', () => examine(j.diag, j.item, j.tabId), {
+                source.diag ||= h('div', null,
+                  btn('Why?', () => examine(source.diag, source.item, source.tabId), {
                     ic: 'search'
                   })
                 )
@@ -319,15 +348,30 @@ export function mount(root, ctx) {
       );
     }
 
-    if (activeJobs()) {
-      add(queue, small(
-        'Keep the panel open until the download finishes. You can switch tools or tabs.'
-      ));
-    }
+    if (jobs.some(running)) add(queue, small('You can close the panel. Keep Chrome open until the download finishes.'));
+    if (completed.length) queue.append(history);
   };
 
-  const off = onJobs(drawJobs);
-  drawJobs();
+  let generation = 0;
+  let previousActive = new Set();
+  async function refreshJobs() {
+    const current = ++generation;
+    try {
+      const { jobs } = await command('list');
+      if (current !== generation) return;
+      if (jobs.some((job) => job.state === 'done' && previousActive.has(job.id))) history.open = true;
+      previousActive = new Set(jobs.filter(running).map((job) => job.id));
+      for (const id of sources.keys()) if (!jobs.some((job) => job.id === id)) sources.delete(id);
+      drawJobs(jobs);
+    } catch (error) {
+      if (current === generation) fail(error);
+    }
+  }
+  function onUpdate(message) {
+    if (message?.type === 'videos:changed') refreshJobs();
+  }
+  chrome.runtime.onMessage.addListener(onUpdate);
+  refreshJobs();
 
   // ---------- Page extraction with yt-dlp ----------
   function nativeControls(key, readSource, input) {
@@ -879,7 +923,8 @@ export function mount(root, ctx) {
 
   return {
     unmount() {
-      off();
+      generation++;
+      chrome.runtime.onMessage.removeListener(onUpdate);
       for (const { reset } of nativeOptions.values()) reset();
       nativeOptions.clear();
       clearTimeout(refreshTimer);

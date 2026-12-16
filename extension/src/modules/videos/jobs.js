@@ -1,4 +1,4 @@
-// Downloads in progress: they live with the panel, not with the screen. You can change tools in the meantime.
+// Download execution in the background service worker.
 import { clean } from '../../core/images.js';
 import { Unsupported } from './lib/demux.js';
 import { memorySink } from './lib/mp4.js';
@@ -7,27 +7,43 @@ import { pickTracks } from './lib/find.js';
 import { makeNet } from './net.js';
 import { downloadWithYtDlp } from './native.js';
 
-export const jobs = [];
-const listeners = new Set();
-export const onJobs = (f) => { listeners.add(f); return () => listeners.delete(f); };
-const emit = () => listeners.forEach((f) => f());
-export const activeJobs = () => jobs.filter((j) => j.state === 'run' || j.state === 'save').length;
-let seq = 0, swept = null;
+let swept;
 
 async function openSink(name) {
-  // Leftovers of an interrupted session: deleted once, before the first download.
-  // The most recent ones are kept: they may be in use by a panel open in another window.
+  // Clean up interrupted downloads before the first transfer.
+  // Keep recent files in case another window still needs them.
   swept ||= cleanDisk((n) => Date.now() - +n.slice(1).split('-')[0] < 6 * 3600e3);
   await swept;
   try { return await diskSink(name); } catch { return memorySink(); }
 }
-/** Waits for Chrome to finish saving: the temporary file must exist until then. */
-const settled = (id) => new Promise((ok) => {
-  if (id == null || !chrome.downloads.onChanged) return setTimeout(() => ok('complete'), 60000);
-  const f = (d) => { if (d.id !== id || !d.state || d.state.current === 'in_progress') return; chrome.downloads.onChanged.removeListener(f); ok(d.state.current); };
-  chrome.downloads.onChanged.addListener(f);
-  chrome.downloads.search({ id }).then(([d]) => { if (d && d.state !== 'in_progress') f({ id, state: { current: d.state } }); }).catch(() => {});
-});
+/** Wait for completion, including files that finished before listener registration. */
+function settled(id, signal) {
+  return new Promise((resolve, reject) => {
+    const finish = (error, file) => {
+      chrome.downloads.onChanged.removeListener(changed);
+      chrome.downloads.onErased.removeListener(erased);
+      signal?.removeEventListener('abort', abort);
+      if (error) reject(error); else resolve(file);
+    };
+    const check = () => chrome.downloads.search({ id }).then(([file]) => {
+      if (file?.state === 'complete') finish(null, file);
+      else if (file?.state !== 'in_progress') finish(new Error('Chrome could not save the file.'));
+    }, finish);
+    const changed = (event) => { if (event.id === id && event.state) check(); };
+    const erased = (key) => { if (key === id) finish(new Error('Download removed.')); };
+    const abort = () => {
+      chrome.downloads.cancel(id).catch(() => {});
+      finish(signal.reason);
+    };
+    if (signal?.aborted) return abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    chrome.downloads.onChanged.addListener(changed);
+    chrome.downloads.onErased.addListener(erased);
+    check();
+  });
+}
+
+const basename = (file) => file.filename?.split(/[\\/]/).pop();
 
 const fileName = (title, ext) => (clean(title, 120) || 'video') + '.' + ext;
 const subtitleExt = (url) => /\.(vtt|srt|ass|ssa|ttml|dfxp|smi|sbv)$/i.exec(new URL(url).pathname)?.[1].toLowerCase() || 'vtt';
@@ -44,13 +60,13 @@ export function downloadSubtitle(track, title) {
 
 async function saveSubtitles(job, subtitles) {
   if (!subtitles.length) return;
-  const [file] = await chrome.downloads.search({ id: job.downloadId }).catch(() => []);
-  const title = file?.filename?.split(/[\\/]/).pop().replace(/\.[^.]+$/, '') || job.title;
+  const title = job.filename?.replace(/\.[^.]+$/, '') || job.title;
   const results = await Promise.allSettled(subtitles.map(async (track) => {
     const id = await downloadSubtitle(track, title);
-    return settled(id);
+    return basename(await settled(id));
   }));
-  job.subtitleCount = results.filter((result) => result.status === 'fulfilled' && result.value === 'complete').length;
+  job.subtitleFiles = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
+  job.subtitleCount = job.subtitleFiles.length;
   if (job.subtitleCount < subtitles.length) {
     job.warn = [job.warn, 'Some subtitles could not be saved.'].filter(Boolean).join(' ');
   }
@@ -66,107 +82,90 @@ export const extOf = (item) =>
   /\.(mp4|m4v|webm|mov|ogv|mkv|avi|flv|wmv|mpg|mpeg|3gp|ts)$/i.exec(new URL(item.url).pathname)?.[1].toLowerCase() ||
   'mp4';
 
-/** Mode is 'video' or 'audio'. Quality and language apply to streams. */
-export function startJob({ item, quality = null, lang = '', mode = 'video', label = '', tabId, subtitles = [] }) {
-  const ctrl = new AbortController();
-  const j = { id: ++seq, title: item.title || 'Video', label, item, tabId, state: 'run', done: 0, total: 0, bytes: 0, t0: Date.now(), note: '', error: '', stop: () => ctrl.abort() };
-  jobs.unshift(j);
-  emit();
+export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = [] }, signal, emit, media) {
   let shown = 0;
-  const onProgress = (p) => { Object.assign(j, p); if (!Object.hasOwn(p, 'note')) j.note = ''; if (Date.now() - shown > 300) { shown = Date.now(); emit(); } };
-  (async () => {
-    let sink = null;
-    try {
-      if (item.engine === 'yt-dlp') {
-        const result = await downloadWithYtDlp({
-          url: item.url,
-          tabId,
-          maxHeight: item.maxHeight,
-          subtitleLanguages: item.subtitleLanguages,
-          useYouTubeSession: item.useYouTubeSession,
-          signal: ctrl.signal,
-          onProgress: (p) => {
-            Object.assign(j, p);
-            if (Date.now() - shown > 250) { shown = Date.now(); emit(); }
-          }
-        });
-        j.state = 'done';
-        j.native = true;
-        j.filename = result.filename || 'downloaded file';
-        j.size = Number(result.size) || 0;
-        j.videoCount = result.videoCount;
-        j.subtitleCount = result.subtitleCount;
-        if (item.subtitleLanguages?.length && !j.subtitleCount) j.warn = 'None of the selected subtitles could be saved.';
-        emit();
-        return;
-      }
-      const net = makeNet({ tabId, frameId: item.frameId, signal: ctrl.signal, onWait: (ms) => { j.note = `Le site demande de ralentir : pause de ${Math.round(ms / 1000)} s`; emit(); } });
-      const fetcher = (u, r) => net.get(u, r);
-      let blob, ext, missing = 0;
-      const tmp = () => 'w' + Date.now() + '-' + j.id;
-      if (item.kind === 'file') {
-        ext = extOf(item);
-        if (item.direct) {
-          // Chrome handles direct files, including progress and resuming.
-          j.downloadId = await chrome.downloads.download({
-            url: item.url, filename: fileName(j.title, ext), conflictAction: 'uniquify'
-          });
-          if (subtitles.length) {
-            j.state = 'save';
-            emit();
-            if (await settled(j.downloadId) !== 'complete') throw new Error('Chrome could not save the video.');
-            await saveSubtitles(j, subtitles);
-            j.size = item.size;
-          } else {
-            j.handed = true;
-          }
-          j.state = 'done';
-          emit();
-          return;
-        }
+  const onProgress = (p) => {
+    Object.assign(j, p);
+    if (!Object.hasOwn(p, 'note')) j.note = '';
+    if (Date.now() - shown > 300) { shown = Date.now(); emit(); }
+  };
+  if (item.engine === 'yt-dlp') {
+    const result = await downloadWithYtDlp({
+      url: item.url, tabId, maxHeight: item.maxHeight,
+      subtitleLanguages: item.subtitleLanguages, useYouTubeSession: item.useYouTubeSession,
+      signal, onProgress
+    });
+    j.filename = result.filename;
+    j.size = Number(result.size) || 0;
+    j.videoCount = result.videoCount;
+    j.heights = result.heights || [];
+    j.subtitleFiles = result.subtitleFiles || [];
+    j.subtitleCount = result.subtitleCount;
+    if (item.subtitleLanguages?.length > j.subtitleCount) j.warn = 'Some requested subtitles are unavailable.';
+    return;
+  }
+
+  const net = makeNet({ tabId, frameId: item.frameId, signal, onWait: (ms) => {
+    j.note = 'The site requested a pause of ' + Math.round(ms / 1000) + ' s.';
+    emit();
+  } });
+  const fetcher = (u, r) => net.get(u, r);
+  let sink, blob, handle, ext, missing = 0;
+  const tmp = () => 'w' + Date.now() + '-' + j.id;
+  j.audio = mode === 'audio' || !!item.soundOnly || /^audio\//.test(item.mime);
+  let height = 0;
+  try {
+    if (item.kind === 'file') {
+      ext = extOf(item);
+      if (!item.direct) {
         sink = await openSink(tmp());
-        await streamToRaw({ segments: [{ url: item.url, whole: true, start: 0, dur: item.duration || 1 }], fetcher, sink, signal: ctrl.signal, onProgress });
-      } else {
-        const tracks = await pickTracks(item, quality, lang, net);
-        const sound = mode === 'audio' || item.soundOnly;
-        const wanted = sound && tracks[1] ? [tracks[1]] : tracks;
-        ext = sound ? 'm4a' : 'mp4';
-        sink = await openSink(tmp());
-        try { ({ missing } = await streamToMp4({ tracks: wanted, audioOnly: sound, fetcher, sink, signal: ctrl.signal, onProgress, title: j.title })); } catch (e) {
-          if (!(e instanceof Unsupported)) throw e;
-          if (sound || tracks.length > 1) throw new Error('This stream uses a format the tool cannot assemble.');
-          // Rare format: the segments are joined as is. VLC can read the result.
-          await sink.discard();
-          sink = await openSink(tmp());
-          ext = /webm/.test(quality.mime || '') ? 'webm' : 'ts';
-          j.warn = 'Rare format, kept as is: open it with VLC.';
-          ({ missing } = await streamToRaw({ segments: tracks[0].segments, fetcher, sink, signal: ctrl.signal, onProgress }));
-        }
+        await streamToRaw({ segments: [{ url: item.url, whole: true, start: 0, dur: item.duration || 1 }], fetcher, sink, signal, onProgress });
       }
-      await sink.close();
-      j.state = 'save';
-      emit();
-      blob = await sink.blob(ext === 'm4a' ? 'audio/mp4' : ext === 'mp4' ? 'video/mp4' : 'application/octet-stream');
-      if (missing) j.warn = `${missing} missing segment(s): there is a small gap.`;
-      const url = URL.createObjectURL(blob);
-      let end;
+    } else {
+      const tracks = await pickTracks(item, quality, lang, net);
+      const wanted = j.audio && tracks[1] ? [tracks[1]] : tracks;
+      ext = j.audio ? 'm4a' : 'mp4';
+      sink = await openSink(tmp());
       try {
-        j.downloadId = await chrome.downloads.download({
-          url, filename: fileName(j.title, ext), conflictAction: 'uniquify'
-        });
-        end = await settled(j.downloadId);
-      } finally {
-        URL.revokeObjectURL(url);
+        const assembled = await streamToMp4({ tracks: wanted, audioOnly: j.audio, fetcher, sink, signal, onProgress, title: j.title });
+        height = assembled.tracks.find((track) => track.kind === 'video')?.height;
+        missing = assembled.missing;
+      } catch (e) {
+        if (!(e instanceof Unsupported)) throw e;
+        if (j.audio || tracks.length > 1) throw new Error('This tool cannot combine the tracks in this stream.');
+        await sink.discard();
+        sink = await openSink(tmp());
+        ext = /webm/.test(quality.mime || '') ? 'webm' : 'ts';
+        j.warn = 'Uncommon format saved as received. Open it with VLC.';
+        ({ missing } = await streamToRaw({ segments: tracks[0].segments, fetcher, sink, signal, onProgress }));
       }
-      if (end === 'interrupted') throw new Error('Chrome could not save the file (canceled or disk full).');
-      j.size = blob.size;
-      await saveSubtitles(j, subtitles);
-      j.state = 'done';
-    } catch (e) {
-      j.state = e.name === 'AbortError' || ctrl.signal.aborted ? 'stopped' : 'error';
-      j.error = e.name === 'QuotaExceededError' ? 'Not enough disk space left.' : e.message;
-    } finally { if (sink) await sink.discard().catch(() => {}); emit(); }
-  })();
-  return j;
+    }
+    signal.throwIfAborted();
+    if (sink) {
+      await sink.close();
+      blob = await sink.blob(ext === 'm4a' ? 'audio/mp4' : ext === 'mp4' ? 'video/mp4' : 'application/octet-stream');
+      handle = await media({ blob, measure: !height && !j.audio });
+      height ||= handle.height;
+    }
+    if (missing) j.warn = missing + ' missing segment(s) in the file.';
+    signal.throwIfAborted();
+    j.downloadId = await chrome.downloads.download({
+      url: handle?.url || item.url, filename: fileName(j.title, ext), conflictAction: 'uniquify'
+    });
+    j.note = 'Saving with Chrome…';
+    emit();
+    const file = await settled(j.downloadId, signal);
+    j.filename = basename(file);
+    j.size = file.fileSize > 0 ? file.fileSize : blob?.size || file.bytesReceived || 0;
+    j.state = 'save';
+    emit();
+    if (!blob && !j.audio) {
+      height = item.measuredHeight || (await media({ url: item.url, measure: true }).catch(() => null))?.height;
+    }
+    j.heights = height ? [height] : [];
+    await saveSubtitles(j, subtitles);
+  } finally {
+    handle?.release();
+    if (sink) await sink.discard().catch(() => {});
+  }
 }
-export function forget(j) { const i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); emit(); }

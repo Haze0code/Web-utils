@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Web-utils",
   "version": "0.8.0",
-  "description": "40 web tools in a side panel: scraping, APIs, traffic, security, SEO, performance, accessibility, images and videos.",
+  "description": "41 web tools in a side panel: scraping, APIs, traffic, security, SEO, performance, accessibility, images and videos.",
   "minimum_chrome_version": "125",
   "permissions": [
     "sidePanel",
@@ -18,7 +18,8 @@
     "contextMenus",
     "userScripts",
     "nativeMessaging",
-    "webRequest"
+    "webRequest",
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "<all_urls>"

@@ -24,6 +24,10 @@ Choose **Maximum quality** or **Best available**, then select **Check file size*
 
 You can also paste a page, stream, or file address under **I have the video or page address**.
 
+You can close the panel once a download starts. Keep Chrome running and leave the source tab open if the site requires it. Open **Videos → Download history** to see completed downloads. Clearing the history leaves the files on disk.
+
+If you installed an earlier version of the host, rerun the installer for resolution and subtitle filename reporting. The host uses FFprobe when available and falls back to the downloaded format metadata.
+
 ## YouTube sign-in
 
 If YouTube requests sign-in after you start a size check or download, the extension retries once with your YouTube session from Chrome. The local host handles those cookies in memory. YouTube can still restrict downloads from authenticated accounts. [yt-dlp YouTube guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)

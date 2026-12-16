@@ -70,6 +70,7 @@ export function collectVideos(quick = false) {
         put(src, 'player', {
           duration: d,
           height: e.videoHeight,
+          measuredHeight: e.videoHeight,
           poster: p.poster,
           subtitles
         });

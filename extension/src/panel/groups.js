@@ -5,7 +5,7 @@ export const GROUPS = [
   { id: 'net', label: 'Network and API', ids: ['traffic', 'requests', 'api', 'graphql', 'sockets', 'mock', 'network'] },
   { id: 'browser', label: 'Browser', ids: ['cookies', 'storage', 'capture', 'emulate', 'edit', 'overlay', 'userscripts', 'recorder'] },
   { id: 'time', label: 'Over time', ids: ['watch', 'history', 'archive'] },
-  { id: 'tools', label: 'Tools', ids: ['studio', 'toolbox', 'notes', 'settings'] },
+  { id: 'tools', label: 'Tools', ids: ['url-cleaner', 'studio', 'toolbox', 'notes', 'settings'] },
 ];
 
 const KEYWORDS = {
@@ -16,6 +16,7 @@ const KEYWORDS = {
   studio: 'photo image compress resize crop convert webp jpg png ico favicon icon logo og open graph share exif gps metadata svg optimize manifest tinypng squoosh',
   scraper: 'extract table list data csv photos gallery images download', media: 'images videos download svg player pip picture in picture music audio youtube spotify', links: 'broken links 404 redirects', forms: 'form fields fill hidden',
   traffic: 'network requests har capture', requests: 'postman http curl send', api: 'endpoints openapi swagger graphql schema', sockets: 'websocket sse real time messages', mock: 'intercept block simulate response', network: 'dns whois certificates ip subdomains',
+  'url-cleaner': 'url links trackers clean affiliate referral source utm fbclid gclid sharing',
   cookies: 'session jwt', emulate: 'mobile responsive iphone android slow network 3g offline color blind geolocation language timezone dark', userscripts: 'stylus tampermonkey userscript css javascript inject', edit: 'designmode edit text hide delete element', overlay: 'mockup figma pixel perfect grid ruler measure eyedropper color', recorder: 'playwright puppeteer selenium macro replay test e2e', crawl: 'crawler spider whole site audit pages', jscode: 'source map bundle webpack vite libraries', graphql: 'introspection schema explorer', gdpr: 'gdpr cnil ccpa consent cookies banner trackers privacy rgpd', markdown: 'markdown text article obsidian notion ai', history: 'history trend scores', notes: 'notes bookmarks favorites memo', storage: 'localstorage indexeddb cache service worker', capture: 'screenshot capture screen annotate video record mockup frame phone pdf', watch: 'monitor watch alert change notification', archive: 'wayback history versions', toolbox: 'base64 jwt regex hash uuid cron yaml csv json xml sql format chmod http totp 2fa rsa ssh aes encrypt text counter slug uppercase links utm test data qr cidr user agent password', settings: 'backup restore export import settings',
 };
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import threading
 from http.cookiejar import Cookie, DefaultCookiePolicy
@@ -237,6 +239,29 @@ def saved_file(value: str | None) -> Path | None:
     return None
 
 
+def video_height(path: Path, selected: dict) -> int | None:
+    """Prefer the saved file, including when yt-dlp reused an existing download."""
+    probe = shutil.which("ffprobe")
+    if probe:
+        try:
+            result = subprocess.run(
+                [probe, "-v", "error", "-protocol_whitelist", "file", "-select_streams", "V:0",
+                 "-show_entries", "stream=height", "-of", "csv=p=0", str(path.resolve())],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=10, check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            height = int(result.stdout.strip())
+            if height > 0:
+                return height
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    for track in selected.get("requested_formats") or [selected]:
+        height = track.get("height")
+        if isinstance(height, int) and height > 0:
+            return height
+    return None
+
+
 def download(
     url: str, cookies: list[Cookie] | None = None, max_height: int | None = None,
     *, inspect_only: bool = False, languages: list[str] | None = None,
@@ -310,14 +335,14 @@ def download(
         if inspect_only:
             return inspect_download(ydl, info)
 
-        videos = set()
+        videos = {}
         subtitles = set()
         for entry in video_entries(info):
             for selected in entry.get("requested_downloads") or [entry]:
                 filename = selected.get("filepath") or selected.get("_filename") or ydl.prepare_filename(selected)
                 video_path = saved_file(filename)
-                if video_path:
-                    videos.add(video_path)
+                if video_path and video_path not in videos:
+                    videos[video_path] = video_height(video_path, selected)
 
                 requested = selected.get("requested_subtitles") or entry.get("requested_subtitles") or {}
                 for code, sub in requested.items():
@@ -338,6 +363,8 @@ def download(
         "filename": min(videos).name,
         "size": sum(path.stat().st_size for path in videos),
         "videoCount": len(videos),
+        "heights": sorted({height for height in videos.values() if height}),
+        "subtitleFiles": [path.name for path in sorted(subtitles)],
         "subtitleCount": len(subtitles),
     }
 

@@ -141,7 +141,7 @@ console.log('Home: recognition');
   eq('JSON', first('{"a":[1,2]}'), 'toolbox:json');
   eq('SVG', first('<svg xmlns="x"><path/></svg>'), 'studio:svg');
   eq('link', k('https://exemple.fr/page'), 'Web address');
-  eq('link with trackers', first('https://exemple.fr/?utm_source=x'), 'toolbox:links');
+  eq('link with trackers', first('https://exemple.fr/?utm_source=x'), 'url-cleaner:');
   eq('image link', first('https://exemple.fr/a.webp?x=1'), 'studio:');
   eq('cron', [k('*/5 * * * *'), k('@daily'), k('0 9 * * mon-fri')], Array(3).fill('Cron expression'));
   eq('five-word sentence', k('je mange une pomme verte'), 'Text');
@@ -154,7 +154,7 @@ console.log('Home: recognition');
   const f = async (name, content, type = '') => { const r = await detectFile(new File([content], name, { type })); return r.kind + ' / ' + r.actions[0].label; };
   eq('files', [await f('a.png', 'x', 'image/png'), await f('a.svg', '<svg/>', 'image/svg+xml'), await f('a.mp4', 'x', 'video/mp4'), await f('a.json', '{"a":1}', 'application/json'), await f('a.zip', 'PK'), await f('a.pdf.wuenc', 'x')],
     ['Image / Compress or convert', 'SVG image / Optimize SVG', 'Video / Extract images', 'JSON / Format and query', 'File / Calculate the hash', 'Encrypted file / Encrypt or decrypt']);
-  check('all suggested tools exist', ['studio', 'toolbox', 'requests'].every((id) => modules.some((m) => m.id === id)));
+  check('all suggested tools exist', ['studio', 'toolbox', 'url-cleaner', 'requests'].every((id) => modules.some((m) => m.id === id)));
   eq('tool search', [searchModules(modules, 'favicon')[0].id, searchModules(modules, '2fa')[0].id, searchModules(modules, 'gradient')[0].id], ['studio', 'toolbox', 'design']);
 }
 

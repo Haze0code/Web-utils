@@ -361,7 +361,7 @@ console.log('Home');
   check('all modules grouped', modules.every((m) => GROUPS.some((g) => g.ids.includes(m.id))), modules.filter((m) => !GROUPS.some((g) => g.ids.includes(m.id))).map((m) => m.id).join());
   check('tolerant search', searchModules(modules, 'Sécurity')[0].id === 'security' && searchModules(modules, 'wayback')[0].id === 'archive' && searchModules(modules, 'websocket')[0].id === 'sockets' && searchModules(modules, 'zzzz').length === 0 && groupOf('cookies') === 'browser');
   const ids = new Set(modules.map((m) => m.id));
-  check('unique identifiers', ids.size === modules.length && modules.length === 40);
+  check('unique identifiers', ids.size === modules.length && modules.length === 41);
 }
 
 console.log(`\n${passed} checks passed, ${failed} failed`);
