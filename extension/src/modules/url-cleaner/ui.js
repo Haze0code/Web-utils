@@ -3,7 +3,7 @@ import { h, clear } from '../../core/dom.js';
 import { take } from '../../core/handoff.js';
 import { getActiveTab } from '../../core/page.js';
 import { btn, small } from '../../core/ui.js';
-import { cleanText, shareList } from '../toolbox/lib/text.js';
+import { cleanText, shareList, customNames, historyEntries, PROFILES } from './rules.js';
 import { automaticCleanupEnabled, cleanupSettings } from './automatic.js';
 import { CLEANUP_HISTORY_KEY, readCleanupHistory } from './history.js';
 
@@ -29,7 +29,7 @@ function historyView(ctx) {
     for (const entry of entries) {
       const date = new Date(entry.at);
       const detail = [
-        entry.mode === 'automatic' ? 'Automatic' : 'Manual copy',
+        ({ automatic: 'Navigation', copy: 'Copy selection', menu: 'Context menu', manual: 'Manual copy' })[entry.mode],
         entry.removed.join(', '),
         entry.unwrapped ? 'Redirect removed' : ''
       ].filter(Boolean).join(' · ');
@@ -78,25 +78,50 @@ export function createUrlCleaner(ctx, initialText = '') {
   });
   input.value = initialText;
   const output = h('textarea', { class: 'mono', rows: 6, readonly: true, spellcheck: 'false' });
-  const generic = h('input', { type: 'checkbox', onchange: render });
+  const profile = h('select', { onchange: () => configure({ profile: profile.value }) },
+    PROFILES.map((name) => h('option', { value: name }, name[0].toUpperCase() + name.slice(1))));
+  const description = small('');
+  const descriptions = {
+    light: 'Remove common tracking parameters.',
+    standard: 'Remove trackers and affiliate parameters, including site-specific tags.',
+    strict: 'Also remove generic fields like source, ref and campaign. Some links may need these fields.',
+    custom: 'Start with Standard and add up to 40 parameter names, separated by commas or spaces.'
+  };
+  const names = h('textarea', { rows: 2, placeholder: 'partner_id, promo', spellcheck: 'false' });
+  const generic = h('input', { type: 'checkbox', onchange: () => configure({ generic: generic.checked }) });
+  const custom = h('div', { class: 'stack tight' },
+    h('label', { class: 'field' }, 'Custom parameters', names),
+    btn('Save parameters', () => {
+      try {
+        customNames(names.value);
+        configure({ custom: names.value });
+      } catch (error) {
+        ctx.toast(error.message, 'error');
+      }
+    }),
+    h('label', { class: 'check' }, generic, 'Also remove generic parameters (source, ref, campaign…)'));
+  const copy = h('input', { type: 'checkbox', onchange: () => configure({ copy: copy.checked }) });
   const share = h('input', { type: 'checkbox', onchange: render });
   const auto = h('input', { type: 'checkbox', disabled: true, onchange: () => configure({ enabled: auto.checked }) });
-  const autoGeneric = h('input', { type: 'checkbox', disabled: true, onchange: () => configure({ generic: autoGeneric.checked }) });
   const result = h('div', { class: 'stack tight' });
   const exceptions = h('details', { class: 'cleaner-exceptions' });
   const config = h('fieldset', { class: 'cleaner-options stack tight', disabled: true },
+    h('label', { class: 'field' }, 'Cleaning profile', profile), description, custom,
     h('label', { class: 'check' }, auto, 'Automatically clean URLs when visiting pages'),
-    h('label', { class: 'check' }, autoGeneric, 'Also remove generic parameters when browsing'),
+    h('label', { class: 'check' }, copy, 'Clean links in selected text when copying (Ctrl+C)'),
     exceptions
   );
-  let settings = { exceptions: [] }, enabled = false, busy = true;
+  let settings = { exceptions: [], profile: 'standard', custom: [] }, enabled = false, busy = true;
 
   function updateOptions() {
     config.disabled = busy;
     auto.checked = enabled;
     auto.disabled = busy;
-    autoGeneric.disabled = busy || !enabled;
-    autoGeneric.checked = !!settings.generic;
+    profile.value = settings.profile;
+    description.textContent = descriptions[settings.profile];
+    custom.hidden = settings.profile !== 'custom';
+    generic.checked = settings.generic;
+    copy.checked = settings.copy;
     clear(exceptions).append(h('summary', null, 'Site exceptions (' + settings.exceptions.length + ')'),
       small('Exceptions apply to both copied links and automatic cleanup on the exact hostname.'));
     for (const { site, name } of settings.exceptions) {
@@ -108,6 +133,7 @@ export function createUrlCleaner(ctx, initialText = '') {
 
   Promise.all([cleanupSettings(), automaticCleanupEnabled()]).then(([saved, active]) => {
     settings = saved;
+    names.value = saved.custom.join(', ');
     enabled = active;
   }).catch(() => ctx.toast('Could not load settings.', 'error')).finally(() => {
     busy = false;
@@ -121,6 +147,8 @@ export function createUrlCleaner(ctx, initialText = '') {
     try {
       const updated = await bgCommand('url-cleaner:configure', change);
       settings = updated.settings;
+      if (change.profile || change.custom != null || change.generic != null) choices.clear();
+      if (change.custom != null) names.value = settings.custom.join(', ');
       enabled = updated.enabled;
       if (change.site) {
         for (const [key, choice] of choices) {
@@ -144,8 +172,7 @@ export function createUrlCleaner(ctx, initialText = '') {
     }
 
     ctx.toast('Copied');
-    const entries = changed.filter((link) => link.removed.length || link.unwrapped)
-      .map((link) => ({ site: new URL(link.url).hostname, removed: link.removed, unwrapped: link.unwrapped }));
+    const entries = historyEntries(changed);
     if (!entries.length || chrome.extension?.inIncognitoContext) return;
 
     const tab = await getActiveTab().catch(() => null);
@@ -159,7 +186,7 @@ export function createUrlCleaner(ctx, initialText = '') {
     if (!input.value.trim()) return;
     const fields = new Map();
     const cleaned = cleanText(input.value, {
-      removeGeneric: generic.checked,
+      ...settings,
       preserve(site, field, index) {
         const name = field.toLowerCase();
         const key = index + ':' + name;
@@ -180,7 +207,7 @@ export function createUrlCleaner(ctx, initialText = '') {
     const status = [
       share.checked ? count + (count === 1 ? ' unique link' : ' unique links') : '',
       changed.length ? changed.length + (changed.length === 1 ? ' link cleaned' : ' links cleaned') : 'No changes',
-      cleaned.links.some((link) => link.signed) ? 'Signed URLs preserved' : ''
+      cleaned.links.some((link) => link.signed) ? 'Protected URLs preserved' : ''
     ].filter(Boolean).join(' · ');
     result.append(
       h('div', { class: 'row wrap' },
@@ -227,8 +254,7 @@ export function createUrlCleaner(ctx, initialText = '') {
       h('label', { class: 'field' }, 'Result', output)),
     h('div', { class: 'row' }, btn('Use current tab URL', useTab)),
     h('label', { class: 'check' }, share, 'Share list · one link per line, no duplicates'),
-    h('label', { class: 'check' }, generic, 'Also remove generic parameters (source, ref, campaign…)'),
-    result, config
+    config, result
   );
 }
 

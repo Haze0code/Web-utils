@@ -123,7 +123,7 @@ export class WatchService {
       const ctxs = await this.c.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [this.c.runtime.getURL(path)] });
       if (ctxs.length) return;
     }
-    if (!this.creating) this.creating = this.c.offscreen.createDocument({ url: path, reasons: ['DOM_PARSER', 'BLOBS'], justification: 'Parse monitored pages and prepare video files for download.' }).catch((e) => { if (!/single offscreen/i.test(String(e && e.message))) throw e; }).finally(() => (this.creating = null));
+    if (!this.creating) this.creating = this.c.offscreen.createDocument({ url: path, reasons: ['DOM_PARSER', 'BLOBS', 'CLIPBOARD'], justification: 'Parse monitored pages, prepare video files and copy cleaned links.' }).catch((e) => { if (!/single offscreen/i.test(String(e && e.message))) throw e; }).finally(() => (this.creating = null));
     await this.creating;
   }
 }

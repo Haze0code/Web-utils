@@ -1,15 +1,20 @@
 import { activeCleanupRules, automaticCleanupEnabled, cleanupSettings, SETTINGS, setAutomaticCleanup, trackedRedirect } from '../modules/url-cleaner/automatic.js';
 import { createCleanupHistory } from '../modules/url-cleaner/history.js';
 
-export function setupUrlCleanupHistory(api) {
+import { cleanLink, historyEntries, customNames, PROFILES } from '../modules/url-cleaner/rules.js';
+
+export function setupUrlCleanupHistory(api, watch) {
   const history = createCleanupHistory(api.storage.local);
   const origin = api.runtime.getURL('');
   let pending = Promise.resolve();
 
-  async function configure({ enabled, generic, site, name, keep }) {
+  async function configure({ enabled, profile, copy, custom, generic, site, name, keep }) {
     const previous = await cleanupSettings();
     const settings = { ...previous };
     const active = await automaticCleanupEnabled();
+    if (PROFILES.includes(profile)) settings.profile = profile;
+    if (typeof copy === 'boolean') settings.copy = copy;
+    if (typeof custom === 'string') settings.custom = customNames(custom);
     if (typeof generic === 'boolean') settings.generic = generic;
     if (site && name) {
       if (new URL('https://' + site).hostname !== site || !/^[\w-]+$/.test(name)) throw new Error();
@@ -25,6 +30,18 @@ export function setupUrlCleanupHistory(api) {
     }
     return { settings, enabled: enabled ?? active };
   }
+
+  api.runtime.onInstalled.addListener(async () => {
+    if (await automaticCleanupEnabled()) await setAutomaticCleanup(true);
+  });
+
+  api.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (info.menuItemId !== 'wu-clean-link' || !/^https?:\/\//i.test(info.linkUrl)) return;
+    const link = cleanLink(info.linkUrl, await cleanupSettings());
+    await watch.ensureOffscreen();
+    const result = await api.runtime.sendMessage({ type: 'offscreen:copy-link', url: link.url });
+    if (result?.copied && tab && !tab.incognito) await history.add(historyEntries([link]), 'menu');
+  });
 
   api.webRequest.onBeforeRedirect.addListener(
     (details) => {
@@ -43,7 +60,12 @@ export function setupUrlCleanupHistory(api) {
   );
 
   api.runtime.onMessage.addListener((message, sender, reply) => {
-    if (sender.id !== api.runtime.id || !sender.url?.startsWith(origin)) return false;
+    if (sender.id !== api.runtime.id) return false;
+    if (message?.type === 'url-cleaner:copy' && sender.tab && !sender.tab.incognito) {
+      history.add(message.entries, 'copy').then(reply, () => reply({ error: 'History unavailable.' }));
+      return true;
+    }
+    if (!sender.url?.startsWith(origin)) return false;
     let action;
     if (message?.type === 'url-cleaner:configure') {
       const update = pending.then(() => configure(message));

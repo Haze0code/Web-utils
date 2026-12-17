@@ -16,6 +16,7 @@
     "notifications",
     "offscreen",
     "contextMenus",
+    "clipboardWrite",
     "userScripts",
     "nativeMessaging",
     "webRequest",
@@ -52,7 +53,19 @@
       "description": "Open Web-utils"
     }
   },
+  "web_accessible_resources": [
+    {
+      "resources": ["src/modules/url-cleaner/rules.js"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ],
   "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["src/content/clean-copy.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
     {
       "matches": [
         "<all_urls>"

@@ -17,17 +17,23 @@ async function openSink(name) {
   try { return await diskSink(name); } catch { return memorySink(); }
 }
 /** Wait for completion, including files that finished before listener registration. */
-function settled(id, signal) {
+function settled(id, signal, progress) {
   return new Promise((resolve, reject) => {
+    let timer, finished = false;
     const finish = (error, file) => {
+      if (finished) return;
+      finished = true;
+      clearInterval(timer);
       chrome.downloads.onChanged.removeListener(changed);
       chrome.downloads.onErased.removeListener(erased);
       signal?.removeEventListener('abort', abort);
       if (error) reject(error); else resolve(file);
     };
     const check = () => chrome.downloads.search({ id }).then(([file]) => {
+      if (finished) return;
       if (file?.state === 'complete') finish(null, file);
-      else if (file?.state !== 'in_progress') finish(new Error('Chrome could not save the file.'));
+      else if (file?.state === 'in_progress') progress?.(file);
+      else finish(new Error(file?.error || 'Chrome could not save the file.'));
     }, finish);
     const changed = (event) => { if (event.id === id && event.state) check(); };
     const erased = (key) => { if (key === id) finish(new Error('Download removed.')); };
@@ -39,6 +45,7 @@ function settled(id, signal) {
     signal?.addEventListener('abort', abort, { once: true });
     chrome.downloads.onChanged.addListener(changed);
     chrome.downloads.onErased.addListener(erased);
+    if (progress) timer = setInterval(check, 750);
     check();
   });
 }
@@ -82,7 +89,7 @@ export const extOf = (item) =>
   /\.(mp4|m4v|webm|mov|ogv|mkv|avi|flv|wmv|mpg|mpeg|3gp|ts)$/i.exec(new URL(item.url).pathname)?.[1].toLowerCase() ||
   'mp4';
 
-export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = [] }, signal, emit, media) {
+export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = [] }, signal, emit, media, control) {
   let shown = 0;
   const onProgress = (p) => {
     Object.assign(j, p);
@@ -105,11 +112,13 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     return;
   }
 
-  const net = makeNet({ tabId, frameId: item.frameId, signal, onWait: (ms) => {
-    j.note = 'The site requested a pause of ' + Math.round(ms / 1000) + ' s.';
-    emit();
-  } });
-  const fetcher = (u, r) => net.get(u, r);
+  const net = makeNet({ tabId, frameId: item.frameId, signal, tries: 0 });
+  // Pause at chunk boundaries, keeping the open sink.
+  const feedOptions = { tries: 1, checkpoint: control.checkpoint };
+  const fetcher = async (url, range) => {
+    await control.checkpoint();
+    return net.get(url, range);
+  };
   let sink, blob, handle, ext, missing = 0;
   const tmp = () => 'w' + Date.now() + '-' + j.id;
   j.audio = mode === 'audio' || !!item.soundOnly || /^audio\//.test(item.mime);
@@ -119,7 +128,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
       ext = extOf(item);
       if (!item.direct) {
         sink = await openSink(tmp());
-        await streamToRaw({ segments: [{ url: item.url, whole: true, start: 0, dur: item.duration || 1 }], fetcher, sink, signal, onProgress });
+        await streamToRaw({ segments: [{ url: item.url, whole: true, start: 0, dur: item.duration || 1 }], fetcher, sink, signal, feedOptions, onProgress });
       }
     } else {
       const tracks = await pickTracks(item, quality, lang, net);
@@ -127,7 +136,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
       ext = j.audio ? 'm4a' : 'mp4';
       sink = await openSink(tmp());
       try {
-        const assembled = await streamToMp4({ tracks: wanted, audioOnly: j.audio, fetcher, sink, signal, onProgress, title: j.title });
+        const assembled = await streamToMp4({ tracks: wanted, audioOnly: j.audio, fetcher, sink, signal, feedOptions, onProgress, title: j.title });
         height = assembled.tracks.find((track) => track.kind === 'video')?.height;
         missing = assembled.missing;
       } catch (e) {
@@ -137,10 +146,11 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
         sink = await openSink(tmp());
         ext = /webm/.test(quality.mime || '') ? 'webm' : 'ts';
         j.warn = 'Uncommon format saved as received. Open it with VLC.';
-        ({ missing } = await streamToRaw({ segments: tracks[0].segments, fetcher, sink, signal, onProgress }));
+        ({ missing } = await streamToRaw({ segments: tracks[0].segments, fetcher, sink, signal, feedOptions, onProgress }));
       }
     }
-    signal.throwIfAborted();
+    await control.checkpoint();
+    j.pausable = false;
     if (sink) {
       await sink.close();
       blob = await sink.blob(ext === 'm4a' ? 'audio/mp4' : ext === 'mp4' ? 'video/mp4' : 'application/octet-stream');
@@ -152,9 +162,16 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     j.downloadId = await chrome.downloads.download({
       url: handle?.url || item.url, filename: fileName(j.title, ext), conflictAction: 'uniquify'
     });
-    j.note = 'Saving with Chrome…';
+    j.pausable = !handle;
+    j.note = handle ? 'Saving with Chrome…' : 'Downloading with Chrome…';
     emit();
-    const file = await settled(j.downloadId, signal);
+    const file = await settled(j.downloadId, signal, handle ? null : (file) => {
+      onProgress({
+        bytes: file.bytesReceived, done: file.bytesReceived, total: Math.max(0, file.totalBytes),
+        note: file.totalBytes > 0 ? '' : 'Downloading with Chrome…'
+      });
+    });
+    j.pausable = false;
     j.filename = basename(file);
     j.size = file.fileSize > 0 ? file.fileSize : blob?.size || file.bytesReceived || 0;
     j.state = 'save';

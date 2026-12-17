@@ -1,27 +1,9 @@
-// Rules for top-level URL cleanup.
-const TRACKERS = [
-  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
-  'utm_source_platform', 'utm_creative_format', 'utm_marketing_tactic',
-  'fbclid', 'gclid', 'gclsrc', 'dclid', 'gbraid', 'wbraid', 'msclkid', 'twclid', 'ttclid',
-  'igshid', 'li_fat_id', 'mc_cid', 'mc_eid', 'mkt_tok', '_ga', '_gl',
-  'aff_id', 'affid', 'affiliate_id', 'affiliateid', 'irclickid', 'irgwc', 'awc', 'cjevent'
-];
-const AMAZON = [
-  'amazon.fr', 'amazon.com', 'amazon.ca', 'amazon.co.uk', 'amazon.de', 'amazon.it',
-  'amazon.es', 'amazon.nl', 'amazon.com.be', 'amazon.se', 'amazon.pl', 'amazon.co.jp',
-  'amazon.com.au', 'amazon.com.br', 'amazon.com.mx', 'amazon.in'
-];
+// Chrome's top-level navigation rules share the cleaner's parameter lists.
+import { AMAZON, AMAZON_TAGS, PROTECTED, SETTINGS, YOUTUBE, normalizeSettings, parameters } from './rules.js';
 
 const NAVIGATION = { resourceTypes: ['main_frame'], requestMethods: ['get'] };
 const QUERY_FIELD = '^https?://[^?#]*\\?(?:[^#]*&)?';
 const END_OF_NAME = '(?:[=&#]|$)';
-
-// Encoded parameter names may hide signatures. Leave the entire URL intact.
-const PROTECTED = [
-  'sig', 'signature', 'hmac', 'x-amz-signature', 'x-goog-signature', 'hdnea', 'hdnts', '__gda__',
-  'token', 'access_token', 'auth', 'auth_key', 'key-pair-id', 'policy', 'expires', 'state'
-];
-const AMAZON_TAGS = ['tag', 'linkCode', 'linkId', 'ascsubtag'];
 
 const queryRegex = (names) => QUERY_FIELD + '(?:' + names + ')' + END_OF_NAME;
 
@@ -56,32 +38,33 @@ function redirect(id, regexFilter, params, domains) {
   };
 }
 
-const GENERIC = ['source', 'ref', 'referrer', 'referral', 'campaign', 'medium'];
-const YOUTUBE = ['youtube.com', 'youtu.be'];
 const matches = (site, domains) => domains.some((host) => site === host || site.endsWith('.' + host));
-export const SETTINGS = 'url-cleaner:settings';
+export { SETTINGS };
 
 export async function cleanupSettings() {
   const values = await chrome.storage.local.get(SETTINGS);
-  return { exceptions: [], generic: false, ...values[SETTINGS] };
+  return normalizeSettings(values[SETTINGS]);
 }
 
-export function cleanupRules({ exceptions = [], generic = false } = {}) {
-  const common = generic ? [...TRACKERS, ...GENERIC] : TRACKERS;
+export function cleanupRules(settings = {}) {
+  const { profile, exceptions } = normalizeSettings(settings);
+  const common = [...parameters(settings)];
   const rules = [
     ...parameterPatterns(PROTECTED).map((pattern, index) => allow(6101 + index, pattern)),
     allow(6110, queryRegex('[^=&#]*%[^=&#]*')),
     ...parameterPatterns(common).map((pattern, index) => redirect(6120 + index, pattern, common)),
-    redirect(6130, queryRegex('si'), [...common, 'si'], YOUTUBE),
-    redirect(6131, queryRegex(AMAZON_TAGS.join('|')), [...common, ...AMAZON_TAGS], AMAZON)
   ];
+  if (profile !== 'light') {
+    rules.push(redirect(6180, queryRegex('si'), [...common, 'si'], YOUTUBE),
+      redirect(6181, queryRegex(AMAZON_TAGS.join('|')), [...common, ...AMAZON_TAGS], AMAZON));
+  }
 
   // Exceptions protect only the chosen name on the exact host.
   // Other parameters are still cleaned in the same request.
   let id = 6200;
   for (const site of new Set(exceptions.map((entry) => entry.site))) {
     const names = new Set(exceptions.filter((entry) => entry.site === site).map((entry) => entry.name));
-    const scoped = matches(site, YOUTUBE) ? ['si'] : matches(site, AMAZON) ? AMAZON_TAGS : [];
+    const scoped = profile === 'light' ? [] : matches(site, YOUTUBE) ? ['si'] : matches(site, AMAZON) ? AMAZON_TAGS : [];
     const params = [...common, ...scoped].filter((key) => !names.has(key.toLowerCase()));
     if (params.length === common.length + scoped.length) continue;
     const host = site.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');

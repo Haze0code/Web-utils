@@ -2,7 +2,31 @@ import { runJob } from '../modules/videos/jobs.js';
 
 const HISTORY = 'videos:history';
 const LIMIT = 50;
-const running = (job) => job.state === 'run' || job.state === 'save';
+const SETTINGS = 'videos:settings';
+
+function preferences(values = {}) {
+  const within = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+  return {
+    simultaneous: within(values.simultaneous, 1, 4) ? values.simultaneous : 2,
+    retries: within(values.retries, 0, 3) ? values.retries : 2,
+    notifications: values.notifications !== false
+  };
+}
+
+function transient(error) {
+  if (error.status) return [408, 429, 500, 502, 503, 504].includes(error.status);
+  return error.name === 'TimeoutError' ||
+    /failed to fetch|network (?:error|request|connection|is unreachable)|timed? out|connection (?:reset|refused|aborted)|temporary failure|http error (?:408|429|50[0234])|NETWORK_(?:FAILED|TIMEOUT|DISCONNECTED|SERVER_DOWN)/i.test(error.message);
+}
+
+function notify(job) {
+  if (job.private || !chrome.notifications) return;
+  chrome.notifications.create({
+    type: 'basic', iconUrl: chrome.runtime.getURL('src/assets/icon-128.png'),
+    title: job.state === 'done' ? 'Download complete' : 'Download failed',
+    message: (job.filename || job.title).slice(0, 150)
+  }).catch(() => {});
+}
 
 // A document must own the blob URL until Chrome confirms the save.
 // The panel can close at any point.
@@ -29,8 +53,14 @@ async function prepareMedia(watch, payload) {
 
 export function setupVideoJobs(watch) {
   const jobs = [];
-  const controllers = new Map();
-  const ready = chrome.storage.local.get(HISTORY).then((values) => {
+  // Source URLs and download options stay in memory, separate from visible job metadata.
+  const sources = new Map();
+  const queue = [];
+  const active = new Map();
+  const retries = new Map();
+  let settings, heartbeat;
+  const ready = chrome.storage.local.get([HISTORY, SETTINGS]).then((values) => {
+    settings = preferences(values[SETTINGS]);
     if (Array.isArray(values[HISTORY])) jobs.push(...values[HISTORY].filter((j) => j?.state === 'done').slice(0, LIMIT));
   });
   const emit = () => chrome.runtime.sendMessage({ type: 'videos:changed' }).catch(() => {});
@@ -42,58 +72,169 @@ export function setupVideoJobs(watch) {
     return writing;
   }
 
-  async function start(options, isPrivate) {
-    const { item, label } = options;
-    const job = {
-      id: crypto.randomUUID(), title: item.title || 'Video', label, native: item.engine === 'yt-dlp',
-      state: 'run', done: 0, total: 0, bytes: 0, t0: Date.now(), private: isPrivate
-    };
-    jobs.unshift(job);
-    const ctrl = new AbortController();
-    controllers.set(job.id, ctrl);
+  function schedule() {
+    while (queue.length && active.size < settings.simultaneous) {
+      execute(queue.shift());
+    }
+    // Keep the worker alive between segment requests, including during a pause or retry.
+    if (active.size || retries.size) {
+      heartbeat ??= setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+    } else {
+      clearInterval(heartbeat);
+      heartbeat = null;
+    }
     emit();
-    // Stream assembly can go more than 30 seconds between Chrome API calls.
-    const heartbeat = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  }
+
+  function enqueue(job) {
+    job.state = 'queued';
+    queue.push(job);
+    schedule();
+  }
+
+  async function execute(job) {
+    const options = sources.get(job.id);
+    const controller = new AbortController();
+    const { signal } = controller;
+    let pause;
+    const control = {
+      async checkpoint() {
+        while (pause) await pause.promise;
+        signal.throwIfAborted();
+      },
+      async setPaused(value) {
+        if (!job.pausable || value === !!pause || signal.aborted) return;
+        if (job.downloadId != null) {
+          if (value) await chrome.downloads.pause(job.downloadId);
+          else await chrome.downloads.resume(job.downloadId);
+          if (!job.pausable || signal.aborted) return;
+        }
+        if (value) {
+          pause = Promise.withResolvers();
+          job.state = 'paused';
+          job.pausedAt = Date.now();
+        } else {
+          job.t0 += Date.now() - job.pausedAt;
+          delete job.pausedAt;
+          job.state = 'run';
+          pause.resolve();
+          pause = null;
+        }
+        emit();
+      },
+      stop() {
+        controller.abort();
+        pause?.resolve();
+        pause = null;
+      }
+    };
+    active.set(job.id, control);
+    for (const key of ['error', 'warn', 'note', 'downloadId', 'pausedAt']) delete job[key];
+    Object.assign(job, {
+      state: 'run', done: 0, total: 0, bytes: 0, t0: Date.now(),
+      label: options.label, pausable: !job.native && !options.item.direct
+    });
     try {
-      await runJob(job, options, ctrl.signal, emit, (payload) => prepareMedia(watch, payload));
+      await runJob(job, options, signal, emit, (payload) => prepareMedia(watch, payload), control);
       job.state = 'done';
       job.finished = Date.now();
-      for (const key of ['note', 'label', 'bytes', 'done', 'total', 'time']) delete job[key];
+      sources.delete(job.id);
+      for (const key of ['note', 'label', 'bytes', 'done', 'total', 'time', 'pausable', 'attempt', 'pausedAt']) delete job[key];
       jobs.splice(jobs.indexOf(job), 1);
-      jobs.unshift(job);
-      if (!isPrivate) await save().catch(() => {
-        job.warn = 'File saved. Local history is unavailable.';
-      });
+      if (!job.private) {
+        jobs.unshift(job);
+        await save().catch(() => { job.warn = 'File saved. Local history is unavailable.'; });
+      }
     } catch (error) {
-      job.state = ctrl.signal.aborted ? 'stopped' : 'error';
-      job.error = error.name === 'QuotaExceededError' ? 'Not enough disk space.' : error.message;
+      job.pausable = false;
+      if (signal.aborted) {
+        job.state = 'stopped';
+      } else if (job.attempt < settings.retries && transient(error)) {
+        job.state = 'retrying';
+        job.attempt++;
+        const delay = Math.max(2 ** (job.attempt - 1), Math.min(300, error.retryAfter || 0));
+        retries.set(job.id, setTimeout(() => {
+          retries.delete(job.id);
+          enqueue(job);
+        }, delay * 1000));
+      } else {
+        job.state = 'error';
+        job.error = error.name === 'QuotaExceededError' ? 'Not enough disk space.' : error.message;
+      }
     } finally {
-      clearInterval(heartbeat);
-      controllers.delete(job.id);
-      emit();
+      // Cancel any speculative reads left by a failed stream.
+      control.stop();
+      active.delete(job.id);
+      if (settings.notifications && ['done', 'error'].includes(job.state)) notify(job);
+      schedule();
     }
   }
 
+  let configuring = Promise.resolve();
   async function handle(message, sender) {
     await ready;
     const isPrivate = !!(sender.tab?.incognito || message.incognito);
     const visible = (j) => !!j.private === isPrivate;
-    if (message.type === 'videos:list') return { jobs: jobs.filter(visible) };
+    if (message.type === 'videos:list') {
+      const waiting = queue.filter(visible);
+      return {
+        settings,
+        jobs: jobs.filter(visible).map((j) => j.state === 'queued'
+          ? { ...j, position: waiting.indexOf(j) + 1 } : j)
+      };
+    }
+    if (message.type === 'videos:configure') {
+      const update = configuring.then(async () => {
+        const next = preferences({ ...settings, ...message.settings });
+        await chrome.storage.local.set({ [SETTINGS]: next });
+        settings = next;
+        schedule();
+        return { settings };
+      });
+      configuring = update.catch(() => {});
+      return update;
+    }
     if (message.type === 'videos:start') {
       const options = message.options;
-      if (!/^https?:\/\//i.test(options?.item?.url) || options.item.locked || options.item.live) {
+      const item = options?.item;
+      if (!/^https?:\/\//i.test(item?.url) || item.locked || item.live) {
         throw new Error('Video source unavailable.');
       }
-      start(options, isPrivate);
-      return { id: jobs[0].id };
+      const job = {
+        id: crypto.randomUUID(), title: item.title || 'Video', label: options.label,
+        native: item.engine === 'yt-dlp', private: isPrivate, attempt: 0
+      };
+      jobs.unshift(job);
+      sources.set(job.id, options);
+      enqueue(job);
+      return { id: job.id };
     }
     const job = jobs.find((j) => j.id === message.id && visible(j));
-    if (message.type === 'videos:stop' && job?.state === 'run') controllers.get(job.id)?.abort();
+    if (job && message.type === 'videos:stop') {
+      if (job.state === 'queued') queue.splice(queue.indexOf(job), 1);
+      else if (job.state === 'retrying') {
+        clearTimeout(retries.get(job.id));
+        retries.delete(job.id);
+      } else {
+        if (job.state !== 'save') active.get(job.id)?.stop();
+        return { ok: true };
+      }
+      job.state = 'stopped';
+      schedule();
+    }
+    if (job && ['videos:pause', 'videos:resume'].includes(message.type)) {
+      await active.get(job.id)?.setPaused(message.type === 'videos:pause');
+    }
+    if (message.type === 'videos:retry' && ['error', 'stopped'].includes(job?.state)) {
+      job.attempt = 0;
+      enqueue(job);
+    }
     if (message.type === 'videos:forget' || message.type === 'videos:clear') {
       for (const entry of [...jobs]) {
         const selected = message.type === 'videos:clear' ? entry.state === 'done' : entry === job;
-        if (visible(entry) && !running(entry) && selected) {
+        if (visible(entry) && selected && ['done', 'error', 'stopped'].includes(entry.state)) {
           jobs.splice(jobs.indexOf(entry), 1);
+          sources.delete(entry.id);
         }
       }
       if (!isPrivate) await save();

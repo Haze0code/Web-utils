@@ -14,10 +14,11 @@ import { inspectWithYtDlp } from './native.js';
 import { observeVideoResponses } from './network-sources.js';
 import { diagnose, explain, facts, safeUrl, toText } from './lib/diagnose.js';
 
-const command = (action, data = {}) => bgCommand('videos:' + action, {
-  ...data, incognito: !!chrome.extension?.inIncognitoContext
-});
-const running = (j) => j.state === 'run' || j.state === 'save';
+async function command(action, data = {}) {
+  const incognito = chrome.extension?.inIncognitoContext || (await chrome.windows.getCurrent()).incognito;
+  return bgCommand('videos:' + action, { ...data, incognito });
+}
+const running = (j) => ['queued', 'run', 'paused', 'retrying', 'save'].includes(j.state);
 
 export async function peek() {
   const { jobs } = await command('list');
@@ -182,7 +183,30 @@ export function mount(root, ctx) {
     firstScan = true;
   });
 
-  add(root, h('div', { class: 'videos stack' }, queue, list,
+  const simultaneous = h('select', null, [1, 2, 3, 4].map((n) => h('option', null, n)));
+  const retries = h('select', null, [0, 1, 2, 3].map((n) => h('option', null, n)));
+  const notifications = h('input', { type: 'checkbox' });
+  const preferences = h('fieldset', { class: 'stack tight', disabled: true },
+    h('label', { class: 'row wrap' }, 'Simultaneous downloads', simultaneous),
+    h('label', { class: 'row wrap' }, 'Retries after network errors', retries),
+    h('label', { class: 'check' }, notifications, 'Notify me when a download finishes or fails'));
+  let savingPreferences = false;
+  preferences.onchange = async () => {
+    savingPreferences = preferences.disabled = true;
+    try {
+      await command('configure', { settings: {
+        simultaneous: Number(simultaneous.value), retries: Number(retries.value), notifications: notifications.checked
+      } });
+    } catch (error) {
+      fail(error);
+    } finally {
+      savingPreferences = false;
+      refreshJobs();
+    }
+  };
+
+  add(root, h('div', { class: 'videos stack' },
+    h('details', { class: 'foot' }, h('summary', null, 'Download settings'), preferences), queue, list,
     small('Save to Downloads')
   ));
 
@@ -250,7 +274,7 @@ export function mount(root, ctx) {
 
       const run = running(j);
 
-      const line = j.state === 'run'
+      let line = j.state === 'run'
         ? j.note || (
             j.total
               ? `${p} % · ${weight(j.bytes)}${
@@ -276,16 +300,28 @@ export function mount(root, ctx) {
               ? 'Stopped.'
               : j.error;
 
+      if (j.state === 'queued') line = 'Queue position ' + j.position;
+      if (j.state === 'paused') line = 'Paused' + (j.total ? ' · ' + p + ' %' : '');
+      if (j.state === 'retrying') line = 'Network error · waiting for retry ' + j.attempt;
+      if (j.state === 'run' && j.attempt) line = 'Retry ' + j.attempt + ' · ' + line;
+
       const source = sources.get(j.id);
       if (j.state === 'done') sources.delete(j.id);
       add(j.state === 'done' ? past : queue,
         h('section', { class: 'card job' },
-          h('div', { class: 'row' },
+          h('div', { class: 'row wrap' },
             h('b', { class: 'grow' },
               trunc(j.title, 70),
               j.label ? h('small', null, ' · ' + j.label) : null
             ),
 
+            j.pausable && ['paused', 'run'].includes(j.state)
+              ? btn(j.state === 'paused' ? 'Resume' : 'Pause', () =>
+                command(j.state === 'paused' ? 'resume' : 'pause', { id: j.id }).catch(fail))
+              : null,
+            ['error', 'stopped'].includes(j.state)
+              ? btn('Retry', () => command('retry', { id: j.id }).catch(fail))
+              : null,
             run
               ? btn('Stop', () => command('stop', { id: j.id }).catch(fail), {
                   kind: 'danger',
@@ -357,8 +393,14 @@ export function mount(root, ctx) {
   async function refreshJobs() {
     const current = ++generation;
     try {
-      const { jobs } = await command('list');
+      const { jobs, settings } = await command('list');
       if (current !== generation) return;
+      if (!savingPreferences) {
+        simultaneous.value = settings.simultaneous;
+        retries.value = settings.retries;
+        notifications.checked = settings.notifications;
+        preferences.disabled = false;
+      }
       if (jobs.some((job) => job.state === 'done' && previousActive.has(job.id))) history.open = true;
       previousActive = new Set(jobs.filter(running).map((job) => job.id));
       for (const id of sources.keys()) if (!jobs.some((job) => job.id === id)) sources.delete(id);

@@ -6,6 +6,7 @@ const ITEMS = [
   ['wu-selector', 'Copy CSS selector', ['all']],
   ['wu-capture', 'Capture this element', ['all']],
   ['wu-table', 'Scrape this table or list', ['all']],
+  ['wu-clean-link', 'Copy cleaned link', ['link']],
   ['wu-link', 'Open this link in Requests', ['link']],
   ['wu-image', 'Edit this image', ['image']],
   ['wu-panel', 'Open Web-utils', ['page', 'selection', 'image', 'link']],
@@ -27,7 +28,7 @@ export function setupMenus(api = globalThis.chrome, hub) {
   };
 
   c.contextMenus.onClicked.addListener(async (info, tab) => {
-    if (!tab || tab.id == null) return;
+    if (!tab || tab.id == null || info.menuItemId === 'wu-clean-link') return;
     // sidePanel.open must be called right away (user gesture): open first, compute afterwards.
     const needsPanel = info.menuItemId !== 'wu-selector';
     const opening = needsPanel ? c.sidePanel.open({ tabId: tab.id }).catch(() => {}) : null;

@@ -9,8 +9,8 @@ const aborted = () => Object.assign(new Error('Stopped'), { name: 'AbortError' }
 
 /** Segments of a track, in order, with a few reads ahead. fetcher(url, [start, end] | null) -> { bytes, total }. */
 export class Feed {
-  constructor(segments, fetcher, { ahead = 4, tries = 3, wait = 800, signal = null } = {}) {
-    Object.assign(this, { list: [...segments], fetcher, ahead, tries, wait, signal, at: 0, ready: new Map(), missing: 0 });
+  constructor(segments, fetcher, { ahead = 4, tries = 3, wait = 800, signal = null, checkpoint = null } = {}) {
+    Object.assign(this, { list: [...segments], fetcher, ahead, tries, wait, signal, checkpoint, at: 0, ready: new Map(), missing: 0 });
     this.whole = segments.length === 1 && segments[0].whole ? segments[0] : null;
   }
   async open() {
@@ -42,6 +42,7 @@ export class Feed {
     }
   }
   async next() {
+    if (this.checkpoint) await this.checkpoint();
     this.fill();
     const i = this.at, seg = this.list[i];
     let bytes = null;

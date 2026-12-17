@@ -3,7 +3,21 @@ import { parseHtml } from '../core/parse.js';
 import { selectText } from '../modules/watch/lib/watch.js';
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg || msg.type !== 'offscreen:select' || sender.id !== chrome.runtime.id) return false;
+  if (!msg || sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
+  if (msg.type === 'offscreen:copy-link') {
+    // An offscreen document cannot take focus for the asynchronous Clipboard API.
+    const input = document.createElement('textarea');
+    input.value = msg.url;
+    document.body.append(input);
+    try {
+      input.select();
+      sendResponse({ copied: document.execCommand('copy') });
+    } finally {
+      input.remove();
+    }
+    return false;
+  }
+  if (msg.type !== 'offscreen:select') return false;
   try {
     sendResponse({ text: selectText(parseHtml(msg.html), msg.selector) });
   } catch (e) {
