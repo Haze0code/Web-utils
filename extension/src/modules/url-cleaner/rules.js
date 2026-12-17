@@ -29,16 +29,16 @@ export const PROFILES = ['light', 'standard', 'strict', 'custom'];
 export function normalizeSettings(saved = {}) {
   const profile = PROFILES.includes(saved.profile) ? saved.profile : saved.generic ? 'strict' : 'standard';
   return {
-    profile, copy: !!saved.copy, generic: !!saved.generic,
+    profile, copy: !!(saved.copy ?? saved.onCopy), generic: !!saved.generic,
     custom: saved.custom || [], exceptions: saved.exceptions || []
   };
 }
 
 export function customNames(text) {
-  const names = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
+  const names = [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
   if (names.length > 40) throw new Error('You can add up to 40 parameters.');
-  if (names.some((name) => !/^[\w-]{1,40}$/.test(name) || PROTECTED.includes(name.toLowerCase()))) {
-    throw new Error('Use 1–40 letters, digits, underscores or hyphens per name. Authentication and signature fields are protected.');
+  if (names.some((name) => !/^[\w.-]{1,48}$/.test(name) || PROTECTED.includes(name.toLowerCase()))) {
+    throw new Error('Use 1–48 letters, digits, dots, underscores or hyphens per name. Authentication and signature fields are protected.');
   }
   return names;
 }

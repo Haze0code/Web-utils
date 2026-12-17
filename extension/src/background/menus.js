@@ -18,7 +18,8 @@ export function setupMenus(api = globalThis.chrome, hub) {
   c.runtime.onInstalled.addListener(() => {
     c.contextMenus.removeAll(() => {
       c.contextMenus.create({ id: 'wu-root', title: 'Web-utils', contexts: ['all'] });
-      for (const [id, title, contexts] of ITEMS) c.contextMenus.create({ id, parentId: 'wu-root', title, contexts });
+      for (const [id, title, contexts] of ITEMS) c.contextMenus.create({ id, parentId: 'wu-root', title, contexts,
+        ...(id === 'wu-clean-link' ? { targetUrlPatterns: ['http://*/*', 'https://*/*'] } : {}) });
     });
   });
 

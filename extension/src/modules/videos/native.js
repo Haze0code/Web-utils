@@ -53,7 +53,7 @@ async function youtubeSession(tabId) {
 }
 
 async function runYtDlp({
-  url, signal, useYouTubeSession = false, tabId, maxHeight, onProgress, inspect = false, subtitleLanguages = []
+  url, signal, useYouTubeSession = false, tabId, maxHeight, onProgress, onControl, inspect = false, subtitleLanguages = []
 }) {
   signal?.throwIfAborted();
   if (useYouTubeSession && !isYouTubeUrl(url)) {
@@ -63,6 +63,7 @@ async function runYtDlp({
   const type = inspect ? 'inspect' : 'download';
   const suffix = inspect ? '' : subtitleLanguages.length ? '-subtitles' : maxHeight ? '-quality' : '';
   const request = { action: type + (useYouTubeSession ? '-youtube' : '') + suffix, url };
+  if (onControl) request.controls = true;
   if (maxHeight) request.maxHeight = maxHeight;
   if (subtitleLanguages.length) request.subtitleLanguages = subtitleLanguages;
   if (useYouTubeSession) request.session = await youtubeSession(tabId);
@@ -73,6 +74,7 @@ async function runYtDlp({
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
+      onControl?.(null);
       signal?.removeEventListener('abort', abort);
       try { port?.disconnect(); } catch { /* port already closed */ }
       if (error) reject(error); else resolve(value);
@@ -86,9 +88,15 @@ async function runYtDlp({
       return finish(new Error('Install the yt-dlp native host with native-host/install.ps1, then reload the extension.'));
     }
     signal?.addEventListener('abort', abort, { once: true });
+    let supportsPause = false;
+    const pause = (paused) => port.postMessage({ action: paused ? 'pause' : 'resume' });
     port.onMessage.addListener((message) => {
       if (!message || typeof message !== 'object') return;
-      if (message.type === 'progress') {
+      if (message.type === 'controls') {
+        supportsPause = true;
+        onControl?.(pause);
+      } else if (message.type === 'progress') {
+        if (supportsPause) onControl?.(message.status === 'finished' ? null : pause);
         onProgress({
           total: 100,
           done: Number.isFinite(message.percent) ? message.percent : 0,

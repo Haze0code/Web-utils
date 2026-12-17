@@ -9,10 +9,18 @@ const queryRegex = (names) => QUERY_FIELD + '(?:' + names + ')' + END_OF_NAME;
 
 // Chrome limits the compiled size of each regex. Matching any group still removes the full list.
 function parameterPatterns(names) {
-  const size = 5;
-  return Array.from({ length: Math.ceil(names.length / size) }, (_, index) =>
-    queryRegex(names.slice(index * size, (index + 1) * size).join('|'))
-  );
+  const groups = [];
+  let group = '';
+  for (const name of names) {
+    const escaped = name.replaceAll('.', '\\.');
+    if (group && (group.length + escaped.length > 65 || group.split('|').length >= 5)) {
+      groups.push(queryRegex(group));
+      group = '';
+    }
+    group += (group ? '|' : '') + escaped;
+  }
+  if (group) groups.push(queryRegex(group));
+  return groups;
 }
 
 function allow(id, regexFilter) {
@@ -74,6 +82,7 @@ export function cleanupRules(settings = {}) {
       rules.push({ ...redirect(id++, pattern.replace('^https?://', prefix), params), priority: 5 });
     }
   }
+  if (id > 8000) throw new Error('Too many site-specific rules.');
   return rules;
 }
 

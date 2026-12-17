@@ -20,6 +20,7 @@
 | Accessibility | automatic WCAG checks (alt texts, names, labels, contrast, blocked zoom, headings, ARIA, keyboard, iframes, videos), element outlined in the page, contrast tester |
 | Design | palette, fonts, sizes, weights, line heights, spacing, radii, shadows, CSS variables; token export as CSS, JSON or Tailwind configuration; "Create" part: gradient, shadow, fluid size (clamp), type scale, shades, tried live on an element of the page |
 | Media | player for the page's video or music (title, artist, cover, playback, next track, volume, speed, loop), picture-in-picture; images (srcset, CSS backgrounds, lazy loading), videos, audio, icons, fonts, inline SVG; preview, filters, batch download to Downloads/web-utils, CSV list; current frame of a video |
+| URL cleaner | Compare, restore and copy cleaned links. Set a profile, per-host exceptions and automatic cleanup for navigation or copied text. |
 | Videos | finds the videos of the page and its frames (files, HLS and DASH streams), choice of quality and language, download to a single MP4 or sound only as M4A, subtitles; reads a .m3u8, .mpd or .mp4 address; diagnosis when a video cannot be downloaded |
 | Image studio | batch conversion to WebP / JPG / PNG, maximum width, height or weight, proportions, manual crop, rotation; full favicon set; 1200 × 630 share image; reading and lossless removal of hidden data (EXIF, GPS); slimmed-down SVG, as PNG, CSS or React component; still frames from a video |
 | Links | inventory (internal, external, subdomains, email, anchors, nofollow), check for broken links and redirects, anchors without a target, links without text, tree, CSV export |
@@ -92,14 +93,45 @@ Values are never displayed in full, neither in the panel nor in the reports. Exp
 - "By clicks" places each page under the first one that leads to it from the start. Links added by JavaScript after loading are not seen.
 - Orphan pages are only reported if the whole site was visited.
 
+## URL cleaner
+
+Find **URL cleaner** in **Tools** or search with Ctrl+K. Paste a URL or text, or use the active tab address. **Copy result** keeps the surrounding text. **Share list** removes the surrounding text and deduplicates URLs after cleaning.
+
+| Profile | Fields removed |
+|---|---|
+| Light | Common trackers such as `utm_source` and `gclid` |
+| Standard (default) | Light plus known affiliate fields and site-specific tags such as YouTube’s `si` |
+| Strict | Standard plus `source`, `ref`, `referrer`, `referral`, `medium` and `campaign` |
+| Custom | Standard plus up to 40 exact, case-sensitive names and an optional switch for the generic fields |
+
+In **Custom**, enter names such as `partner, ref_code, ad.id` and choose **Save parameters**. Use letters A–Z, digits, underscores, dots or hyphens, up to 48 characters per name. The cleaner protects recognized signature and authentication fields.
+
+### When cleanup runs
+
+- **Navigation** is optional. Chrome removes known fields on new top-level HTTP or HTTPS GET requests. It leaves page resources, form submissions using POST and encoded parameter names alone. The preview can additionally unwrap supported redirect links and clean some tracking fragments.
+- **Copy selection** is optional. Select text on an ordinary web page and press Ctrl+C. When links change, the result is copied as plain text. The option does not monitor the clipboard or intercept the browser address bar. Refresh tabs opened before the extension was installed or reloaded.
+- **Context menu** works independently. Right-click a link and choose **Web-utils → Copy cleaned link**.
+
+For example, Strict changes `https://shop.example/item?id=7&source=chatgpt&ref=next` to `https://shop.example/item?id=7`. If the site needs `ref` for navigation, paste the original and choose **Always keep here** next to `ref`. The result then ends in `?id=7&ref=next`. The exception applies only to `shop.example`. Remove it under **Site exceptions**. To restore a field just once, uncheck **Remove**.
+
+**History** records up to 100 navigation and copy cleanups. It lists hostnames, field names, cleanup method, time and redirect removal. Previewing a link alone does not create an entry. Use **Clear history** to delete these records without changing exceptions.
+
 ## Videos: good to know
 
 - Image and sound are copied as is, without re-encoding: fast and lossless. The assembler (`modules/videos/lib`) reads MPEG-TS (H.264, AAC) and fragmented MP4, and writes a classic MP4. A rare format is kept as `.ts`, which VLC can read.
-- Segments go through a temporary file of the extension, deleted at the end: a video of several GB does not fill up the memory. The panel must stay open until the end.
+- The extension assembles segments in temporary storage and removes the temporary file afterward. Downloads continue with the side panel closed. Keep Chrome running. Some sites need the source tab to remain open.
 - Install the optional [Windows yt-dlp host](../extension/native-host/README.md) to check a page video's size, set a maximum resolution, and save selected subtitle tracks as separate files.
 - New videos and subtitles go to Downloads by default. Chrome-managed downloads use Chrome's configured download location.
 - The built-in assembler works with unencrypted recorded streams. Download only content you are authorized to save.
 - A stream is only found once the player has requested it: start playback, then search again.
+
+### Download queue
+
+Open **Download settings** to choose 1–4 simultaneous transfers and 0–3 retries after temporary network failures. Both default to 2. Completion and failure notifications are optional. A retry may start from the beginning. Authentication failures and cancellations do not trigger automatic retries.
+
+**Pause** frees a slot. **Resume** uses the next available slot in queue order. Chrome handles direct files, the stream assembler waits at a segment boundary and an updated yt-dlp host waits at a progress callback. A block already in flight can finish. Pause is unavailable during final assembly. **Cancel** removes a waiting transfer from the queue. **Retry** restarts a stopped or failed job while its source is still available in memory.
+
+The queue and source URLs are held in memory. Restarting Chrome or reloading the extension can interrupt a transfer. **Download history** retains the last 50 completed downloads with their time, file size, available resolution and saved subtitle filenames. Clearing history leaves the files on disk. Private downloads are excluded from persistent history and notifications.
 
 ### Diagnosis
 

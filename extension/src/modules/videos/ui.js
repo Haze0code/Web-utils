@@ -189,7 +189,8 @@ export function mount(root, ctx) {
   const preferences = h('fieldset', { class: 'stack tight', disabled: true },
     h('label', { class: 'row wrap' }, 'Simultaneous downloads', simultaneous),
     h('label', { class: 'row wrap' }, 'Retries after network errors', retries),
-    h('label', { class: 'check' }, notifications, 'Notify me when a download finishes or fails'));
+    h('label', { class: 'check' }, notifications, 'Notify me when a download finishes or fails'),
+    small('Pausing frees a slot. Resume joins the queue when all slots are busy.'));
   let savingPreferences = false;
   preferences.onchange = async () => {
     savingPreferences = preferences.disabled = true;
@@ -262,6 +263,8 @@ export function mount(root, ctx) {
       past.append(btn('Clear history', () => command('clear').catch(fail), { ic: 'trash' }));
     }
 
+    const rank = { run: 0, save: 0, paused: 1, queued: 2, retrying: 3, stopped: 4, error: 4, done: 5 };
+    jobs.sort((a, b) => rank[a.state] - rank[b.state] || (a.position || 0) - (b.position || 0));
     for (const j of jobs) {
       const p = j.total
         ? Math.round((j.done / j.total) * 100)
@@ -323,7 +326,7 @@ export function mount(root, ctx) {
               ? btn('Retry', () => command('retry', { id: j.id }).catch(fail))
               : null,
             run
-              ? btn('Stop', () => command('stop', { id: j.id }).catch(fail), {
+              ? btn(j.state === 'queued' ? 'Cancel' : 'Stop', () => command('stop', { id: j.id }).catch(fail), {
                   kind: 'danger',
                   ic: 'stop',
                   disabled: j.state === 'save'

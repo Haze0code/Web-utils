@@ -1,7 +1,7 @@
 // Copy events are synchronous. Load the rules only when the user opts in.
 (() => {
   const key = 'url-cleaner:settings';
-  let settings, rules;
+  let settings, rules, updated = false;
   function configure(value) {
     settings = value;
     if (settings?.copy && !rules) {
@@ -9,9 +9,12 @@
     }
   }
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[key]) configure(changes[key].newValue);
+    if (area === 'local' && changes[key]) {
+      updated = true;
+      configure(changes[key].newValue);
+    }
   });
-  chrome.storage.local.get(key).then((values) => configure(values[key]));
+  chrome.storage.local.get(key).then((values) => { if (!updated) configure(values[key]); });
 
   document.addEventListener('copy', (event) => {
     if (!settings?.copy || !rules || !chrome.runtime?.id ||

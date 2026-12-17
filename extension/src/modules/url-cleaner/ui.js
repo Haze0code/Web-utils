@@ -85,7 +85,7 @@ export function createUrlCleaner(ctx, initialText = '') {
     light: 'Remove common tracking parameters.',
     standard: 'Remove trackers and affiliate parameters, including site-specific tags.',
     strict: 'Also remove generic fields like source, ref and campaign. Some links may need these fields.',
-    custom: 'Start with Standard and add up to 40 parameter names, separated by commas or spaces.'
+    custom: 'Start with Standard and add up to 40 parameter names, separated by commas or spaces. Names are case-sensitive.'
   };
   const names = h('textarea', { rows: 2, placeholder: 'partner_id, promo', spellcheck: 'false' });
   const generic = h('input', { type: 'checkbox', onchange: () => configure({ generic: generic.checked }) });
@@ -109,6 +109,7 @@ export function createUrlCleaner(ctx, initialText = '') {
     h('label', { class: 'field' }, 'Cleaning profile', profile), description, custom,
     h('label', { class: 'check' }, auto, 'Automatically clean URLs when visiting pages'),
     h('label', { class: 'check' }, copy, 'Clean links in selected text when copying (Ctrl+C)'),
+    small('Right-click a web link and choose Web-utils → Copy cleaned link to clean just that link.'),
     exceptions
   );
   let settings = { exceptions: [], profile: 'standard', custom: [] }, enabled = false, busy = true;

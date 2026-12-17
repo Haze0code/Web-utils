@@ -9,11 +9,12 @@ function preferences(values = {}) {
   return {
     simultaneous: within(values.simultaneous, 1, 4) ? values.simultaneous : 2,
     retries: within(values.retries, 0, 3) ? values.retries : 2,
-    notifications: values.notifications !== false
+    notifications: values.notifications === true
   };
 }
 
-function transient(error) {
+export function transient(error) {
+  if (error.code === 'USER_CANCELED') return false;
   if (error.status) return [408, 429, 500, 502, 503, 504].includes(error.status);
   return error.name === 'TimeoutError' ||
     /failed to fetch|network (?:error|request|connection|is unreachable)|timed? out|connection (?:reset|refused|aborted)|temporary failure|http error (?:408|429|50[0234])|NETWORK_(?:FAILED|TIMEOUT|DISCONNECTED|SERVER_DOWN)/i.test(error.message);
@@ -73,8 +74,20 @@ export function setupVideoJobs(watch) {
   }
 
   function schedule() {
-    while (queue.length && active.size < settings.simultaneous) {
-      execute(queue.shift());
+    let slots = settings.simultaneous - jobs.filter((j) => ['run', 'save'].includes(j.state)).length;
+    while (queue.length && slots-- > 0) {
+      const job = queue.shift();
+      const control = active.get(job.id);
+      if (control) {
+        // A paused transfer keeps its resources until its turn to resume.
+        job.state = 'run';
+        control.setPaused(false).catch(() => {
+          if (job.state !== 'run' || !active.has(job.id)) return;
+          job.state = 'paused';
+          job.warn = 'Resume failed. Try again or stop this download.';
+          schedule();
+        });
+      } else execute(job);
     }
     // Keep the worker alive between segment requests, including during a pause or retry.
     if (active.size || retries.size) {
@@ -96,26 +109,41 @@ export function setupVideoJobs(watch) {
     const options = sources.get(job.id);
     const controller = new AbortController();
     const { signal } = controller;
-    let pause;
+    let pause, nativePause = null, pausing = false;
     const control = {
+      nativeControl(handler) {
+        if (nativePause === handler) return;
+        nativePause = handler;
+        job.pausable = !!handler || !!pause;
+        emit();
+      },
       async checkpoint() {
         while (pause) await pause.promise;
         signal.throwIfAborted();
       },
       async setPaused(value) {
-        if (!job.pausable || value === !!pause || signal.aborted) return;
-        if (job.downloadId != null) {
-          if (value) await chrome.downloads.pause(job.downloadId);
-          else await chrome.downloads.resume(job.downloadId);
-          if (!job.pausable || signal.aborted) return;
-        }
+        if (value === !!pause || signal.aborted || pausing || (value && !job.pausable)) return;
+        pausing = true;
+        try {
+          if (job.native) {
+            const send = value ? nativePause : pause.send;
+            send(value);
+          } else if (job.downloadId != null) {
+            if (value) await chrome.downloads.pause(job.downloadId);
+            else await chrome.downloads.resume(job.downloadId);
+          }
+        } finally { pausing = false; }
+        if (signal.aborted || job.state !== 'run') return;
         if (value) {
-          pause = Promise.withResolvers();
+          pause = { ...Promise.withResolvers(), send: nativePause };
           job.state = 'paused';
           job.pausedAt = Date.now();
+          schedule();
         } else {
           job.t0 += Date.now() - job.pausedAt;
           delete job.pausedAt;
+          if (job.native) job.pausable = !!nativePause;
+          if (job.warn?.startsWith('Resume failed')) delete job.warn;
           job.state = 'run';
           pause.resolve();
           pause = null;
@@ -147,7 +175,7 @@ export function setupVideoJobs(watch) {
       }
     } catch (error) {
       job.pausable = false;
-      if (signal.aborted) {
+      if (signal.aborted || error.code === 'USER_CANCELED') {
         job.state = 'stopped';
       } else if (job.attempt < settings.retries && transient(error)) {
         job.state = 'retrying';
@@ -162,6 +190,8 @@ export function setupVideoJobs(watch) {
         job.error = error.name === 'QuotaExceededError' ? 'Not enough disk space.' : error.message;
       }
     } finally {
+      const index = queue.indexOf(job);
+      if (index >= 0) queue.splice(index, 1);
       // Cancel any speculative reads left by a failed stream.
       control.stop();
       active.delete(job.id);
@@ -211,8 +241,14 @@ export function setupVideoJobs(watch) {
     }
     const job = jobs.find((j) => j.id === message.id && visible(j));
     if (job && message.type === 'videos:stop') {
-      if (job.state === 'queued') queue.splice(queue.indexOf(job), 1);
-      else if (job.state === 'retrying') {
+      if (job.state === 'queued') {
+        const index = queue.indexOf(job);
+        if (index >= 0) queue.splice(index, 1);
+        if (active.has(job.id)) {
+          active.get(job.id).stop();
+          return { ok: true };
+        }
+      } else if (job.state === 'retrying') {
         clearTimeout(retries.get(job.id));
         retries.delete(job.id);
       } else {
@@ -222,9 +258,8 @@ export function setupVideoJobs(watch) {
       job.state = 'stopped';
       schedule();
     }
-    if (job && ['videos:pause', 'videos:resume'].includes(message.type)) {
-      await active.get(job.id)?.setPaused(message.type === 'videos:pause');
-    }
+    if (job?.state === 'run' && message.type === 'videos:pause') await active.get(job.id)?.setPaused(true);
+    if (job?.state === 'paused' && message.type === 'videos:resume') enqueue(job);
     if (message.type === 'videos:retry' && ['error', 'stopped'].includes(job?.state)) {
       job.attempt = 0;
       enqueue(job);

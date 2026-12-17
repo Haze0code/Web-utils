@@ -26,7 +26,15 @@ You can also paste a page, stream, or file address under **I have the video or p
 
 You can close the panel once a download starts. Keep Chrome running and leave the source tab open if the site requires it. Open **Videos → Download history** to see completed downloads. Clearing the history leaves the files on disk.
 
-If you installed an earlier version of the host, rerun the installer for resolution and subtitle filename reporting. The host uses FFprobe when available and falls back to the downloaded format metadata.
+## Pause and resume
+
+If you installed an earlier host, rerun the installer and reload the extension to enable pause and resume. Older hosts still download files, but will not show the pause control.
+
+Open **Videos → Download settings** to configure 1–4 simultaneous downloads, 0–3 automatic retries and optional notifications. Pausing a transfer makes room for another one. The host can finish the current block before it waits. **Resume** rejoins the queue if all slots are occupied. Pause is unavailable during final assembly. Keep Chrome running throughout the transfer.
+
+### File details
+
+The updated host reports saved subtitle filenames and the size of the final video. The host uses FFprobe when available and falls back to the downloaded format metadata.
 
 ## YouTube sign-in
 

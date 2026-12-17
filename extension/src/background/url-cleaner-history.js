@@ -17,7 +17,7 @@ export function setupUrlCleanupHistory(api, watch) {
     if (typeof custom === 'string') settings.custom = customNames(custom);
     if (typeof generic === 'boolean') settings.generic = generic;
     if (site && name) {
-      if (new URL('https://' + site).hostname !== site || !/^[\w-]+$/.test(name)) throw new Error();
+      if (new URL('https://' + site).hostname !== site || !/^[\w.-]+$/.test(name)) throw new Error();
       settings.exceptions = previous.exceptions.filter((item) => item.site !== site || item.name !== name);
       if (keep) settings.exceptions.push({ site, name });
     }

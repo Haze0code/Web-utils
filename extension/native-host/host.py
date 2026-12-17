@@ -265,6 +265,7 @@ def video_height(path: Path, selected: dict) -> int | None:
 def download(
     url: str, cookies: list[Cookie] | None = None, max_height: int | None = None,
     *, inspect_only: bool = False, languages: list[str] | None = None,
+    gate: threading.Event | None = None,
 ) -> dict:
     if yt_dlp is None:
         raise RuntimeError(
@@ -275,6 +276,8 @@ def download(
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     def progress(data: dict) -> None:
+        if gate is not None:
+            gate.wait()
         status = data.get("status")
         if status == "downloading":
             total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0
@@ -369,37 +372,60 @@ def download(
     }
 
 
+def process(message: dict, gate: threading.Event | None = None) -> None:
+    action = message.get("action")
+    if not isinstance(action, str) or action not in ACTIONS:
+        send({"type": "result", "ok": False, "error": "Unknown action."})
+        return
+    operation, authenticated = ACTIONS[action]
+    max_height = None
+    try:
+        url = validate_url(message.get("url"))
+        height = message.get("maxHeight")
+        if height is not None or operation == "quality":
+            if type(height) is not int or not 144 <= height <= 4320:
+                raise ValueError("Invalid maximum quality.")
+            max_height = height
+        languages = None
+        if operation == "subtitles":
+            languages = message.get("subtitleLanguages")
+            if not isinstance(languages, list) or not languages or not all(map(subtitle_language, languages)):
+                raise ValueError("Invalid subtitle languages.")
+        cookies = youtube_cookies(url, message.get("session")) if authenticated else None
+        send(download(url, cookies, max_height, inspect_only=operation == "inspect", languages=languages, gate=gate))
+    except Exception as exc:
+        error = str(exc)
+        if max_height and "requested format is not available" in error.lower():
+            error = f"No format is available up to {max_height}p. Choose a higher limit or the best available quality."
+        send({"type": "result", "ok": False, "error": error[:1200]})
+
+
 def main() -> int:
     while True:
         try:
             message = receive()
             if message is None:
                 return 0
-            action = message.get("action")
-            if not isinstance(action, str) or action not in ACTIONS:
-                send({"type": "result", "ok": False, "error": "Unknown action."})
+            if message.get("controls") is not True:
+                process(message)
                 continue
-            operation, authenticated = ACTIONS[action]
-            max_height = None
-            try:
-                url = validate_url(message.get("url"))
-                height = message.get("maxHeight")
-                if height is not None or operation == "quality":
-                    if type(height) is not int or not 144 <= height <= 4320:
-                        raise ValueError("Invalid maximum quality.")
-                    max_height = height
-                languages = None
-                if operation == "subtitles":
-                    languages = message.get("subtitleLanguages")
-                    if not isinstance(languages, list) or not languages or not all(map(subtitle_language, languages)):
-                        raise ValueError("Invalid subtitle languages.")
-                cookies = youtube_cookies(url, message.get("session")) if authenticated else None
-                send(download(url, cookies, max_height, inspect_only=operation == "inspect", languages=languages))
-            except Exception as exc:
-                error = str(exc)
-                if max_height and "requested format is not available" in error.lower():
-                    error = f"No format is available up to {max_height}p. Choose a higher limit or the best available quality."
-                send({"type": "result", "ok": False, "error": error[:1200]})
+
+            # One download per Chrome port. Keep reading commands while yt-dlp
+            # works. Pausing waits at the next progress hook, preserving partial data.
+            gate = threading.Event()
+            gate.set()
+            send({"type": "controls"})
+            worker = threading.Thread(target=process, args=(message, gate), daemon=True)
+            worker.start()
+            while worker.is_alive():
+                command = receive()
+                if command is None:
+                    return 0
+                if command.get("action") == "pause":
+                    gate.clear()
+                elif command.get("action") == "resume":
+                    gate.set()
+            return 0
         except EOFError:
             return 0
         except Exception as exc:

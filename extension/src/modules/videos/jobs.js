@@ -33,7 +33,7 @@ function settled(id, signal, progress) {
       if (finished) return;
       if (file?.state === 'complete') finish(null, file);
       else if (file?.state === 'in_progress') progress?.(file);
-      else finish(new Error(file?.error || 'Chrome could not save the file.'));
+      else finish(Object.assign(new Error(file?.error || 'Chrome could not save the file.'), { code: file?.error }));
     }, finish);
     const changed = (event) => { if (event.id === id && event.state) check(); };
     const erased = (key) => { if (key === id) finish(new Error('Download removed.')); };
@@ -100,7 +100,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     const result = await downloadWithYtDlp({
       url: item.url, tabId, maxHeight: item.maxHeight,
       subtitleLanguages: item.subtitleLanguages, useYouTubeSession: item.useYouTubeSession,
-      signal, onProgress
+      signal, onProgress, onControl: control.nativeControl
     });
     j.filename = result.filename;
     j.size = Number(result.size) || 0;
