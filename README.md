@@ -87,6 +87,10 @@ To remove `?source=chatgpt` as you browse, choose **Strict** and turn on **Autom
 
 Right-click a web link and select **Web-utils → Copy cleaned link** for a single copy. To clean links in selected text when pressing Ctrl+C, turn on the separate copy option.
 
+## Choose minimum cookie consent
+
+Open **GDPR → Minimum cookies** to pause for an hour, exclude a hostname, disable automation or manage the last 100 actions. The extension looks for a clear refusal, necessary cookies only, then recognized settings it can minimize. Contractual terms and ambiguous choices stay manual. See [cookie choices and limits](docs/tools.md#minimum-cookie-consent).
+
 ## Manage downloads
 
 Open **Extract → Videos → Download settings** to set the number of simultaneous downloads (1–4), automatic retries after network errors (0–3) and optional notifications. The defaults are two transfers and two retries. Pausing a supported transfer frees a slot for the next download.
@@ -96,10 +100,10 @@ You can close the side panel while downloads run. Keep Chrome open and leave the
 ## Privacy and permissions
 
 - No account, no server, no usage statistics. Settings and history stay in your browser.
-- Automatic navigation and copy cleanup are off by default. Copy cleanup processes selected text locally during a copy event. The context menu uses the clipboard write permission. The extension does not request clipboard read access.
-- The last 100 cleanups store the hostname, removed field names, method and time locally. The cleanup history omits paths and parameter values.
+- New installs enable Strict cleanup for navigation, dynamic page links, address changes and copied selections. Existing settings are preserved. Use **Restore and exclude this site** to reopen a matching original URL and disable automatic cleanup on that hostname. Copy cleanup processes selected text locally during a copy event. The context menu uses the clipboard write permission. The extension does not request clipboard read access.
+- The last 100 cleanups store the hostname, removed field names, method and time locally. The cleanup history omits paths and parameter values. Undo temporarily keeps original and cleaned addresses in Chrome session storage until the tab closes. Cookie automation is on by default and stores up to 100 local actions without page paths or cookie values. You can turn off its history.
 - Download history keeps the last 50 completed downloads locally, including the final size, resolution when known and saved subtitle filenames. Private browsing is excluded from both histories.
-- Tools read a page when you ask or enable "Analyze automatically". The Videos tool starts detection when you open it. A small script remembers the last element you right-clicked for the extension menu.
+- Automatic cleanup and cookie handling run on supported pages even when the panel is closed. Other tools read a page when you ask or enable "Analyze automatically". The Videos tool starts detection when you open it. A small script remembers the last element you right-clicked for the extension menu.
 - When you start a size check or download for a YouTube video and YouTube asks for sign-in, the extension can retry once with the YouTube session from your Chrome profile. The optional yt-dlp host processes those cookies locally in memory.
 - A few tools (Network, Audit, Archive…) query public services such as DNS, crt.sh or the Wayback Machine, when you run them.
 - The extension asks for broad permissions (all pages, debugger, cookies, downloads) because its tools need them. The code is here so you can check what it does with them.

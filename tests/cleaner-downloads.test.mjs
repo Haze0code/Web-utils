@@ -1,3 +1,4 @@
+import { setupPrivacy } from '../extension/src/background/privacy.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cleanText, shareList } from '../extension/src/modules/toolbox/lib/text.js';
@@ -194,4 +195,50 @@ test('Pause and requeue native downloads, retry failures and exclude private tra
   assert.equal((await send('list')).jobs.length, 3);
   assert.deepEqual(notifications, ['a.mp4', 'b']);
   assert.deepEqual(storage['videos:history'].map((j) => j.filename), ['a.mp4']);
+});
+
+test('Exclude one hostname without disabling its neighbours or subdomains', () => {
+  const rules = cleanupRules({ profile: 'strict', excluded: ['a.fr'] });
+  for (const host of ['a.fr', 'www.a.fr', 'a.fr.example', 'abfr']) {
+    const target = 'https://' + host + ':8000/path?id=1';
+    const result = trackedRedirect(target + '&source=chatgpt', target, rules);
+    assert.deepEqual(result?.removed, host === 'a.fr' ? undefined : ['source']);
+  }
+});
+
+test('Local consent history respects exceptions, paused and private tabs and deletion', async () => {
+  const storage = {}, listeners = [];
+  const local = {
+    get: async () => storage,
+    set: async (data) => Object.assign(storage, data),
+    remove: async (key) => { delete storage[key]; }
+  };
+  const page = { url: 'https://a.fr/?private=1', tab: { id: 5, url: 'https://a.fr/?private=1' }, id: 'id' };
+  const panel = { url: 'chrome-extension://id/panel', id: 'id' };
+  const api = {
+    storage: { local },
+    runtime: { id: 'id', getURL: () => 'chrome-extension://id/', onMessage: { addListener: (fn) => listeners.push(fn) } },
+    tabs: { onRemoved: { addListener() {} } }
+  };
+  setupPrivacy(api);
+  const send = (sender, type, fields) => new Promise((resolve) =>
+    listeners[0]({ type: 'consent:' + type, ...fields }, sender, resolve));
+  const decide = () => send(page, 'decision', { action: 'reject', text: 'private' });
+  await send(page, 'configure', { enabled: false });
+  await decide();
+  const log = 'consent:history';
+  assert.equal(storage[log][0].site, 'a.fr');
+  assert.deepEqual(Object.keys(storage[log][0]).sort(), ['action', 'at', 'site']);
+  await send(panel, 'configure', { pause: true });
+  await decide();
+  await send(panel, 'configure', { pause: false, site: 'a.fr', exclude: true });
+  await decide();
+  await send(panel, 'configure', { site: 'a.fr', exclude: false, history: false });
+  await decide();
+  await send(panel, 'configure', { history: true });
+  page.tab.incognito = true;
+  await decide();
+  assert.equal(storage[log].length, 1);
+  await send(panel, 'clear');
+  assert.ok(!(log in storage));
 });

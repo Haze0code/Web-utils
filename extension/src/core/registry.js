@@ -64,7 +64,7 @@ export const modules = [
   {
     id: 'url-cleaner',
     name: 'URL cleaner',
-    description: 'Remove tracking and affiliate parameters from links',
+    description: 'Automatically clean addresses, page links and copied text',
     icon: 'links',
     status: 'ready',
     load: () => import('../modules/url-cleaner/ui.js'),
@@ -304,7 +304,7 @@ export const modules = [
   {
     id: 'gdpr',
     name: 'GDPR',
-    description: 'Consent, banner, trackers before opt-in',
+    description: 'Automatic cookie rejection and consent analysis',
     icon: 'gdpr',
     status: 'ready',
     load: () => import('../modules/gdpr/ui.js'),

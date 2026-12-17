@@ -29,7 +29,7 @@ function historyView(ctx) {
     for (const entry of entries) {
       const date = new Date(entry.at);
       const detail = [
-        ({ automatic: 'Navigation', copy: 'Copy selection', menu: 'Context menu', manual: 'Manual copy' })[entry.mode],
+        ({ dynamic: 'Address change', link: 'Followed link', automatic: 'Navigation', copy: 'Copy selection', menu: 'Context menu', manual: 'Manual copy' })[entry.mode],
         entry.removed.join(', '),
         entry.unwrapped ? 'Redirect removed' : ''
       ].filter(Boolean).join(' · ');
@@ -105,17 +105,31 @@ export function createUrlCleaner(ctx, initialText = '') {
   const auto = h('input', { type: 'checkbox', disabled: true, onchange: () => configure({ enabled: auto.checked }) });
   const result = h('div', { class: 'stack tight' });
   const exceptions = h('details', { class: 'cleaner-exceptions' });
+  const dynamic = h('input', { type: 'checkbox', onchange: () => configure({ dynamic: dynamic.checked }) });
+  async function current(undo) {
+    const tab = await getActiveTab().catch(() => null);
+    if (!/^https?:\/\//i.test(tab?.url || '')) return ctx.toast('Open a web page.', 'error');
+    if (undo) await configure({ undo: true, id: tab.id });
+    else await configure({ site: new URL(tab.url).hostname, exclude: true });
+  }
   const config = h('fieldset', { class: 'cleaner-options stack tight', disabled: true },
     h('label', { class: 'field' }, 'Cleaning profile', profile), description, custom,
     h('label', { class: 'check' }, auto, 'Automatically clean URLs when visiting pages'),
     h('label', { class: 'check' }, copy, 'Clean links in selected text when copying (Ctrl+C)'),
     small('Right-click a web link and choose Web-utils → Copy cleaned link to clean just that link.'),
+    h('label', { class: 'check' }, dynamic, 'Replace page links and addresses changed by JavaScript'),
+    h('div', { class: 'row wrap' },
+      btn('Exclude this site', () => current(false)),
+      btn('Restore and exclude this site', () => current(true))),
+    small('Restore reloads the last original address in this tab. Re-enable the site under exceptions.'),
     exceptions
   );
   let settings = { exceptions: [], profile: 'standard', custom: [] }, enabled = false, busy = true;
 
   function updateOptions() {
     config.disabled = busy;
+    dynamic.disabled = busy || !enabled;
+    dynamic.checked = settings.dynamic !== false;
     auto.checked = enabled;
     auto.disabled = busy;
     profile.value = settings.profile;
@@ -123,8 +137,12 @@ export function createUrlCleaner(ctx, initialText = '') {
     custom.hidden = settings.profile !== 'custom';
     generic.checked = settings.generic;
     copy.checked = settings.copy;
-    clear(exceptions).append(h('summary', null, 'Site exceptions (' + settings.exceptions.length + ')'),
+    clear(exceptions).append(h('summary', null, 'Site exceptions (' + (settings.exceptions.length + (settings.excluded || []).length) + ')'),
       small('Exceptions apply to both copied links and automatic cleanup on the exact hostname.'));
+    for (const site of settings.excluded || []) {
+      exceptions.append(h('div', { class: 'row wrap' }, h('b', { class: 'grow' }, site),
+        btn('Re-enable', () => configure({ site, exclude: false }))));
+    }
     for (const { site, name } of settings.exceptions) {
       exceptions.append(h('div', { class: 'row wrap' }, h('span', { class: 'grow' }, site + ' · ' + name),
         btn('Forget', () => configure({ site, name, keep: false }))));
@@ -146,7 +164,9 @@ export function createUrlCleaner(ctx, initialText = '') {
     busy = true;
     updateOptions();
     try {
-      const updated = await bgCommand('url-cleaner:configure', change);
+      const updated = await bgCommand(change.undo ? 'url-cleaner:undo' : 'url-cleaner:configure', change);
+      if (updated.unavailable) return ctx.toast('No original URL available for this tab.', 'error');
+      if (change.exclude || change.undo) ctx.toast('Automatic cleanup disabled on this site.');
       settings = updated.settings;
       if (change.profile || change.custom != null || change.generic != null) choices.clear();
       if (change.custom != null) names.value = settings.custom.join(', ');

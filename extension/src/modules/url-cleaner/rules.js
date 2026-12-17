@@ -29,6 +29,7 @@ export const PROFILES = ['light', 'standard', 'strict', 'custom'];
 export function normalizeSettings(saved = {}) {
   const profile = PROFILES.includes(saved.profile) ? saved.profile : saved.generic ? 'strict' : 'standard';
   return {
+    enabled: !!saved.enabled, dynamic: saved.dynamic !== false, excluded: saved.excluded || [],
     profile, copy: !!(saved.copy ?? saved.onCopy), generic: !!saved.generic,
     custom: saved.custom || [], exceptions: saved.exceptions || []
   };

@@ -55,7 +55,7 @@ Tools are grouped by use. **Ctrl+K** opens a command palette from any screen. Sh
 
 ## Automatic analysis
 
-An "Analyze automatically" setting is on the home screen, **off by default**. When it is off, the tools that read the page analyze nothing (no page reading, no request): each shows an "Analyze this page" card and waits for a click. When it is on, they start when opened and whenever the active tab or its address changes.
+An "Analyze automatically" setting is on the home screen, **off by default**. When it is off, the analysis tools show an "Analyze this page" card and wait for a click. URL cleanup and automatic cookie choices have independent switches and can run while the side panel is closed. When it is on, they start when opened and whenever the active tab or its address changes.
 
 ## Where are the problems?
 
@@ -100,13 +100,18 @@ Find **URL cleaner** in **Tools** or search with Ctrl+K. Paste a URL or text, or
 | Profile | Fields removed |
 |---|---|
 | Light | Common trackers such as `utm_source` and `gclid` |
-| Standard (default) | Light plus known affiliate fields and site-specific tags such as YouTube’s `si` |
-| Strict | Standard plus `source`, `ref`, `referrer`, `referral`, `medium` and `campaign` |
+| Standard | Light plus known affiliate fields and site-specific tags such as YouTube’s `si` |
+| Strict (new installs) | Standard plus `source`, `ref`, `referrer`, `referral`, `medium` and `campaign` |
 | Custom | Standard plus up to 40 exact, case-sensitive names and an optional switch for the generic fields |
 
 In **Custom**, enter names such as `partner, ref_code, ad.id` and choose **Save parameters**. Use letters A–Z, digits, underscores, dots or hyphens, up to 48 characters per name. The cleaner protects recognized signature and authentication fields.
 
 ### When cleanup runs
+
+New installs enable navigation, dynamic replacement and copy cleanup. Updates keep existing choices. The dynamic option follows the navigation switch.
+
+- **Dynamic replacement** handles page links and JavaScript URL changes without adding a history entry. It preserves the current page state and skips recognized signed links and changes to other destinations. **Exclude this site** disables automatic cleanup on the exact hostname. **Restore and exclude this site** reloads the matching original URL and adds the hostname to exceptions. Re-enable it under **Site exceptions**.
+- **Undo** keeps one original and cleaned address pair for each action type in Chrome session storage per tab. Closing the tab clears those pairs. Private tabs skip undo and action logging.
 
 - **Navigation** is optional. Chrome removes known fields on new top-level HTTP or HTTPS GET requests. It leaves page resources, form submissions using POST and encoded parameter names alone. The preview can additionally unwrap supported redirect links and clean some tracking fragments.
 - **Copy selection** is optional. Select text on an ordinary web page and press Ctrl+C. When links change, the result is copied as plain text. The option does not monitor the clipboard or intercept the browser address bar. Refresh tabs opened before the extension was installed or reloaded.
@@ -115,6 +120,14 @@ In **Custom**, enter names such as `partner, ref_code, ad.id` and choose **Save 
 For example, Strict changes `https://shop.example/item?id=7&source=chatgpt&ref=next` to `https://shop.example/item?id=7`. If the site needs `ref` for navigation, paste the original and choose **Always keep here** next to `ref`. The result then ends in `?id=7&ref=next`. The exception applies only to `shop.example`. Remove it under **Site exceptions**. To restore a field just once, uncheck **Remove**.
 
 **History** records up to 100 navigation and copy cleanups. It lists hostnames, field names, cleanup method, time and redirect removal. Previewing a link alone does not create an entry. Use **Clear history** to delete these records without changing exceptions.
+
+## Minimum cookie consent
+
+**GDPR → Minimum cookies** runs automatically on ordinary web pages. It first looks for explicit rejection, then necessary cookies only, then preferences where all visible choices can be identified. It turns off recognized optional categories and selects explicit opt-outs. Contractual terms, forms and ambiguous choices require manual review.
+
+The detector recognizes common OneTrust, Didomi, Cookiebot and Quantcast containers and a selection of localized button labels. Custom dialogs, unsupported languages and some embedded frames may need manual interaction. It does not modify browser permissions or revoke past decisions.
+
+Use **Pause for 1 hour** or exclude an exact hostname. The cold test suppresses automated clicks in its tab during the audit. The optional local action history shows up to 100 attempted decisions by hostname, time and action type. A click does not establish that the site honored the choice.
 
 ## Videos: good to know
 

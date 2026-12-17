@@ -82,6 +82,10 @@ export function cleanupRules(settings = {}) {
       rules.push({ ...redirect(id++, pattern.replace('^https?://', prefix), params), priority: 5 });
     }
   }
+  for (const site of settings.excluded || []) {
+    const host = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    rules.push({ ...allow(id++, '^https?://' + host + '(?::[0-9]+)?/'), priority: 7 });
+  }
   if (id > 8000) throw new Error('Too many site-specific rules.');
   return rules;
 }

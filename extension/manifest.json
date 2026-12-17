@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Web-utils",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "41 web tools in a side panel: scraping, APIs, traffic, security, SEO, performance, accessibility, images and videos.",
   "minimum_chrome_version": "125",
   "permissions": [
@@ -55,14 +55,20 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["src/modules/url-cleaner/rules.js"],
+      "resources": ["src/modules/gdpr/lib/minimum.js", "src/modules/url-cleaner/rules.js"],
       "matches": ["http://*/*", "https://*/*"]
     }
   ],
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["src/content/clean-copy.js"],
+      "js": ["src/content/minimum-consent.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["src/content/clean-copy.js", "src/content/clean-navigation.js"],
       "run_at": "document_start",
       "all_frames": true
     },

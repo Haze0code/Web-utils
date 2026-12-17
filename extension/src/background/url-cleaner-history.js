@@ -1,3 +1,4 @@
+import { setupPrivacy, withSite } from './privacy.js';
 import { activeCleanupRules, automaticCleanupEnabled, cleanupSettings, SETTINGS, setAutomaticCleanup, trackedRedirect } from '../modules/url-cleaner/automatic.js';
 import { createCleanupHistory } from '../modules/url-cleaner/history.js';
 
@@ -8,10 +9,13 @@ export function setupUrlCleanupHistory(api, watch) {
   const origin = api.runtime.getURL('');
   let pending = Promise.resolve();
 
-  async function configure({ enabled, profile, copy, custom, generic, site, name, keep }) {
+  async function configure({ enabled, dynamic, exclude, profile, copy, custom, generic, site, name, keep }) {
     const previous = await cleanupSettings();
     const settings = { ...previous };
     const active = await automaticCleanupEnabled();
+    settings.enabled = enabled ?? active;
+    if (typeof dynamic === 'boolean') settings.dynamic = dynamic;
+    if (typeof exclude === 'boolean') settings.excluded = withSite(previous.excluded, site, exclude);
     if (PROFILES.includes(profile)) settings.profile = profile;
     if (typeof copy === 'boolean') settings.copy = copy;
     if (typeof custom === 'string') settings.custom = customNames(custom);
@@ -31,8 +35,20 @@ export function setupUrlCleanupHistory(api, watch) {
     return { settings, enabled: enabled ?? active };
   }
 
-  api.runtime.onInstalled.addListener(async () => {
-    if (await automaticCleanupEnabled()) await setAutomaticCleanup(true);
+  function update(change) {
+    const action = pending.then(() => configure(change));
+    pending = action.catch(() => {});
+    return action;
+  }
+  const remember = setupPrivacy(api, history, update);
+  api.runtime.onInstalled.addListener(() => {
+    pending = pending.then(async () => {
+      const saved = (await api.storage.local.get(SETTINGS))[SETTINGS];
+      // Older versions represented the enabled state with dynamic rules only.
+      const enabled = saved ? saved.enabled ?? await automaticCleanupEnabled() : true;
+      const defaults = saved ? {} : { profile: 'strict', copy: true };
+      await configure({ enabled, dynamic: saved?.dynamic !== false, ...defaults });
+    }).catch(console.error);
   });
 
   api.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -52,7 +68,10 @@ export function setupUrlCleanupHistory(api, watch) {
 
       history.add(async () => {
         const [rules, tab] = await Promise.all([activeCleanupRules(), api.tabs.get(details.tabId)]);
-        return tab.incognito ? [] : [trackedRedirect(details.url, details.redirectUrl, rules)];
+        if (tab.incognito) return [];
+        const entry = trackedRedirect(details.url, details.redirectUrl, rules);
+        if (entry) await remember(tab.id, details.url, details.redirectUrl);
+        return [entry];
       }, 'automatic').catch(() => { /* The tab may have closed. */ });
     },
     { urls: ['http://*/*', 'https://*/*'], types: ['main_frame'] },
@@ -68,9 +87,7 @@ export function setupUrlCleanupHistory(api, watch) {
     if (!sender.url?.startsWith(origin)) return false;
     let action;
     if (message?.type === 'url-cleaner:configure') {
-      const update = pending.then(() => configure(message));
-      pending = update.catch(() => {});
-      update.then(reply, () => reply({ error: 'Could not save this setting. Check the Chrome rule limits.' }));
+      update(message).then(reply, () => reply({ error: 'Could not save this setting. Check the Chrome rule limits.' }));
       return true;
     }
     if (message?.type === 'url-cleaner:history:add') {

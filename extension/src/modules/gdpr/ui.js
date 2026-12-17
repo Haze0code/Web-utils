@@ -5,6 +5,7 @@ import { downloadJson, fileStem } from '../../core/export.js';
 import { add, card, stat, statsRow, notice, kv, small, btn, findings, scoreOf, runInPage, pageTool } from '../../core/ui.js';
 import { recordScore } from '../../core/history.js';
 import { classify, siteOf } from '../cookies/lib/cookies.js';
+import { consentPanel } from './consent-panel.js';
 import { analyzeConsent, collectConsent } from './lib/gdpr.js';
 
 export async function peek() { return null; }
@@ -16,6 +17,7 @@ async function siteCookies(url) {
 }
 
 export function mount(root, ctx) {
+  const dispose = consentPanel(root, ctx);
   const ui = { cold: false, confirm: false };
   const tool = pageTool(root, ctx, {
     cls: 'gdpr',
@@ -50,6 +52,7 @@ export function mount(root, ctx) {
     try {
       for (const c of await chrome.cookies.getAll({ domain: siteOf(new URL(tab.url).hostname) })) await chrome.cookies.remove({ url: (c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path, name: c.name, ...(c.storeId ? { storeId: c.storeId } : {}) }).catch(() => {});
       await runInPage(tab.id, () => { try { localStorage.clear(); sessionStorage.clear(); } catch { /* blocked */ } return true; }).catch(() => {});
+      await chrome.storage.session.set({ ['consent:audit:' + tab.id]: Date.now() + 30000 });
       await chrome.tabs.reload(tab.id);
       await waitForLoad(tab.id, 20000);
       await new Promise((r) => setTimeout(r, 2500));
@@ -58,5 +61,5 @@ export function mount(root, ctx) {
     } catch (e) { ctx.toast(e.message, 'error'); }
   }
 
-  return { unmount: tool.unmount };
+  return { unmount() { dispose(); tool.unmount(); } };
 }
