@@ -1,3 +1,4 @@
+import { saveFile } from '../../core/downloads.js';
 // Media module: images, videos, audio, icons, fonts and SVG of the page, with preview and batch download.
 import { h, clear } from '../../core/dom.js';
 import { hostOf } from '../../core/page.js';
@@ -66,7 +67,7 @@ export function mount(root, ctx) {
           const x = items[i];
           try {
             if (x.kind === 'svg') download(names[i].split('/').pop(), x.svg, 'image/svg+xml');
-            else await chrome.downloads.download({ url: x.url, filename: names[i], conflictAction: 'uniquify' });
+            else await saveFile({ url: x.url, filename: names[i], conflictAction: 'uniquify' });
             ok++;
           } catch { /* URL refused */ }
         }

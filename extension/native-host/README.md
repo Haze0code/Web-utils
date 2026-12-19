@@ -37,6 +37,10 @@ You can close the panel once a download starts. Keep Chrome running and leave th
 
 The background detector remembers the last 30 media responses per tab in session memory, reusing only entries from the last 30 minutes for the current document. Navigation and tab closure clear the cache. Recovery records omit source URLs and subtitle links. Private browsing skips background caching, recovery and history. Keep Chrome open for jobs still waiting in the queue, assembled HLS and DASH streams and yt-dlp transfers.
 
+## File organization
+
+With host 0.11 or later, enable **Downloads → File organization** to save yt-dlp videos and their subtitles under `%USERPROFILE%\Downloads\Web-utils\Videos`. The default remains `%USERPROFILE%\Downloads`. Rerun the installer if you have an older host.
+
 ## Pause and resume
 
 If you installed an earlier host, rerun the installer and reload the extension to enable pause and resume. Older hosts still download files, but will not show the pause control.

@@ -258,12 +258,12 @@ def inspect_download(ydl, info: dict | None) -> dict:
     }
 
 
-def saved_file(value: str | None) -> Path | None:
+def saved_file(value: str | None, folder: Path = OUTPUT_DIR) -> Path | None:
     if not value:
         return None
     path = Path(value)
     try:
-        if path.resolve().parent == OUTPUT_DIR.resolve() and path.is_file():
+        if path.resolve().parent == folder.resolve() and path.is_file():
             return path
     except OSError:
         pass
@@ -296,15 +296,18 @@ def video_height(path: Path, selected: dict) -> int | None:
 def download(
     url: str, cookies: list[Cookie] | None = None, max_height: int | None = None,
     *, inspect_only: bool = False, languages: list[str] | None = None,
-    gate: threading.Event | None = None, container: str | None = None,
+    gate: threading.Event | None = None, container: str | None = None, organize: bool = False,
 ) -> dict:
     if yt_dlp is None:
         raise RuntimeError(
             "Install the local yt-dlp engine with native-host/install.ps1."
         )
 
+    folder = OUTPUT_DIR / "Web-utils" / "Videos" if organize else OUTPUT_DIR
     if not inspect_only:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        if organize and not folder.resolve().is_relative_to(OUTPUT_DIR.resolve()):
+            raise ValueError("Invalid download folder.")
+        folder.mkdir(parents=True, exist_ok=True)
 
     def progress(data: dict) -> None:
         if gate is not None:
@@ -340,8 +343,8 @@ def download(
     options = {
         "format": format_choice(max_height),
         "merge_output_format": container or "mp4",
-        "outtmpl": str(OUTPUT_DIR / f"%(title).180B [%(id)s]{quality_suffix}.%(ext)s"),
-        "paths": {"home": str(OUTPUT_DIR)},
+        "outtmpl": str(folder / f"%(title).180B [%(id)s]{quality_suffix}.%(ext)s"),
+        "paths": {"home": str(folder)},
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
@@ -379,18 +382,18 @@ def download(
         for entry in video_entries(info):
             for selected in entry.get("requested_downloads") or [entry]:
                 filename = selected.get("filepath") or selected.get("_filename") or ydl.prepare_filename(selected)
-                video_path = saved_file(filename)
+                video_path = saved_file(filename, folder)
                 if video_path and video_path not in videos:
                     videos[video_path] = video_height(video_path, selected)
 
                 requested = selected.get("requested_subtitles") or entry.get("requested_subtitles") or {}
                 for code, sub in requested.items():
-                    sub_path = saved_file(sub.get("filepath"))
+                    sub_path = saved_file(sub.get("filepath"), folder)
                     if not sub_path and video_path and sub.get("ext"):
                         # The returned subtitle metadata may still reference its pre-move path.
                         from yt_dlp.utils import subtitles_filename
 
-                        sub_path = saved_file(subtitles_filename(str(video_path), code, sub["ext"], video_path.suffix[1:]))
+                        sub_path = saved_file(subtitles_filename(str(video_path), code, sub["ext"], video_path.suffix[1:]), folder)
                     if sub_path:
                         subtitles.add(sub_path)
 
@@ -432,7 +435,7 @@ def process(message: dict, gate: threading.Event | None = None) -> None:
         if container not in (None, "mp4", "mkv"):
             raise ValueError("Invalid video container.")
         send(download(url, cookies, max_height, inspect_only=operation == "inspect",
-                      languages=languages, gate=gate, container=container))
+                      languages=languages, gate=gate, container=container, organize=message.get("organize") is True))
     except Exception as exc:
         error = str(exc)
         if max_height and "requested format is not available" in error.lower():

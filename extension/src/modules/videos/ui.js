@@ -1041,7 +1041,7 @@ export function mount(root, ctx) {
     found
   );
 
-  queue.before(defaults.node);
+  queue.before(defaults.node, btn('All downloads', () => ctx.open('downloads'), { ic: 'download' }));
   add(manual, det);
   root.firstChild.append(manual);
 

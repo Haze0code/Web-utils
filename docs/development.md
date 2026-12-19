@@ -33,6 +33,7 @@ Everything runs under Node: pure functions directly, injected functions in jsdom
 | `toolbox.mjs`, `tools4.mjs` | utilities, with the official vectors for MD5, SHA, HMAC, JWT and TOTP; Image studio, home recognition |
 | `tools.mjs`, `tools2.mjs`, `tools3.mjs` | the other modules, location of findings, secret levels |
 | `tree.mjs` | sitemaps, trees, exports on a fictional site |
+| `downloads.test.mjs` | Download ownership, folder routing, filters, deduplication, ETA and local file verification |
 | `cleaner-downloads.test.mjs` | URL profiles, site exceptions, queue controls, retries and private downloads |
 | `videos.mjs`, `diagnose.mjs` | reading, splitting and assembling streams made in the test; diagnosis |
 

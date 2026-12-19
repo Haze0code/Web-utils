@@ -181,7 +181,7 @@ export function setupVideoJobs(watch) {
       job.state = 'done';
       job.finished = Date.now();
       sources.delete(job.id);
-      for (const key of ['note', 'label', 'bytes', 'done', 'total', 'time', 'pausable', 'attempt', 'pausedAt']) delete job[key];
+      for (const key of ['note', 'label', 'bytes', 'done', 'total', 'time', 'speed', 'expectedSize', 'pausable', 'attempt', 'pausedAt']) delete job[key];
       jobs.splice(jobs.indexOf(job), 1);
       if (!job.private) {
         jobs.unshift(job);
@@ -253,6 +253,7 @@ export function setupVideoJobs(watch) {
       }
       const job = {
         ...(key && { transferKey: key }),
+        site: new URL(item.url).hostname, created: Date.now(),
         id: crypto.randomUUID(), title: item.title || 'Video', label: options.label,
         native: item.engine === 'yt-dlp', private: isPrivate, attempt: 0
       };
@@ -262,6 +263,16 @@ export function setupVideoJobs(watch) {
       return { id: job.id };
     }
     const job = jobs.find((j) => j.id === message.id && visible(j));
+    if (job?.state === 'queued' && message.type === 'videos:first') {
+      const index = queue.indexOf(job);
+      const first = queue.findIndex((entry) => visible(entry));
+      if (first >= 0 && index > first) {
+        const [chosen] = queue.splice(index, 1);
+        queue.splice(first, 0, chosen);
+        emit();
+      }
+      return { ok: true };
+    }
     if (job && message.type === 'videos:stop') {
       if (['paused', 'queued'].includes(job.state) && !active.has(job.id) && sources.get(job.id)?.recovered != null) {
         chrome.downloads.cancel(job.downloadId).catch(() => {});

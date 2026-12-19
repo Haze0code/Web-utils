@@ -321,7 +321,7 @@ console.log('Background service missing');
 
 console.log('Home');
 {
-  check('41 tools, all grouped', modules.length === 41 && modules.every((m) => GROUPS.some((g) => g.ids.includes(m.id))));
+  check('42 tools, all grouped', modules.length === 42 && modules.every((m) => GROUPS.some((g) => g.ids.includes(m.id))));
   check('search', searchModules(modules, 'playwright')[0].id === 'recorder' && searchModules(modules, 'color blind')[0].id === 'emulate' && searchModules(modules, 'source map')[0].id === 'jscode' && searchModules(modules, 'cnil')[0].id === 'gdpr' && searchModules(modules, 'crawler')[0].id === 'crawl');
 }
 

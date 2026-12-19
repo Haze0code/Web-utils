@@ -1,3 +1,4 @@
+import { download as saveExport } from '../../core/export.js';
 // Interface of the Toolbox: 100% local utilities (no network request, no data sent).
 import { h, clear, icon } from '../../core/dom.js';
 import { b64decode, b64encode, parseUrl, urlDecode, urlEncode } from './lib/codec.js';
@@ -409,8 +410,8 @@ export function mount(root, ctx) {
       svg = qrSvg(q, { scale: 6 });
       out.append(h('div', { class: 'qr-box' }, h('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), alt: 'QR code', width: 220, height: 220 })),
         h('p', { class: 'stats' }, 'Version ' + q.version + ' · ' + q.size + ' × ' + q.size + ' modules · correction ' + level),
-        h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => png().then((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'qr-code.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }) }, icon('download', 14), 'PNG'),
-          h('button', { class: 'btn', onclick: () => { const a = document.createElement('a'); a.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); a.download = 'qr-code.svg'; a.click(); } }, icon('download', 14), 'SVG'),
+        h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => png().then((b) => saveExport('qr-code.png', b, 'image/png')) }, icon('download', 14), 'PNG'),
+          h('button', { class: 'btn', onclick: () => saveExport('qr-code.svg', svg, 'image/svg+xml;charset=utf-8') }, icon('download', 14), 'SVG'),
           h('button', { class: 'btn', onclick: () => png().then((b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])).then(() => ctx.toast('Image copied'), () => ctx.toast('Copy refused', 'error')) }, icon('copy', 14), 'Copy image')));
     }
     const png = () => new Promise((ok) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 600; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, 600, 600); c.toBlob(ok, 'image/png'); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });

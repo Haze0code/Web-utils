@@ -21,6 +21,7 @@
 | Design | palette, fonts, sizes, weights, line heights, spacing, radii, shadows, CSS variables; token export as CSS, JSON or Tailwind configuration; "Create" part: gradient, shadow, fluid size (clamp), type scale, shades, tried live on an element of the page |
 | Media | player for the page's video or music (title, artist, cover, playback, next track, volume, speed, loop), picture-in-picture; images (srcset, CSS backgrounds, lazy loading), videos, audio, icons, fonts, inline SVG; preview, filters, batch download to Downloads/web-utils, CSV list; current frame of a video |
 | URL cleaner | Compare, restore and copy cleaned links. Set a profile, per-host exceptions and automatic cleanup for navigation or copied text. |
+| Downloads | Transfer progress, queue controls, searchable history, CSV export, optional folders and local file verification |
 | Videos | finds the videos of the page and its frames (files, HLS and DASH streams), choice of quality and language, download to a single MP4 or sound only as M4A, subtitles; reads a .m3u8, .mpd or .mp4 address; diagnosis when a video cannot be downloaded |
 | Image studio | batch conversion to WebP / JPG / PNG, maximum width, height or weight, proportions, manual crop, rotation; full favicon set; 1200 × 630 share image; reading and lossless removal of hidden data (EXIF, GPS); slimmed-down SVG, as PNG, CSS or React component; still frames from a video |
 | Links | inventory (internal, external, subdomains, email, anchors, nofollow), check for broken links and redirects, anchors without a target, links without text, tree, CSV export |
@@ -128,6 +129,16 @@ For example, Strict changes `https://shop.example/item?id=7&source=chatgpt&ref=n
 The detector recognizes common OneTrust, Didomi, Cookiebot and Quantcast containers and a selection of localized button labels. Custom dialogs, unsupported languages and some embedded frames may need manual interaction. It does not modify browser permissions or revoke past decisions.
 
 Use **Pause for 1 hour** or exclude an exact hostname. The cold test suppresses automated clicks in its tab during the audit. The optional local action history shows up to 100 attempted decisions by hostname, time and action type. A click does not establish that the site honored the choice.
+
+## Downloads
+
+Open **Extract → Downloads** or choose **All downloads** in Videos. The manager filters Chrome’s latest 500 records to downloads created by Web-utils, and combines them with video tasks and the last 50 completed videos. It merges matching Chrome IDs. Private windows show only active private transfers. Clearing video history leaves Chrome records and local files intact.
+
+- The summary displays combined progress, speed and estimated remaining time where available. Unknown sizes or paused transfers can prevent a reliable estimate. Pause, resume and stop are available where supported. **Move to front** prioritizes a queued video without interrupting running transfers.
+- Filter by name, domain, state, category, extension, date and minimum size. The saved volume and CSV export reflect the filtered list. The export excludes full source URLs and local paths. Domain information can be missing for generated files.
+- Under **File organization**, enable type-specific subfolders such as `Web-utils/Images` and `Web-utils/Documents`. This applies only to future downloads. Existing relative folders are preserved within each category. Update the Windows host to 0.11 for yt-dlp videos and their accompanying subtitles.
+- **Possible duplicates** flags matching names and sizes, including Chrome’s numbered copies. **Verify files** compares SHA-256 digests for files you select locally. Optionally enter an expected digest. Each file is limited to 128 MiB. No file is deleted or uploaded.
+- **Show in folder** is available for files managed by Chrome. The extension records the source hostname for new video jobs and uses the existing Chrome history for other downloads.
 
 ## Videos: good to know
 

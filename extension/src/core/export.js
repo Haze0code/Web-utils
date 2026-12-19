@@ -1,3 +1,4 @@
+import { saveContent } from './downloads.js';
 // Exports: CSV (with BOM for Excel), JSON, TSV for the clipboard.
 
 /** Final (unique) names of the selected columns. */
@@ -44,14 +45,13 @@ export function toTsv(rows) {
 }
 
 export function download(filename, content, mime) {
-  const blob = new Blob([content], { type: mime });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return saveContent(filename, content, mime).catch((error) => {
+    const message = document.createElement('div');
+    message.className = 'toast error';
+    message.textContent = error.message;
+    document.getElementById('toasts')?.append(message);
+    setTimeout(() => message.remove(), 6000);
+  });
 }
 
 export const downloadCsv = (name, rows) => download(name + '.csv', '﻿' + toCsv(rows), 'text/csv;charset=utf-8');

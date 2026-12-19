@@ -1,3 +1,4 @@
+import { saveContent } from './downloads.js';
 // Images: address recognition, file names, original version, reading bytes. No interface.
 import { runInPage } from './ui.js';
 import { makeZip } from './zip.js';
@@ -180,9 +181,8 @@ export async function pool(items, n, fn) {
 }
 
 /** Saves a Blob to Downloads, subfolders included. */
-export async function saveBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  try { await chrome.downloads.download({ url, filename, conflictAction: 'uniquify' }); } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
+export function saveBlob(blob, filename) {
+  return saveContent(filename, blob);
 }
 
 /**

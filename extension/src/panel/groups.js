@@ -1,7 +1,7 @@
 // Tool groups on the home screen, and tolerant search (accents, case, keywords).
 export const GROUPS = [
   { id: 'page', label: 'Analyze the page', ids: ['report', 'crawl', 'tree', 'tech', 'seo', 'perf', 'a11y', 'security', 'gdpr', 'design', 'jscode', 'audit'] },
-  { id: 'extract', label: 'Extract', ids: ['scraper', 'markdown', 'media', 'videos', 'links', 'forms'] },
+  { id: 'extract', label: 'Extract', ids: ['scraper', 'markdown', 'media', 'videos', 'downloads', 'links', 'forms'] },
   { id: 'net', label: 'Network and API', ids: ['traffic', 'requests', 'api', 'graphql', 'sockets', 'mock', 'network'] },
   { id: 'browser', label: 'Browser', ids: ['cookies', 'storage', 'capture', 'emulate', 'edit', 'overlay', 'userscripts', 'recorder'] },
   { id: 'time', label: 'Over time', ids: ['watch', 'history', 'archive'] },
@@ -9,6 +9,7 @@ export const GROUPS = [
 ];
 
 const KEYWORDS = {
+  downloads: 'telecharger fichiers downloads queue historique transfert hash sha256 doublons duplicates folder manager',
   report: 'pdf summary overview print', tech: 'stack wappalyzer framework cms', seo: 'search engine google meta opengraph sitemap robots schema', perf: 'speed lcp cls inp web vitals lighthouse weight',
   a11y: 'a11y accessibility wcag contrast aria alt screen reader', security: 'csp hsts headers secrets cve vulnerability', design: 'colors fonts tokens css palette typography gradient shadow clamp scale shades', audit: 'company siren business france',
   videos: 'download video film movie clip mp4 hls m3u8 dash mpd stream sound audio m4a mp3 subtitles downloader replay telecharger',

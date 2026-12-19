@@ -142,6 +142,14 @@ export const modules = [
     load: () => import('../modules/media/ui.js'),
   },
   {
+    id: 'downloads',
+    name: 'Downloads',
+    description: 'Track, search and verify Web-utils files',
+    icon: 'download',
+    status: 'ready',
+    load: () => import('../modules/downloads/ui.js'),
+  },
+  {
     id: 'videos',
     name: 'Videos',
     description: 'Download the page\'s videos, or just their sound',

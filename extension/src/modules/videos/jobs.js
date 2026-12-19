@@ -1,3 +1,4 @@
+import { saveFile } from '../../core/downloads.js';
 import { reconnect } from './recovery.js';
 // Download execution in the background service worker.
 import { clean } from '../../core/images.js';
@@ -56,21 +57,21 @@ const basename = (file) => file.filename?.split(/[\\/]/).pop();
 const fileName = (title, ext) => (clean(title, 120) || 'video') + '.' + ext;
 const subtitleExt = (url) => /\.(vtt|srt|ass|ssa|ttml|dfxp|smi|sbv)$/i.exec(new URL(url).pathname)?.[1].toLowerCase() || 'vtt';
 
-export function downloadSubtitle(track, title) {
+export function downloadSubtitle(track, title, group) {
   const language = (track.lang || '').replace(/[^\w-]/g, '').slice(0, 30);
   const base = clean(title || 'Subtitles', 120) || 'Subtitles';
-  return chrome.downloads.download({
+  return saveFile({
     url: track.url,
     filename: [base, language, subtitleExt(track.url)].filter(Boolean).join('.'),
     conflictAction: 'uniquify'
-  });
+  }, group);
 }
 
 async function saveSubtitles(job, subtitles) {
   if (!subtitles.length) return;
   const title = job.filename?.replace(/\.[^.]+$/, '') || job.title;
   const results = await Promise.allSettled(subtitles.map(async (track) => {
-    const id = await downloadSubtitle(track, title);
+    const id = await downloadSubtitle(track, title, 'video');
     return basename(await settled(id));
   }));
   job.subtitleFiles = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
@@ -160,7 +161,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     }
     if (missing) j.warn = missing + ' missing segment(s) in the file.';
     signal.throwIfAborted();
-    j.downloadId = recovered != null ? await reconnect(recovered, signal) : await chrome.downloads.download({
+    j.downloadId = recovered != null ? await reconnect(recovered, signal) : await saveFile({
       url: handle?.url || item.url, filename: fileName(j.title, ext), conflictAction: 'uniquify'
     });
     j.pausable = !handle;

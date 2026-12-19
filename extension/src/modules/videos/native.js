@@ -1,3 +1,4 @@
+import { organizeEnabled } from '../../core/downloads.js';
 // Native Messaging bridge to the locally installed yt-dlp engine.
 const HOST = 'com.web_utils.ytdlp';
 
@@ -63,6 +64,7 @@ async function runYtDlp({
   const type = inspect ? 'inspect' : 'download';
   const suffix = inspect ? '' : subtitleLanguages.length ? '-subtitles' : maxHeight ? '-quality' : '';
   const request = { action: type + (useYouTubeSession ? '-youtube' : '') + suffix, url };
+  if (!inspect && await organizeEnabled()) request.organize = true;
   if (onControl) request.controls = true;
   if (container) request.container = container;
   if (maxHeight) request.maxHeight = maxHeight;
@@ -99,6 +101,8 @@ async function runYtDlp({
       } else if (message.type === 'progress') {
         if (supportsPause) onControl?.(message.status === 'finished' ? null : pause);
         onProgress({
+          speed: Math.max(0, Number(message.speed) || 0),
+          expectedSize: Math.max(0, Number(message.total_bytes) || 0),
           total: 100,
           done: Number.isFinite(message.percent) ? message.percent : 0,
           bytes: Number(message.downloaded_bytes) || 0,
