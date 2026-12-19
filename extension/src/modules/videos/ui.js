@@ -11,6 +11,7 @@ import { downloadSubtitle } from './jobs.js';
 import { bgCommand } from '../../core/bg.js';
 import { makeNet } from './net.js';
 import { inspectWithYtDlp } from './native.js';
+import { LIMITS, videoPreferences, preselect, preferredSubtitles } from './preferences.js';
 import { observeVideoResponses } from './network-sources.js';
 import { diagnose, explain, facts, safeUrl, toText } from './lib/diagnose.js';
 
@@ -119,7 +120,7 @@ const quick = (o) => {
   return { ...f, verdict: explain(f) };
 };
 
-const QUALITY_LIMITS = [2160, 1440, 1080, 720, 480, 360, 240];
+
 
 function videoHeading({ poster, title }, info) {
   const empty = () => h('div', { class: 'video-poster empty' }, icon('media', 22));
@@ -164,6 +165,14 @@ export function mount(root, ctx) {
   const queue = h('div', { class: 'stack' });
   const list = h('div');
   const nativeOptions = new Map();
+  const defaults = videoPreferences(ctx, () => {
+    for (const [key, controls] of nativeOptions) {
+      controls.reset();
+      if (key === 'adresse') controls.apply();
+      else nativeOptions.delete(key);
+    }
+    tool.api.analyse();
+  });
   let firstScan = true;
   let refreshTimer;
   let refreshGeneration = 0;
@@ -246,14 +255,26 @@ export function mount(root, ctx) {
   const history = h('details', { class: 'foot video-history' }, historyTitle, past);
   const sources = new Map();
   const fail = (error) => ctx.toast(error.message, 'error');
-  function startJob(options) {
-    // Other qualities and previews are no longer needed.
+  const warnings = h('div', { class: 'stack tight' });
+  queue.before(warnings);
+  async function startJob(options, force = false) {
     const { qualities, poster, children, sounds, subtitles, ...item } = options.item;
-    command('start', { options: { ...options, item } }).then(({ id }) => {
+    try {
+      const { id, duplicate } = await command('start', { options: { ...options, item }, checkDuplicate: true, force });
+      if (duplicate === 'active') return ctx.toast('This video is already in the queue.');
+      if (duplicate === 'done') {
+        const warning = h('div', { class: 'stack tight' }, small('Already in history · ' + trunc(item.title, 80)),
+          h('div', { class: 'row wrap' },
+            btn('Download again', () => { warning.remove(); startJob(options, true); }),
+            btn('Skip', () => warning.remove())));
+        warnings.append(warning);
+        return;
+      }
       sources.set(id, { item, tabId: options.tabId });
       refreshJobs();
-    }, fail);
+    } catch (error) { fail(error); }
   }
+
   const drawJobs = (jobs) => {
     clear(queue);
     clear(past);
@@ -300,7 +321,7 @@ export function mount(root, ctx) {
                 j.size ? weight(j.size) + ' (' + j.size.toLocaleString('en-US') + ' bytes)' : 'Unknown size'
               ].filter(Boolean).join(' · ')
             : j.state === 'stopped'
-              ? 'Stopped.'
+              ? j.restart ? 'Chrome interrupted this transfer. Restarting will download it from the beginning.' : 'Stopped.'
               : j.error;
 
       if (j.state === 'queued') line = 'Queue position ' + j.position;
@@ -323,7 +344,7 @@ export function mount(root, ctx) {
                 command(j.state === 'paused' ? 'resume' : 'pause', { id: j.id }).catch(fail))
               : null,
             ['error', 'stopped'].includes(j.state)
-              ? btn('Retry', () => command('retry', { id: j.id }).catch(fail))
+              ? btn(j.restart ? 'Restart from beginning' : 'Retry', () => command('retry', { id: j.id }).catch(fail))
               : null,
             run
               ? btn(j.state === 'queued' ? 'Cancel' : 'Stop', () => command('stop', { id: j.id }).catch(fail), {
@@ -419,21 +440,22 @@ export function mount(root, ctx) {
   refreshJobs();
 
   // ---------- Page extraction with yt-dlp ----------
-  function nativeControls(key, readSource, input) {
+  function nativeControls(key, readSource, input, auto = false) {
     const existing = nativeOptions.get(key);
     if (existing) {
       existing.readSource = readSource;
+      if (auto) existing.schedule();
       return existing.node;
     }
 
-    let pending = null;
+    let pending = null, timer, scheduled = false;
     const show = h('div', { class: 'stack tight' });
     const status = h('small', { role: 'status', hidden: true });
-    const select = h('select', { onchange: reset },
+    const select = h('select', { onchange: () => { reset(); schedule(); } },
       h('option', { value: '' }, 'Best available'),
-      QUALITY_LIMITS.map((height) => h('option', { value: String(height) }, height + 'p'))
+      LIMITS.map((height) => h('option', { value: String(height) }, height + 'p'))
     );
-    const verify = btn('Check file size', prepare, { kind: 'primary', ic: 'search' });
+    const verify = btn('Check file size', () => prepare(false), { kind: 'primary', ic: 'search' });
     const node = h('div', { class: 'stack tight' },
       h('div', { class: 'row wrap video-download' },
         h('label', { class: 'grow' }, 'Maximum quality', select),
@@ -442,9 +464,27 @@ export function mount(root, ctx) {
       status,
       show
     );
-    const controls = { node, readSource, reset };
+    const originalLabels = [...select.options].map((o) => o.textContent);
+    function apply() {
+      select.value = String(defaults.values.height || '');
+      clearSizes();
+    }
+    function clearSizes() {
+      [...select.options].forEach((o, i) => { o.textContent = originalLabels[i]; });
+    }
+    function schedule() {
+      if (scheduled || !defaults.values.autoSize || input || chrome.extension?.inIncognitoContext) return;
+      scheduled = true;
+      timer = setTimeout(() => {
+        if (node.isConnected) prepare(true);
+      }, 350);
+    }
+    const controls = { node, readSource, reset, apply, schedule };
+    if (input) defaults.ready.then(apply);
+    else apply();
+    if (auto) schedule();
     nativeOptions.set(key, controls);
-    input?.addEventListener('input', reset);
+    input?.addEventListener('input', () => { reset(); clearSizes(); });
     return node;
 
     function setStatus(message) {
@@ -453,6 +493,8 @@ export function mount(root, ctx) {
     }
 
     function reset() {
+      scheduled = false;
+      clearTimeout(timer);
       pending?.abort();
       pending = null;
       verify.disabled = false;
@@ -460,12 +502,13 @@ export function mount(root, ctx) {
       clear(show);
     }
 
-    async function prepare() {
+    async function prepare(automatic = false) {
       const source = controls.readSource();
       const url = httpUrl(source.url);
       if (!url) return ctx.toast('Enter an HTTP or HTTPS address.', 'error');
 
       reset();
+      scheduled = true;
       const controller = new AbortController();
       pending = controller;
       verify.disabled = true;
@@ -475,7 +518,7 @@ export function mount(root, ctx) {
       try {
         const tabId = source.tabId ?? (await getActiveTab().catch(() => null))?.id;
         const result = await inspectWithYtDlp({
-          url, tabId, maxHeight, signal: controller.signal,
+          url, tabId, maxHeight, automatic: automatic === true, signal: controller.signal,
           onProgress: (progress) => {
             if (pending === controller) setStatus(progress.note);
           }
@@ -485,7 +528,12 @@ export function mount(root, ctx) {
         const label = result.videoCount > 1 ? 'Total video size' : 'Video size';
         setStatus(result.size ? label + ' : ' + (result.estimated ? 'about ' : '') + weight(result.size) : label + ' unavailable.');
 
-        const chosen = new Set();
+        clearSizes();
+        for (const opt of select.options) {
+          const info = result.sizes?.find((s) => s.limit === Number(opt.value));
+          if (info?.size) opt.textContent += ' · ≈ ' + weight(info.size);
+        }
+        const chosen = preferredSubtitles(result.subtitles || [], defaults.values, 'language');
         const tracks = (result.subtitles || []).map((track) => ({
           id: track.language,
           label: (langName(track.language) || track.name || track.language) + (track.automatic ? ' (automatic)' : '')
@@ -496,7 +544,7 @@ export function mount(root, ctx) {
             startJob({
               item: {
                 url, kind: 'external', engine: 'yt-dlp', title: source.title || 'Video',
-                maxHeight, subtitleLanguages: [...chosen], useYouTubeSession: result.usedYouTubeSession
+                maxHeight, container: defaults.values.container, subtitleLanguages: [...chosen], useYouTubeSession: result.usedYouTubeSession
               },
               tabId,
               label: maxHeight ? 'yt-dlp · ≤ ' + maxHeight + 'p' : 'yt-dlp'
@@ -505,7 +553,9 @@ export function mount(root, ctx) {
           }, { kind: 'primary', ic: 'download' })
         );
       } catch (error) {
-        if (pending === controller) setStatus(error.message);
+        if (pending === controller) setStatus(automatic === true
+          ? 'Automatic estimate unavailable. Choose “Check file size” to retry.'
+          : error.message);
       } finally {
         if (pending === controller) {
           pending = null;
@@ -516,7 +566,8 @@ export function mount(root, ctx) {
   }
 
   // ---------- Video ----------
-  function videoCard(item, tabId) {
+  function videoCard(item, tabId, batch = null) {
+    const pick = batch && h('input', { type: 'checkbox', onchange: batch.update });
     const box = h('section', { class: 'card video-card' });
 
     const links = (x) => h('details', { class: 'foot' },
@@ -551,13 +602,10 @@ export function mount(root, ctx) {
     });
 
     const ready = inspect(item, net).then((x) => {
-      const state = {
-        q: 0,
-        lang: x.langs && x.langs[0] ? x.langs[0].id : ''
-      };
-      const checked = new Set();
+      const state = preselect(x, defaults.values);
       const tracks = x.soundOnly ? [] : [...new Map((x.subtitles || []).map((track) => [track.url, track])).values()];
 
+      const checked = preferredSubtitles(tracks, defaults.values, 'url');
       const kind = x.kind === 'file'
         ? 'File'
         : 'Stream ' + (x.kind === 'hls' ? 'HLS' : 'DASH');
@@ -608,6 +656,10 @@ export function mount(root, ctx) {
           root.scrollIntoView({ block: 'start' });
         };
 
+        if (batch) {
+          batch.entries.set(pick, { go, size: () => x.kind === 'file' ? x.size : estimate(x, x.qualities?.[state.q], state.lang) });
+          batch.update();
+        }
         const size = h('small', { role: 'status' });
         const updateSize = () => {
           const bytes = x.kind === 'file' ? x.size : estimate(x, x.qualities?.[state.q], state.lang);
@@ -638,6 +690,7 @@ export function mount(root, ctx) {
                       onchange: (e) => {
                         state.q = +e.target.value;
                         updateSize();
+                        batch?.update();
                       }
                     },
                       x.qualities.map((v, i) => {
@@ -661,7 +714,7 @@ export function mount(root, ctx) {
                     h('select', {
                       onchange: (e) => {
                         state.lang = e.target.value;
-                        updateSize();
+                        draw();
                       }
                     },
                       x.langs.map((l) => h('option', {
@@ -686,6 +739,7 @@ export function mount(root, ctx) {
 
         add(box,
           size,
+          pick ? h('label', { class: 'check' }, pick, 'Include in batch') : null,
           tracks.length ? subtitleChoices(tracks.map((track) => ({ id: track.url, label: track.label })), checked) : null,
           h('div', { class: 'row wrap' },
             btn(
@@ -715,7 +769,7 @@ export function mount(root, ctx) {
 
       examine(out, item, tabId, {
         retry: () => {
-          const n = videoCard(item, tabId);
+          const n = videoCard(item, tabId, batch);
           box.replaceWith(n.box);
         }
       });
@@ -723,13 +777,13 @@ export function mount(root, ctx) {
       return null;
     });
 
-    return { box, ready };
+    return { box, ready, pick };
   }
 
   // ---------- Page ----------
   async function scan(tab, quick) {
     const frames = await inFrames(tab.id, quick);
-    network.include(frames);
+    await network.include(frames);
 
     const main = frames.find((f) => f.frameId === 0)?.data;
     const pageUrl = httpUrl(tab.url);
@@ -785,7 +839,7 @@ export function mount(root, ctx) {
       const quick = firstScan;
       firstScan = false;
       const run = api.st.run;
-      const data = await scan(tab, quick);
+      const [data] = await Promise.all([scan(tab, quick), defaults.ready]);
       if (quick && run === api.st.run) refreshIn(tab, api, 450, true);
       return data;
     },
@@ -793,7 +847,7 @@ export function mount(root, ctx) {
     render(body, d) {
       const pageExtractorCard = () => h('section', { class: 'card video-card' },
         videoHeading({ title: d.pageTitle, poster: d.poster }, d.hasVideo ? 'Video on this page' : 'Extract from this page'),
-        nativeControls(d.pageUrl, () => ({ url: d.pageUrl, title: d.pageTitle, tabId: d.tabId }))
+        nativeControls(d.pageUrl, () => ({ url: d.pageUrl, title: d.pageTitle, tabId: d.tabId }), null, d.hasVideo && !d.embeds.length)
       );
 
       const locked = d.players.some((p) => p.locked);
@@ -804,7 +858,7 @@ export function mount(root, ctx) {
           h('div', { class: 'stack' }, d.embeds.map(({ url, title, poster }) =>
             h('div', { class: 'stack' },
               videoHeading({ poster, title: title || new URL(url).hostname }),
-              nativeControls(url, () => ({ url, title, tabId: d.tabId }))
+              nativeControls(url, () => ({ url, title, tabId: d.tabId }), null, d.embeds.length === 1)
             )
           ))
         ));
@@ -831,9 +885,37 @@ export function mount(root, ctx) {
         return;
       }
 
-      const cards = d.items.slice(0, 20).map(
-        (it) => videoCard(it, d.tabId)
-      );
+      const entries = new Map();
+      const summary = small('');
+      const selectAll = h('input', { type: 'checkbox', onchange: () => {
+        for (const pick of entries.keys()) pick.checked = selectAll.checked;
+        update();
+      } });
+      const submit = btn('Download batch', () => {
+        submit.disabled = true;
+        for (const [pick, { go }] of entries) {
+          if (!pick.checked) continue;
+          pick.checked = false;
+          go('video');
+        }
+        update();
+      }, { kind: 'primary', ic: 'download' });
+      const batchBox = h('div', { class: 'stack tight video-batch', hidden: true },
+        h('div', { class: 'row wrap' }, h('label', { class: 'check grow' }, selectAll, 'Select all'), submit), summary);
+      function update() {
+        batchBox.hidden = entries.size < 2;
+        const selected = [...entries].filter(([pick]) => pick.checked);
+        selectAll.checked = entries.size > 0 && selected.length === entries.size;
+        selectAll.indeterminate = selected.length > 0 && !selectAll.checked;
+        submit.disabled = !selected.length;
+        const sizes = selected.map(([, entry]) => entry.size());
+        const bytes = sizes.reduce((n, size) => n + (size || 0), 0);
+        summary.textContent = selected.length + ' / ' + entries.size +
+          (bytes ? ' · ≈ ' + weight(bytes) : '') + (sizes.some((size) => !size) ? ' · some unknown sizes' : '');
+      }
+      const batch = d.items.length > 1 ? { entries, update } : null;
+      const cards = d.items.slice(0, 20).map((it) => videoCard(it, d.tabId, batch));
+      if (batch) add(body, batchBox);
 
       const shown = h('div', { class: 'stack' },
         cards.map((c) => c.box)
@@ -859,9 +941,13 @@ export function mount(root, ctx) {
         );
 
         cards.forEach((c, i) => {
-          if (done[i] && kids.has(done[i].url)) c.box.remove();
+          if (done[i] && kids.has(done[i].url)) {
+            entries.delete(c.pick);
+            c.box.remove();
+          }
         });
 
+        update();
         const dead = cards.filter((c, i) => !done[i]);
 
         if (dead.length && dead.length < cards.length) {
@@ -955,6 +1041,7 @@ export function mount(root, ctx) {
     found
   );
 
+  queue.before(defaults.node);
   add(manual, det);
   root.firstChild.append(manual);
 

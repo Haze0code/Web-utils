@@ -2,7 +2,7 @@
 export const LABELS = { requests: 'Requests (saved, history, variables)', settings: 'Settings', panel: 'Favorites and recent tools', mock: 'Mock rules', watch: 'Monitors', api: 'API', scraper: 'Scraper', traffic: 'Traffic (settings)', network: 'Network', audit: 'Audit', toolbox: 'Toolbox', other: 'Others' };
 const VERSION = 1;
 // Technical keys not to restore (runtime state).
-const SKIP = /^(trafficState|requests:pending|mock:pendingRule|panel:open|studio:pending)$/;
+const SKIP = /^(trafficState|requests:pending|mock:pendingRule|panel:open|studio:pending|videos:pending-files)$/;
 
 export function groupOf(key) {
   if (key === 'trafficState') return 'traffic';

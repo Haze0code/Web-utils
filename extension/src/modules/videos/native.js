@@ -20,7 +20,7 @@ export async function downloadWithYtDlp({ onProgress = () => {}, ...job }) {
   try {
     return await runYtDlp({ ...job, onProgress });
   } catch (error) {
-    if (job.useYouTubeSession || job.signal?.aborted || !isYouTubeUrl(job.url) ||
+    if (job.automatic || job.useYouTubeSession || job.signal?.aborted || !isYouTubeUrl(job.url) ||
         !YOUTUBE_SIGN_IN.test(error.message)) throw error;
     onProgress({ total: 0, done: 0, bytes: 0, note: 'Retrying with the YouTube session from Chrome…' });
     const result = await runYtDlp({ ...job, onProgress, useYouTubeSession: true });
@@ -53,7 +53,7 @@ async function youtubeSession(tabId) {
 }
 
 async function runYtDlp({
-  url, signal, useYouTubeSession = false, tabId, maxHeight, onProgress, onControl, inspect = false, subtitleLanguages = []
+  url, signal, useYouTubeSession = false, tabId, maxHeight, container, onProgress, onControl, inspect = false, subtitleLanguages = []
 }) {
   signal?.throwIfAborted();
   if (useYouTubeSession && !isYouTubeUrl(url)) {
@@ -64,6 +64,7 @@ async function runYtDlp({
   const suffix = inspect ? '' : subtitleLanguages.length ? '-subtitles' : maxHeight ? '-quality' : '';
   const request = { action: type + (useYouTubeSession ? '-youtube' : '') + suffix, url };
   if (onControl) request.controls = true;
+  if (container) request.container = container;
   if (maxHeight) request.maxHeight = maxHeight;
   if (subtitleLanguages.length) request.subtitleLanguages = subtitleLanguages;
   if (useYouTubeSession) request.session = await youtubeSession(tabId);

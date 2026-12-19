@@ -138,13 +138,24 @@ Use **Pause for 1 hour** or exclude an exact hostname. The cold test suppresses 
 - The built-in assembler works with unencrypted recorded streams. Download only content you are authorized to save.
 - A stream is only found once the player has requested it: start playback, then search again.
 
+### Video preferences and batch downloads
+
+- **Video preferences** saves a preferred resolution, HLS and DASH audio language, and separate subtitle languages such as `fr, en`. **Save and apply** updates detected sources.
+- **yt-dlp format** defaults to Automatic. MP4 and MKV require the 0.10 native host and FFmpeg. Remuxing preserves the tracks without re-encoding and requires compatible codecs.
+- **File size** can be checked automatically for a detected video page or a single embedded player when opening Videos. Automatic checks never request YouTube session cookies. The quality menu shows available estimates per resolution limit. Disable the option to check manually. Pasted addresses require a manual check.
+- **Download batch** queues selected files or streams from the first 20 displayed sources. The total counts known sizes and flags missing estimates. Locked and live sources are excluded.
+- **Duplicate checks** compare a digest of the source and selected options with active downloads and local history. Use **Download again** to repeat a completed transfer. Changed URLs can prevent matches.
+- **Recovery** reconnects to direct files already handed to Chrome using the browser download ID. A paused transfer stays paused when Chrome supports it. If Chrome cancelled the transfer, use **Restart from beginning**. Expired URLs and separate subtitles may require reopening the source.
+
+The background detector remembers the last 30 media responses per tab in session memory, reusing only entries from the last 30 minutes for the current document. Navigation and tab closure clear the cache. Recovery records omit source URLs and subtitle links. Private browsing skips background caching, recovery and history. Keep Chrome open for jobs still waiting in the queue, assembled HLS and DASH streams and yt-dlp transfers.
+
 ### Download queue
 
 Open **Download settings** to choose 1–4 simultaneous transfers and 0–3 retries after temporary network failures. Both default to 2. Completion and failure notifications are optional. A retry may start from the beginning. Authentication failures and cancellations do not trigger automatic retries.
 
 **Pause** frees a slot. **Resume** uses the next available slot in queue order. Chrome handles direct files, the stream assembler waits at a segment boundary and an updated yt-dlp host waits at a progress callback. A block already in flight can finish. Pause is unavailable during final assembly. **Cancel** removes a waiting transfer from the queue. **Retry** restarts a stopped or failed job while its source is still available in memory.
 
-The queue and source URLs are held in memory. Restarting Chrome or reloading the extension can interrupt a transfer. **Download history** retains the last 50 completed downloads with their time, file size, available resolution and saved subtitle filenames. Clearing history leaves the files on disk. Private downloads are excluded from persistent history and notifications.
+**Download history** retains the last 50 completed downloads with their time, file size, available resolution and saved subtitle filenames. Clearing history leaves the files on disk. Private downloads are excluded from persistent history and notifications.
 
 ### Diagnosis
 

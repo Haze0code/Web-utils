@@ -166,7 +166,7 @@ def format_size(ydl, track: dict, duration: float | None) -> tuple[int, bool]:
     if approx and approx > 0:
         return int(approx), True
 
-    if track.get("protocol") in ("http", "https") and track.get("url") and not track.get("fragments"):
+    if ydl is not None and track.get("protocol") in ("http", "https") and track.get("url") and not track.get("fragments"):
         from yt_dlp.networking import HEADRequest
         from yt_dlp.networking.exceptions import RequestError
 
@@ -183,6 +183,36 @@ def format_size(ydl, track: dict, duration: float | None) -> tuple[int, bool]:
     if bitrate and duration and bitrate > 0 and duration > 0:
         return round(bitrate * 125 * duration), True
     return 0, False
+
+
+def format_choice(height):
+    limit = f"[height<={height}]" if height else ""
+    return f"bv*{limit}+ba/b{limit}"
+
+
+def quality_sizes(ydl, entries):
+    # Reuse the extractor metadata. Never issue HEAD requests for every resolution.
+    if len(entries) != 1 or entries[0].get("is_live"):
+        return []
+    entry = entries[0]
+    formats = entry.get("formats") or []
+    if not formats:
+        return []
+    result = []
+    for height in (2160, 1440, 1080, 720, 480, 360, 240):
+        try:
+            choices = ydl._select_formats(formats, ydl.build_format_selector(format_choice(height)))
+            if not choices:
+                continue
+            selected = choices[0]
+            tracks = selected.get("requested_formats") or [selected]
+            sizes = [format_size(None, track, entry.get("duration")) for track in tracks]
+            total = sum(size for size, _ in sizes) if all(size for size, _ in sizes) else None
+            result.append({"limit": height, "height": selected.get("height"), "size": total})
+        except (AttributeError, KeyError, ValueError, TypeError, IndexError):
+            # Older yt-dlp versions can still report the selected size.
+            continue
+    return result
 
 
 def inspect_download(ydl, info: dict | None) -> dict:
@@ -220,6 +250,7 @@ def inspect_download(ydl, info: dict | None) -> dict:
 
     return {
         "type": "result", "ok": True,
+        "sizes": quality_sizes(ydl, entries),
         "size": total if known else None,
         "estimated": known and estimated,
         "videoCount": len(entries),
@@ -265,7 +296,7 @@ def video_height(path: Path, selected: dict) -> int | None:
 def download(
     url: str, cookies: list[Cookie] | None = None, max_height: int | None = None,
     *, inspect_only: bool = False, languages: list[str] | None = None,
-    gate: threading.Event | None = None,
+    gate: threading.Event | None = None, container: str | None = None,
 ) -> dict:
     if yt_dlp is None:
         raise RuntimeError(
@@ -301,11 +332,14 @@ def download(
                 "total_bytes": data.get("total_bytes") or 0,
             })
 
-    limit = f"[height<={max_height}]" if max_height else ""
+    if container and not inspect_only and not shutil.which("ffmpeg"):
+        raise ValueError("FFmpeg is required for this format.")
     quality_suffix = f" [max {max_height}p]" if max_height else ""
+    if container:
+        quality_suffix += f" [{container}]"
     options = {
-        "format": f"bv*{limit}+ba/b{limit}",
-        "merge_output_format": "mp4",
+        "format": format_choice(max_height),
+        "merge_output_format": container or "mp4",
         "outtmpl": str(OUTPUT_DIR / f"%(title).180B [%(id)s]{quality_suffix}.%(ext)s"),
         "paths": {"home": str(OUTPUT_DIR)},
         "noplaylist": True,
@@ -319,6 +353,8 @@ def download(
         "logger": QuietLogger(),
     }
 
+    if container:
+        options["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": container}]
     if languages:
         options.update({
             "writesubtitles": True,
@@ -392,7 +428,11 @@ def process(message: dict, gate: threading.Event | None = None) -> None:
             if not isinstance(languages, list) or not languages or not all(map(subtitle_language, languages)):
                 raise ValueError("Invalid subtitle languages.")
         cookies = youtube_cookies(url, message.get("session")) if authenticated else None
-        send(download(url, cookies, max_height, inspect_only=operation == "inspect", languages=languages, gate=gate))
+        container = message.get("container")
+        if container not in (None, "mp4", "mkv"):
+            raise ValueError("Invalid video container.")
+        send(download(url, cookies, max_height, inspect_only=operation == "inspect",
+                      languages=languages, gate=gate, container=container))
     except Exception as exc:
         error = str(exc)
         if max_height and "requested format is not available" in error.lower():

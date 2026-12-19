@@ -1,3 +1,4 @@
+import { setupVideoCache } from './video-cache.js';
 import { setupVideoJobs } from './video-jobs.js';
 import { setupUrlCleanupHistory } from './url-cleaner-history.js';
 import { TrafficCapture } from './traffic/capture.js';
@@ -20,6 +21,7 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => 
 // Listeners must be registered synchronously at load time (Manifest V3 requirement).
 // Each service is started separately: an error in one must not prevent the others from answering.
 const safe = (label, fn) => { try { return fn(); } catch (e) { console.error('Web-utils, ' + label + ':', e); return null; } };
+safe('video cache', () => setupVideoCache(chrome));
 const hub = new DebugHub();
 hub.listen();
 const traffic = new TrafficCapture({ hub });

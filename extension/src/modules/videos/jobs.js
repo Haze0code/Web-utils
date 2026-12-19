@@ -1,3 +1,4 @@
+import { reconnect } from './recovery.js';
 // Download execution in the background service worker.
 import { clean } from '../../core/images.js';
 import { Unsupported } from './lib/demux.js';
@@ -89,7 +90,7 @@ export const extOf = (item) =>
   /\.(mp4|m4v|webm|mov|ogv|mkv|avi|flv|wmv|mpg|mpeg|3gp|ts)$/i.exec(new URL(item.url).pathname)?.[1].toLowerCase() ||
   'mp4';
 
-export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = [] }, signal, emit, media, control) {
+export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = [], recovered, missingSubs }, signal, emit, media, control) {
   let shown = 0;
   const onProgress = (p) => {
     Object.assign(j, p);
@@ -98,7 +99,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
   };
   if (item.engine === 'yt-dlp') {
     const result = await downloadWithYtDlp({
-      url: item.url, tabId, maxHeight: item.maxHeight,
+      url: item.url, tabId, maxHeight: item.maxHeight, container: item.container,
       subtitleLanguages: item.subtitleLanguages, useYouTubeSession: item.useYouTubeSession,
       signal, onProgress, onControl: control.nativeControl
     });
@@ -159,11 +160,12 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     }
     if (missing) j.warn = missing + ' missing segment(s) in the file.';
     signal.throwIfAborted();
-    j.downloadId = await chrome.downloads.download({
+    j.downloadId = recovered != null ? await reconnect(recovered, signal) : await chrome.downloads.download({
       url: handle?.url || item.url, filename: fileName(j.title, ext), conflictAction: 'uniquify'
     });
     j.pausable = !handle;
     j.note = handle ? 'Saving with Chrome…' : 'Downloading with Chrome…';
+    if (!blob) await control.track();
     emit();
     const file = await settled(j.downloadId, signal, handle ? null : (file) => {
       onProgress({
@@ -177,9 +179,10 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     j.state = 'save';
     emit();
     if (!blob && !j.audio) {
-      height = item.measuredHeight || (await media({ url: item.url, measure: true }).catch(() => null))?.height;
+      height = item.measuredHeight || (recovered == null && (await media({ url: item.url, measure: true }).catch(() => null))?.height);
     }
     j.heights = height ? [height] : [];
+    if (missingSubs) j.warn = 'Video recovered. Download subtitles again from the source page.';
     await saveSubtitles(j, subtitles);
   } finally {
     handle?.release();

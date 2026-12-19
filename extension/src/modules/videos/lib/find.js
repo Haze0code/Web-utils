@@ -276,7 +276,7 @@ export async function inspect(item, net, Parser = globalThis.DOMParser) {
       );
     }
 
-    return { ...item, size: h.size, mime: h.type, direct: h.direct };
+    return { ...item, size: h.size || item.observedSize, mime: h.type, direct: h.direct };
   }
 
   const { text: t, url: base } = await net.manifest(item.url);

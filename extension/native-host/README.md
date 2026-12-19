@@ -26,6 +26,17 @@ You can also paste a page, stream, or file address under **I have the video or p
 
 You can close the panel once a download starts. Keep Chrome running and leave the source tab open if the site requires it. Open **Videos → Download history** to see completed downloads. Clearing the history leaves the files on disk.
 
+### Video preferences and batch downloads
+
+- **Video preferences** saves a preferred resolution, HLS and DASH audio language, and separate subtitle languages such as `fr, en`. **Save and apply** updates detected sources.
+- **yt-dlp format** defaults to Automatic. MP4 and MKV require the 0.10 native host and FFmpeg. Remuxing preserves the tracks without re-encoding and requires compatible codecs.
+- **File size** can be checked automatically for a detected video page or a single embedded player when opening Videos. Automatic checks never request YouTube session cookies. The quality menu shows available estimates per resolution limit. Disable the option to check manually. Pasted addresses require a manual check.
+- **Download batch** queues selected files or streams from the first 20 displayed sources. The total counts known sizes and flags missing estimates. Locked and live sources are excluded.
+- **Duplicate checks** compare a digest of the source and selected options with active downloads and local history. Use **Download again** to repeat a completed transfer. Changed URLs can prevent matches.
+- **Recovery** reconnects to direct files already handed to Chrome using the browser download ID. A paused transfer stays paused when Chrome supports it. If Chrome cancelled the transfer, use **Restart from beginning**. Expired URLs and separate subtitles may require reopening the source.
+
+The background detector remembers the last 30 media responses per tab in session memory, reusing only entries from the last 30 minutes for the current document. Navigation and tab closure clear the cache. Recovery records omit source URLs and subtitle links. Private browsing skips background caching, recovery and history. Keep Chrome open for jobs still waiting in the queue, assembled HLS and DASH streams and yt-dlp transfers.
+
 ## Pause and resume
 
 If you installed an earlier host, rerun the installer and reload the extension to enable pause and resume. Older hosts still download files, but will not show the pause control.

@@ -1,3 +1,5 @@
+import { transferKey } from '../modules/videos/transfer-key.js';
+import { recoveryStore, PENDING } from '../modules/videos/recovery.js';
 import { runJob } from '../modules/videos/jobs.js';
 
 const HISTORY = 'videos:history';
@@ -60,9 +62,17 @@ export function setupVideoJobs(watch) {
   const active = new Map();
   const retries = new Map();
   let settings, heartbeat;
-  const ready = chrome.storage.local.get([HISTORY, SETTINGS]).then((values) => {
+  const recovery = recoveryStore(chrome);
+  const ready = chrome.storage.local.get([HISTORY, SETTINGS, PENDING]).then(async (values) => {
     settings = preferences(values[SETTINGS]);
     if (Array.isArray(values[HISTORY])) jobs.push(...values[HISTORY].filter((j) => j?.state === 'done').slice(0, LIMIT));
+    const restored = await recovery.restore(values[PENDING], jobs);
+    for (const { job, options } of restored) {
+      jobs.unshift(job);
+      sources.set(job.id, options);
+      if (job.state === 'queued') queue.push(job);
+    }
+    if (restored.length) schedule();
   });
   const emit = () => chrome.runtime.sendMessage({ type: 'videos:changed' }).catch(() => {});
   let writing = Promise.resolve();
@@ -111,6 +121,10 @@ export function setupVideoJobs(watch) {
     const { signal } = controller;
     let pause, nativePause = null, pausing = false;
     const control = {
+      async track() {
+        try { await recovery.track(job, options); }
+        catch { job.warn = 'Recovery after closing Chrome is unavailable.'; }
+      },
       nativeControl(handler) {
         if (nativePause === handler) return;
         nativePause = handler;
@@ -190,6 +204,7 @@ export function setupVideoJobs(watch) {
         job.error = error.name === 'QuotaExceededError' ? 'Not enough disk space.' : error.message;
       }
     } finally {
+      recovery.forget(job);
       const index = queue.indexOf(job);
       if (index >= 0) queue.splice(index, 1);
       // Cancel any speculative reads left by a failed stream.
@@ -230,7 +245,14 @@ export function setupVideoJobs(watch) {
       if (!/^https?:\/\//i.test(item?.url) || item.locked || item.live) {
         throw new Error('Video source unavailable.');
       }
+      const key = message.checkDuplicate ? await transferKey(options) : null;
+      if (key) {
+        const same = jobs.filter((job) => visible(job) && job.transferKey === key);
+        if (same.some((job) => !['done', 'error', 'stopped'].includes(job.state))) return { duplicate: 'active' };
+        if (!message.force && same.some((job) => job.state === 'done')) return { duplicate: 'done' };
+      }
       const job = {
+        ...(key && { transferKey: key }),
         id: crypto.randomUUID(), title: item.title || 'Video', label: options.label,
         native: item.engine === 'yt-dlp', private: isPrivate, attempt: 0
       };
@@ -241,6 +263,15 @@ export function setupVideoJobs(watch) {
     }
     const job = jobs.find((j) => j.id === message.id && visible(j));
     if (job && message.type === 'videos:stop') {
+      if (['paused', 'queued'].includes(job.state) && !active.has(job.id) && sources.get(job.id)?.recovered != null) {
+        chrome.downloads.cancel(job.downloadId).catch(() => {});
+        recovery.forget(job);
+        const index = queue.indexOf(job);
+        if (index >= 0) queue.splice(index, 1);
+        job.state = 'stopped';
+        schedule();
+        return { ok: true };
+      }
       if (job.state === 'queued') {
         const index = queue.indexOf(job);
         if (index >= 0) queue.splice(index, 1);
@@ -261,6 +292,8 @@ export function setupVideoJobs(watch) {
     if (job?.state === 'run' && message.type === 'videos:pause') await active.get(job.id)?.setPaused(true);
     if (job?.state === 'paused' && message.type === 'videos:resume') enqueue(job);
     if (message.type === 'videos:retry' && ['error', 'stopped'].includes(job?.state)) {
+      if (job.state === 'stopped') delete sources.get(job.id).recovered;
+      delete job.restart;
       job.attempt = 0;
       enqueue(job);
     }
@@ -268,6 +301,7 @@ export function setupVideoJobs(watch) {
       for (const entry of [...jobs]) {
         const selected = message.type === 'videos:clear' ? entry.state === 'done' : entry === job;
         if (visible(entry) && selected && ['done', 'error', 'stopped'].includes(entry.state)) {
+          recovery.forget(entry);
           jobs.splice(jobs.indexOf(entry), 1);
           sources.delete(entry.id);
         }
