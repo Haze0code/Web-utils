@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 // Interface of the Requests module: HTTP call builder, response, history, saved requests, cURL import.
 import { h, clear, icon } from '../../core/dom.js';
 import { download } from '../../core/export.js';
@@ -44,8 +45,8 @@ export function mount(root, ctx) {
   let abort = null;
   let saveTimer = null;
 
-  const urlInput = h('input', { type: 'text', class: 'grow mono', placeholder: 'https://api.example.com/v1/…  or  {{base}}/users', 'aria-label': 'URL', spellcheck: 'false', oninput: (e) => ((st.draft.url = e.target.value), persist(), refreshTabLabels()) });
-  const methodSel = h('select', { 'aria-label': 'Method', class: 'method-sel', onchange: (e) => ((st.draft.method = e.target.value), persist()) }, METHODS.map((m) => h('option', { value: m }, m)));
+  const urlInput = h('input', { type: 'text', class: 'grow mono', placeholder: trUi('https://api.example.com/v1/…  or  {{base}}/users', "https://api.exemple.com/v1/…  ou  {{base}}/users"), 'aria-label': 'URL', spellcheck: 'false', oninput: (e) => ((st.draft.url = e.target.value), persist(), refreshTabLabels()) });
+  const methodSel = h('select', { 'aria-label': trUi('Method', "Méthode"), class: 'method-sel', onchange: (e) => ((st.draft.method = e.target.value), persist()) }, METHODS.map((m) => h('option', { value: m }, m)));
   const sendRow = h('div', { class: 'row' });
   const noticeEl = h('div', { class: 'stack' });
   const tabsEl = h('div', { class: 'seg', role: 'tablist' });
@@ -60,12 +61,12 @@ export function mount(root, ctx) {
   const actions = h(
     'div',
     { class: 'row wrap' },
-    h('button', { class: 'btn', onclick: saveCurrent }, 'Save'),
-    h('button', { class: 'btn', onclick: () => ((st.showImport = !st.showImport), renderImport()) }, 'Import cURL'),
-    h('button', { class: 'btn', onclick: useTabUrl }, 'Page URL'),
-    h('button', { class: 'btn', onclick: newDraft }, 'New'),
+    h('button', { class: 'btn', onclick: saveCurrent }, trUi('Save', "Enregistrer")),
+    h('button', { class: 'btn', onclick: () => ((st.showImport = !st.showImport), renderImport()) }, trUi('Import cURL', "Importer cURL")),
+    h('button', { class: 'btn', onclick: useTabUrl }, trUi('Page URL', "URL de la page")),
+    h('button', { class: 'btn', onclick: newDraft }, trUi('New', "Nouvelle")),
     postmanInput,
-    h('button', { class: 'btn', title: 'Import a Postman collection or environment (JSON)', onclick: () => postmanInput.click() }, 'Import Postman'),
+    h('button', { class: 'btn', title: trUi('Import a Postman collection or environment (JSON)', "Importer une collection ou un environnement Postman (JSON)"), onclick: () => postmanInput.click() }, trUi('Import Postman', "Importer Postman")),
   );
   add(root, h('div', { class: 'requests stack' }, builder, noticeEl, actions, importEl, tabsEl, editorEl, resultEl, listTabsEl, listEl));
 
@@ -97,10 +98,10 @@ export function mount(root, ctx) {
   }
 
   async function saveCurrent() {
-    if (!st.draft.url.trim()) return ctx.toast('Enter a URL before saving.', 'error');
+    if (!st.draft.url.trim()) return ctx.toast(trUi('Enter a URL before saving.', "Renseigne une URL avant d'enregistrer."), 'error');
     if (!st.draft.name) st.draft.name = st.draft.method + ' ' + pathOf(st.draft.url);
     st.draft = await store.saveDraft(st.draft);
-    ctx.toast('Request saved');
+    ctx.toast(trUi('Request saved', "Requête enregistrée"));
     st.list = 'saved';
     await loadLists();
     renderListTabs();
@@ -108,7 +109,7 @@ export function mount(root, ctx) {
 
   async function useTabUrl() {
     const tab = await ctx.getTab();
-    if (!tab || !/^https?:/.test(tab.url || '')) return ctx.toast('The current tab has no http(s) URL.', 'error');
+    if (!tab || !/^https?:/.test(tab.url || '')) return ctx.toast(trUi('The current tab has no http(s) URL.', "L'onglet actuel n'a pas d'URL http(s)."), 'error');
     st.draft.url = tab.url;
     urlInput.value = tab.url;
     persist();
@@ -118,17 +119,17 @@ export function mount(root, ctx) {
   function renderImport() {
     clear(importEl);
     if (!st.showImport) return;
-    const ta = h('textarea', { rows: 5, class: 'mono', placeholder: "curl 'https://api.example.com/v1/items' -H 'Authorization: Bearer …'", 'aria-label': 'cURL command', spellcheck: 'false' });
+    const ta = h('textarea', { rows: 5, class: 'mono', placeholder: trUi("curl 'https://api.example.com/v1/items' -H 'Authorization: Bearer …'", "curl 'https://api.exemple.com/v1/items' -H 'Authorization: Bearer …'"), 'aria-label': trUi('cURL command', "Commande cURL"), spellcheck: 'false' });
     const err = h('p', { class: 'notice error', hidden: true });
     add(
       importEl,
       h(
         'section',
         { class: 'card' },
-        h('div', { class: 'card-head' }, h('h2', null, 'Import a cURL command')),
+        h('div', { class: 'card-head' }, h('h2', null, trUi('Import a cURL command', "Importer une commande cURL"))),
         ta,
         err,
-        h('div', { class: 'row' }, h('button', { class: 'btn primary grow', onclick: doImport }, 'Import'), h('button', { class: 'btn', onclick: () => ((st.showImport = false), renderImport()) }, 'Close')),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary grow', onclick: doImport }, trUi('Import', "Importer")), h('button', { class: 'btn', onclick: () => ((st.showImport = false), renderImport()) }, trUi('Close', "Fermer"))),
       ),
     );
     function doImport() {
@@ -149,8 +150,8 @@ export function mount(root, ctx) {
   const countOn = (l) => l.filter((x) => x.on && x.k.trim()).length;
   const TABS = () => [
     ['params', 'Params', countOn(st.draft.params)],
-    ['headers', 'Headers', countOn(st.draft.headers)],
-    ['body', 'Body', st.draft.bodyType === 'none' ? 0 : 1],
+    ['headers', trUi('Headers', "En-têtes"), countOn(st.draft.headers)],
+    ['body', trUi('Body', "Corps"), st.draft.bodyType === 'none' ? 0 : 1],
     ['auth', 'Auth', st.draft.auth.type === 'none' ? 0 : 1],
     ['tests', 'Tests', String(st.draft.tests || '').split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length],
     ['vars', 'Variables', Object.keys(st.vars).length],
@@ -164,7 +165,7 @@ export function mount(root, ctx) {
   }
   const refreshTabLabels = () => renderTabs();
 
-  function kvEditor(list, { keyPh = 'Name', valPh = 'Value', onChange }) {
+  function kvEditor(list, { keyPh = trUi('Name', "Nom"), valPh = trUi('Value', "Valeur"), onChange }) {
     const box = h('div', { class: 'kvedit' });
     const changed = () => (persist(), onChange && onChange());
     const draw = () => {
@@ -175,14 +176,14 @@ export function mount(root, ctx) {
           h(
             'div',
             { class: 'kvedit-row' },
-            h('input', { type: 'checkbox', checked: row.on, 'aria-label': 'Enable', onchange: (e) => ((row.on = e.target.checked), changed()) }),
+            h('input', { type: 'checkbox', checked: row.on, 'aria-label': trUi('Enable', "Activer"), onchange: (e) => ((row.on = e.target.checked), changed()) }),
             h('input', { type: 'text', class: 'mono', value: row.k, placeholder: keyPh, 'aria-label': keyPh, spellcheck: 'false', oninput: (e) => ((row.k = e.target.value), changed()) }),
             h('input', { type: 'text', class: 'mono', value: row.v, placeholder: valPh, 'aria-label': valPh, spellcheck: 'false', oninput: (e) => ((row.v = e.target.value), changed()) }),
-            h('button', { class: 'icon-btn', title: 'Remove this row', 'aria-label': 'Remove this row', onclick: () => (list.splice(i, 1), draw(), changed()) }, '×'),
+            h('button', { class: 'icon-btn', title: trUi('Remove this row', "Retirer cette ligne"), 'aria-label': trUi('Remove this row', "Retirer cette ligne"), onclick: () => (list.splice(i, 1), draw(), changed()) }, '×'),
           ),
         );
       });
-      add(box, h('button', { class: 'link-btn', onclick: () => (list.push({ on: true, k: '', v: '' }), draw(), box.querySelector('.kvedit-row:last-of-type input[type=text]').focus()) }, '+ Add a row'));
+      add(box, h('button', { class: 'link-btn', onclick: () => (list.push({ on: true, k: '', v: '' }), draw(), box.querySelector('.kvedit-row:last-of-type input[type=text]').focus()) }, trUi('+ Add a row', "+ Ajouter une ligne")));
     };
     draw();
     return box;
@@ -196,9 +197,9 @@ export function mount(root, ctx) {
     clear(editorEl);
     const d = st.draft;
     if (st.tab === 'params') {
-      add(editorEl, h('section', { class: 'card' }, kvEditor(d.params, { keyPh: 'Parameter', onChange: refreshTabLabels }), h('p', { class: 'stats' }, 'Added to the URL when sending, encoded automatically.')));
+      add(editorEl, h('section', { class: 'card' }, kvEditor(d.params, { keyPh: trUi('Parameter', "Paramètre"), onChange: refreshTabLabels }), h('p', { class: 'stats' }, trUi('Added to the URL when sending, encoded automatically.', "Ajoutés à l'URL à l'envoi, encodés automatiquement."))));
     } else if (st.tab === 'headers') {
-      add(editorEl, h('section', { class: 'card' }, kvEditor(d.headers, { keyPh: 'Header', onChange: refreshTabLabels }), h('p', { class: 'stats' }, 'Cookie, Origin, Referer, User-Agent and Sec-* headers are managed by the browser and cannot be changed.')));
+      add(editorEl, h('section', { class: 'card' }, kvEditor(d.headers, { keyPh: trUi('Header', "En-tête"), onChange: refreshTabLabels }), h('p', { class: 'stats' }, trUi('Cookie, Origin, Referer, User-Agent and Sec-* headers are managed by the browser and cannot be changed.', "Cookie, Origin, Referer, User-Agent et les en-têtes Sec-* sont gérés par le navigateur et ne peuvent pas être modifiés."))));
     } else if (st.tab === 'body') {
       const content = h('div', { class: 'stack' });
       const drawBody = () => {
@@ -206,12 +207,12 @@ export function mount(root, ctx) {
         if (d.bodyType === 'json' || d.bodyType === 'text') {
           add(
             content,
-            h('textarea', { rows: 9, class: 'mono', value: d.body, 'aria-label': 'Body', spellcheck: 'false', placeholder: d.bodyType === 'json' ? '{\n  "key": "value"\n}' : 'Plain text', oninput: (e) => ((d.body = e.target.value), persist()) }),
-            d.bodyType === 'json' ? h('button', { class: 'link-btn', onclick: formatJson }, 'Format') : null,
+            h('textarea', { rows: 9, class: 'mono', value: d.body, 'aria-label': trUi('Body', "Corps"), spellcheck: 'false', placeholder: d.bodyType === 'json' ? trUi('{\n  "key": "value"\n}', "{\n  \"clé\": \"valeur\"\n}") : trUi('Plain text', "Texte brut"), oninput: (e) => ((d.body = e.target.value), persist()) }),
+            d.bodyType === 'json' ? h('button', { class: 'link-btn', onclick: formatJson }, trUi('Format', "Mettre en forme")) : null,
           );
-        } else if (d.bodyType === 'form') add(content, kvEditor(d.form, { keyPh: 'Field' }));
-        else add(content, h('p', { class: 'stats' }, 'No body. Used for GET, HEAD and calls without data.'));
-        if (d.method === 'GET' || d.method === 'HEAD') if (d.bodyType !== 'none') add(content, h('p', { class: 'notice' }, 'A ' + d.method + ' request does not send a body.'));
+        } else if (d.bodyType === 'form') add(content, kvEditor(d.form, { keyPh: trUi('Field', "Champ") }));
+        else add(content, h('p', { class: 'stats' }, trUi('No body. Used for GET, HEAD and calls without data.', "Pas de corps. Utilisé pour GET, HEAD et les appels sans données.")));
+        if (d.method === 'GET' || d.method === 'HEAD') if (d.bodyType !== 'none') add(content, h('p', { class: 'notice' }, trUi('A ', "Une requête ") + d.method + trUi(' request does not send a body.', " n'envoie pas de corps.")));
       };
       const formatJson = () => {
         try {
@@ -219,7 +220,7 @@ export function mount(root, ctx) {
           persist();
           drawBody();
         } catch {
-          ctx.toast('Invalid JSON: cannot be formatted.', 'error');
+          ctx.toast(trUi('Invalid JSON: cannot be formatted.', "JSON invalide : impossible de le mettre en forme."), 'error');
         }
       };
       add(editorEl, h('section', { class: 'card' }, h('div', { class: 'seg' }, BODY_TYPES.map(([id, label]) => h('button', { class: 'seg-btn', 'aria-selected': String(d.bodyType === id), onclick: () => ((d.bodyType = id), persist(), renderTabs(), renderEditor()) }, label))), content));
@@ -229,31 +230,31 @@ export function mount(root, ctx) {
       const fields = h('div', { class: 'stack' });
       const drawAuth = () => {
         clear(fields);
-        if (a.type === 'bearer') add(fields, field('Token', pwIn(a, 'token', { placeholder: 'eyJhbGciOi… or {{token}}' })));
-        else if (a.type === 'basic') add(fields, field('Username', textIn(a, 'user')), field('Password', pwIn(a, 'pass')));
-        else if (a.type === 'apikey') add(fields, field('Header name', textIn(a, 'name', { placeholder: 'X-API-Key' })), field('Value', pwIn(a, 'value')));
-        else add(fields, h('p', { class: 'stats' }, 'No authentication added.'));
+        if (a.type === 'bearer') add(fields, field(trUi('Token', "Jeton"), pwIn(a, 'token', { placeholder: trUi('eyJhbGciOi… or {{token}}', "eyJhbGciOi… ou {{token}}") })));
+        else if (a.type === 'basic') add(fields, field(trUi('Username', "Utilisateur"), textIn(a, 'user')), field(trUi('Password', "Mot de passe"), pwIn(a, 'pass')));
+        else if (a.type === 'apikey') add(fields, field(trUi('Header name', "Nom de l'en-tête"), textIn(a, 'name', { placeholder: 'X-API-Key' })), field(trUi('Value', "Valeur"), pwIn(a, 'value')));
+        else add(fields, h('p', { class: 'stats' }, trUi('No authentication added.', "Aucune authentification ajoutée.")));
       };
-      add(editorEl, h('section', { class: 'card' }, h('label', { class: 'field' }, 'Type', h('select', { onchange: (e) => ((a.type = e.target.value), persist(), renderTabs(), drawAuth()) }, AUTH_TYPES.map(([id, l]) => h('option', { value: id, selected: a.type === id }, l)))), fields, h('p', { class: 'stats' }, 'Credentials are kept in plain text in the extension\'s local storage (history and saved requests). Prefer a {{token}} variable for long-lived secrets.')));
+      add(editorEl, h('section', { class: 'card' }, h('label', { class: 'field' }, 'Type', h('select', { onchange: (e) => ((a.type = e.target.value), persist(), renderTabs(), drawAuth()) }, AUTH_TYPES.map(([id, l]) => h('option', { value: id, selected: a.type === id }, l)))), fields, h('p', { class: 'stats' }, trUi('Credentials are kept in plain text in the extension\'s local storage (history and saved requests). Prefer a {{token}} variable for long-lived secrets.', "Les identifiants sont gardés en clair dans le stockage local de l'extension (historique et requêtes enregistrées). Préfère une variable {{jeton}} pour les secrets de longue durée."))));
       drawAuth();
-      add(editorEl, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.credentials, onchange: (e) => ((d.credentials = e.target.checked), persist()) }), 'Send the browser\'s cookies for this site'));
+      add(editorEl, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.credentials, onchange: (e) => ((d.credentials = e.target.checked), persist()) }), trUi('Send the browser\'s cookies for this site', "Envoyer les cookies du navigateur pour ce site")));
     } else if (st.tab === 'tests') {
-      add(editorEl, h('section', { class: 'card' }, h('textarea', { rows: 6, class: 'mono', 'aria-label': 'Tests', spellcheck: 'false', placeholder: 'status == 200\ntime < 800\njson $.data[0].id exists', oninput: (e) => ((d.tests = e.target.value), persist(), renderTabs()) }, d.tests || ''), h('p', { class: 'stats' }, 'One check per line, run on every send. Examples: ' + TESTS_HELP)));
+      add(editorEl, h('section', { class: 'card' }, h('textarea', { rows: 6, class: 'mono', 'aria-label': 'Tests', spellcheck: 'false', placeholder: 'status == 200\ntime < 800\njson $.data[0].id exists', oninput: (e) => ((d.tests = e.target.value), persist(), renderTabs()) }, d.tests || ''), h('p', { class: 'stats' }, trUi('One check per line, run on every send. Examples: ', "Une vérification par ligne, lancée à chaque envoi. Exemples : ") + TESTS_HELP)));
     } else {
       add(editorEl, envBar());
       const rows = Object.entries(st.vars).map(([k, v]) => ({ on: true, k, v }));
-      const box = kvEditor(rows, { keyPh: 'Name', valPh: 'Value', onChange: () => (st.vars = Object.fromEntries(rows.filter((r) => r.on && r.k.trim()).map((r) => [r.k.trim(), r.v])), (st.envs.list[st.envs.active] = st.vars), store.setVars(st.vars), renderTabs()) });
+      const box = kvEditor(rows, { keyPh: trUi('Name', "Nom"), valPh: trUi('Value', "Valeur"), onChange: () => (st.vars = Object.fromEntries(rows.filter((r) => r.on && r.k.trim()).map((r) => [r.k.trim(), r.v])), (st.envs.list[st.envs.active] = st.vars), store.setVars(st.vars), renderTabs()) });
       const used = [...new Set([d.url, d.body, ...d.params.flatMap((p) => [p.k, p.v]), ...d.headers.flatMap((p) => [p.k, p.v]), d.auth.token, d.auth.value].flatMap(varNames))];
       const unset = used.filter((n) => !(n in st.vars));
-      add(editorEl, h('section', { class: 'card' }, box, h('p', { class: 'stats' }, 'Usable everywhere with {{name}}. Dynamic: {{$uuid}}, {{$timestamp}}, {{$isoDate}}.'), unset.length ? h('p', { class: 'notice error' }, icon('alert'), h('span', null, 'Without a value: ' + unset.join(', '))) : null));
+      add(editorEl, h('section', { class: 'card' }, box, h('p', { class: 'stats' }, trUi('Usable everywhere with {{name}}. Dynamic: {{$uuid}}, {{$timestamp}}, {{$isoDate}}.', "Utilisables partout avec {{nom}}. Dynamiques : {{$uuid}}, {{$timestamp}}, {{$isoDate}}.")), unset.length ? h('p', { class: 'notice error' }, icon('alert'), h('span', null, trUi('Without a value: ', "Sans valeur : ") + unset.join(', '))) : null));
     }
   }
 
   // ---------- Sending ----------
   function renderSendRow() {
     clear(sendRow);
-    if (st.sending) add(sendRow, h('button', { class: 'btn danger solid grow', onclick: () => abort && abort.abort() }, icon('stop'), 'Cancel'), h('span', { class: 'stats' }, 'Sending…'));
-    else add(sendRow, h('button', { class: 'btn primary grow', onclick: send }, icon('play'), 'Send'));
+    if (st.sending) add(sendRow, h('button', { class: 'btn danger solid grow', onclick: () => abort && abort.abort() }, icon('stop'), trUi('Cancel', "Annuler")), h('span', { class: 'stats' }, trUi('Sending…', "Envoi en cours…")));
+    else add(sendRow, h('button', { class: 'btn primary grow', onclick: send }, icon('play'), trUi('Send', "Envoyer")));
   }
 
   function renderNotice() {
@@ -265,7 +266,7 @@ export function mount(root, ctx) {
     const built = buildRequest(st.draft, st.vars);
     st.notice = '';
     if (built.error) st.notice = built.error;
-    else if (built.missing.length) st.notice = 'Variables without a value: ' + built.missing.join(', ') + '. Define them in the Variables tab.';
+    else if (built.missing.length) st.notice = trUi('Variables without a value: ', "Variables sans valeur : ") + built.missing.join(', ') + trUi('. Define them in the Variables tab.', ". Définis-les dans l'onglet Variables.");
     if (st.notice) return (renderNotice(), st.tab !== 'vars' && built.missing.length && ((st.tab = 'vars'), renderTabs(), renderEditor()));
     st.built = built;
     st.sending = true;
@@ -295,7 +296,7 @@ export function mount(root, ctx) {
   }
 
   // ---------- Response ----------
-  const copy = (text, label) => navigator.clipboard.writeText(text).then(() => ctx.toast(label + ' copied'), () => ctx.toast('Copy refused by the browser', 'error'));
+  const copy = (text, label) => navigator.clipboard.writeText(text).then(() => ctx.toast(label + trUi(' copied', " copié")), () => ctx.toast(trUi('Copy refused by the browser', "Copie refusée par le navigateur"), 'error'));
 
   function snippetRec() {
     const b = st.built || buildRequest(st.draft, st.vars);
@@ -307,13 +308,13 @@ export function mount(root, ctx) {
     const r = st.result;
     const copies = h('div', { class: 'row wrap' }, ...[['cURL', toCurl], ['fetch', toFetch], ['Python', toPython]].map(([label, fn]) => h('button', { class: 'btn', onclick: () => {
       const b = buildRequest(st.draft, st.vars);
-      if (b.error || b.missing.length) return ctx.toast(b.error || 'Variables without a value: ' + b.missing.join(', '), 'error');
+      if (b.error || b.missing.length) return ctx.toast(b.error || trUi('Variables without a value: ', "Variables sans valeur : ") + b.missing.join(', '), 'error');
       st.built = b;
       const { rec, body } = snippetRec();
       copy(fn(rec, body), label);
     } }, icon('copy', 14), label)));
     if (st.sending) return;
-    if (!r || r.error) return void add(resultEl, h('div', { class: 'card-head' }, h('h2', null, 'Copy request')), copies);
+    if (!r || r.error) return void add(resultEl, h('div', { class: 'card-head' }, h('h2', null, trUi('Copy request', "Copier la requête"))), copies);
     const cls = r.status >= 400 ? 's-5xx' : '';
     add(
       resultEl,
@@ -321,30 +322,30 @@ export function mount(root, ctx) {
         'section',
         { class: 'card' },
         h('div', { class: 'rec-line' }, h('b', { class: 'status ' + cls }, r.status + ' ' + (r.statusText || '')), h('span', { class: 'stats' }, fmtMs(r.ms) + ' · ' + fmtBytes(r.size) + (r.mime ? ' · ' + r.mime : ''))),
-        r.redirected ? h('p', { class: 'stats' }, 'Redirected to ' + r.finalUrl) : null,
+        r.redirected ? h('p', { class: 'stats' }, trUi('Redirected to ', "Redirigée vers ") + r.finalUrl) : null,
         st.built && st.built.warnings.length ? h('p', { class: 'stats' }, st.built.warnings.join(' ')) : null,
-        h('div', { class: 'seg' }, [['body', 'Body'], ['headers', 'Headers (' + r.headers.length + ')']].map(([id, l]) => h('button', { class: 'seg-btn', 'aria-selected': String(st.resTab === id), onclick: () => ((st.resTab = id), renderResult()) }, l))),
+        h('div', { class: 'seg' }, [['body', trUi('Body', "Corps")], ['headers', trUi('Headers (', "En-têtes (") + r.headers.length + ')']].map(([id, l]) => h('button', { class: 'seg-btn', 'aria-selected': String(st.resTab === id), onclick: () => ((st.resTab = id), renderResult()) }, l))),
         st.resTab === 'headers' ? h('div', { class: 'kv' }, r.headers.map(([k, v]) => h('div', { class: 'kv-row' }, h('span', { class: 'k' }, k), h('span', { class: 'v' }, v)))) : bodyView(r),
       ),
       st.tests ? testsCard() : null,
-      st.prev && st.prev.text != null && r.text != null ? h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { try { st.diff = lineDiff(prettyBody(st.prev.text, st.prev.mime).slice(0, 200000), prettyBody(r.text, r.mime).slice(0, 200000)); } catch (e) { return ctx.toast(e.message, 'error'); } renderResult(); } }, 'Compare with the previous response'), h('span', { class: 'stats' }, 'previous: ' + st.prev.status + ' · ' + fmtMs(st.prev.ms))) : null,
+      st.prev && st.prev.text != null && r.text != null ? h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { try { st.diff = lineDiff(prettyBody(st.prev.text, st.prev.mime).slice(0, 200000), prettyBody(r.text, r.mime).slice(0, 200000)); } catch (e) { return ctx.toast(e.message, 'error'); } renderResult(); } }, trUi('Compare with the previous response', "Comparer avec la réponse précédente")), h('span', { class: 'stats' }, trUi('previous: ', "précédente : ") + st.prev.status + ' · ' + fmtMs(st.prev.ms))) : null,
       st.diff ? diffCard() : null,
-      h('div', { class: 'card-head' }, h('h2', null, 'Copy request')),
+      h('div', { class: 'card-head' }, h('h2', null, trUi('Copy request', "Copier la requête"))),
       copies,
     );
   }
 
   function testsCard() {
     const ok = st.tests.filter((x) => x.pass).length;
-    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Tests'), h('span', { class: 'stats' + (ok < st.tests.length ? ' danger-text' : '') }, ok + ' / ' + st.tests.length + ' passed')),
-      h('ul', { class: 'plain' }, st.tests.map((x) => h('li', { class: x.pass ? '' : 'danger-text' }, (x.pass ? '✓ ' : '✗ ') , h('span', { class: 'mono' }, x.line), x.error ? ' · ' + x.error : !x.pass ? ' · got: ' + String(x.actual).slice(0, 120) + (String(x.actual).length > 120 ? '…' : '') : ''))));
+    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Tests'), h('span', { class: 'stats' + (ok < st.tests.length ? ' danger-text' : '') }, ok + ' / ' + st.tests.length + trUi(' passed', " réussis"))),
+      h('ul', { class: 'plain' }, st.tests.map((x) => h('li', { class: x.pass ? '' : 'danger-text' }, (x.pass ? '✓ ' : '✗ ') , h('span', { class: 'mono' }, x.line), x.error ? ' · ' + x.error : !x.pass ? trUi(' · got: ', " · obtenu : ") + String(x.actual).slice(0, 120) + (String(x.actual).length > 120 ? '…' : '') : ''))));
   }
 
   function diffCard() {
     const ops = st.diff.ops.filter((o) => o.type !== 'same');
-    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Differences with the previous response'), h('span', { class: 'stats' }, '+' + st.diff.added + ' / −' + st.diff.removed)),
-      ops.length ? h('div', { class: 'diff' }, ops.slice(0, 300).map((o) => h('div', { class: 'diff-line ' + o.type }, h('span', { class: 'diff-mark' }, o.type === 'add' ? '+' : '−'), h('span', { class: 'diff-text' }, o.text)))) : h('p', { class: 'stats' }, 'Identical bodies.'),
-      h('button', { class: 'link-btn', onclick: () => ((st.diff = null), renderResult()) }, 'Close'));
+    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, trUi('Differences with the previous response', "Différences avec la réponse précédente")), h('span', { class: 'stats' }, '+' + st.diff.added + ' / −' + st.diff.removed)),
+      ops.length ? h('div', { class: 'diff' }, ops.slice(0, 300).map((o) => h('div', { class: 'diff-line ' + o.type }, h('span', { class: 'diff-mark' }, o.type === 'add' ? '+' : '−'), h('span', { class: 'diff-text' }, o.text)))) : h('p', { class: 'stats' }, trUi('Identical bodies.', "Corps identiques.")),
+      h('button', { class: 'link-btn', onclick: () => ((st.diff = null), renderResult()) }, trUi('Close', "Fermer")));
   }
 
   // ---------- Environments ----------
@@ -353,11 +354,11 @@ export function mount(root, ctx) {
     if (!e) return null;
     const names = Object.keys(e.list);
     const switchTo = async (name) => { e.active = name; await store.saveEnvs(e); st.vars = { ...e.list[name] }; renderTabs(); renderEditor(); };
-    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Environment')),
-      h('div', { class: 'row' }, h('select', { class: 'grow', 'aria-label': 'Active environment', onchange: (ev) => switchTo(ev.target.value) }, names.map((n) => h('option', { value: n, selected: n === e.active }, n))),
-        h('button', { class: 'btn', onclick: async () => { const n = prompt('Name of the new environment (e.g. Production, Staging):'); if (!n || e.list[n]) return; e.list[n] = { ...st.vars }; await switchTo(n); ctx.toast('Environment created (copy of the current variables)'); } }, 'New'),
-        names.length > 1 ? h('button', { class: 'btn danger', onclick: async () => { delete e.list[e.active]; await switchTo(Object.keys(e.list)[0]); } }, 'Delete') : null),
-      h('p', { class: 'stats' }, 'The same requests with {{base}}, {{token}}… point to the chosen environment.'));
+    return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, trUi('Environment', "Environnement"))),
+      h('div', { class: 'row' }, h('select', { class: 'grow', 'aria-label': trUi('Active environment', "Environnement actif"), onchange: (ev) => switchTo(ev.target.value) }, names.map((n) => h('option', { value: n, selected: n === e.active }, n))),
+        h('button', { class: 'btn', onclick: async () => { const n = prompt(trUi('Name of the new environment (e.g. Production, Staging):', "Nom du nouvel environnement (ex. Production, Recette) :")); if (!n || e.list[n]) return; e.list[n] = { ...st.vars }; await switchTo(n); ctx.toast(trUi('Environment created (copy of the current variables)', "Environnement créé (copie des variables actuelles)")); } }, trUi('New', "Nouveau")),
+        names.length > 1 ? h('button', { class: 'btn danger', onclick: async () => { delete e.list[e.active]; await switchTo(Object.keys(e.list)[0]); } }, trUi('Delete', "Supprimer")) : null),
+      h('p', { class: 'stats' }, trUi('The same requests with {{base}}, {{token}}… point to the chosen environment.', "Les mêmes requêtes avec {{base}}, {{token}}… pointent vers l'environnement choisi.")));
   }
 
   // ---------- Postman ----------
@@ -372,37 +373,37 @@ export function mount(root, ctx) {
         st.envs.active = env.name;
         await store.saveEnvs(st.envs);
         st.vars = { ...env.vars };
-        ctx.toast('Environment " ' + env.name + ' " imported (' + Object.keys(env.vars).length + ' variables)');
+        ctx.toast(trUi('Environment " ', "Environnement « ") + env.name + trUi(' " imported (', " » importé (") + Object.keys(env.vars).length + ' variables)');
         return renderAll();
       }
       const c = importPostman(json);
       await store.addSavedMany(c.drafts);
       if (Object.keys(c.vars).length) { st.envs.list[c.name] = { ...(st.envs.list[c.name] || {}), ...c.vars }; await store.saveEnvs(st.envs); }
-      ctx.toast(c.drafts.length + ' request(s) imported from " ' + c.name + '"' + (Object.keys(c.vars).length ? ', variables in the environment of the same name' : ''));
+      ctx.toast(c.drafts.length + trUi(' request(s) imported from " ', " requête(s) importée(s) depuis « ") + c.name + trUi('"', " »") + (Object.keys(c.vars).length ? trUi(', variables in the environment of the same name', ", variables dans l'environnement du même nom") : ''));
       st.list = 'saved';
       await loadLists();
     } catch (e) {
-      ctx.toast('Import failed: ' + e.message, 'error');
+      ctx.toast(trUi('Import failed: ', "Import impossible : ") + e.message, 'error');
     }
   }
 
   function bodyView(r) {
-    if (r.text === null) return h('p', { class: 'stats' }, 'Binary content (' + (r.mime || 'unknown type') + ', ' + fmtBytes(r.size) + '): not shown.');
-    if (!r.text) return h('p', { class: 'stats' }, 'Empty response.');
+    if (r.text === null) return h('p', { class: 'stats' }, trUi('Binary content (', "Contenu binaire (") + (r.mime || trUi('unknown type', "type inconnu")) + ', ' + fmtBytes(r.size) + trUi('): not shown.', ") : non affiché."));
+    if (!r.text) return h('p', { class: 'stats' }, trUi('Empty response.', "Réponse vide."));
     const text = prettyBody(r.text, r.mime);
     return h(
       'div',
       { class: 'stack' },
-      h('div', { class: 'row' }, h('span', { class: 'stats grow' }, r.truncated ? 'Truncated to 5 MB' : ''), h('button', { class: 'link-btn', onclick: () => copy(text, 'Body') }, 'Copy'), h('button', { class: 'link-btn', onclick: () => download('response.' + (/json/.test(r.mime) ? 'json' : 'txt'), text, r.mime || 'text/plain') }, 'Download')),
+      h('div', { class: 'row' }, h('span', { class: 'stats grow' }, r.truncated ? trUi('Truncated to 5 MB', "Tronqué à 5 Mo") : ''), h('button', { class: 'link-btn', onclick: () => copy(text, trUi('Body', "Corps")) }, trUi('Copy', "Copier")), h('button', { class: 'link-btn', onclick: () => download(trUi('response.', "reponse.") + (/json/.test(r.mime) ? 'json' : 'txt'), text, r.mime || 'text/plain') }, trUi('Download', "Télécharger"))),
       h('pre', { class: 'code' }, text.length > DISPLAY_MAX ? text.slice(0, DISPLAY_MAX) : text),
-      text.length > DISPLAY_MAX ? h('p', { class: 'stats' }, 'Display limited to ' + DISPLAY_MAX / 1000 + ' ,000 characters; "Copy" and "Download" take everything.') : null,
+      text.length > DISPLAY_MAX ? h('p', { class: 'stats' }, trUi('Display limited to ', "Affichage limité à ") + DISPLAY_MAX / 1000 + trUi(' ,000 characters; "Copy" and "Download" take everything.', " 000 caractères ; « Copier » et « Télécharger » prennent tout.")) : null,
     );
   }
 
   // ---------- History and saved requests ----------
   function renderListTabs() {
     clear(listTabsEl);
-    for (const [id, l, n] of [['history', 'History', st.history.length], ['saved', 'Saved', st.saved.length]]) {
+    for (const [id, l, n] of [['history', trUi('History', "Historique"), st.history.length], ['saved', trUi('Saved', "Enregistrées"), st.saved.length]]) {
       add(listTabsEl, h('button', { class: 'seg-btn', role: 'tab', 'aria-selected': String(st.list === id), onclick: () => ((st.list = id), renderListTabs(), renderList()) }, l, n ? h('span', { class: 'count' }, String(n)) : null));
     }
   }
@@ -411,7 +412,7 @@ export function mount(root, ctx) {
     renderListTabs();
     clear(listEl);
     const items = st.list === 'history' ? st.history : st.saved;
-    if (!items.length) return void add(listEl, h('p', { class: 'notice' }, st.list === 'history' ? 'Nothing sent yet.' : 'No saved requests. "Save" keeps the current request.'));
+    if (!items.length) return void add(listEl, h('p', { class: 'notice' }, st.list === 'history' ? trUi('Nothing sent yet.', "Aucun envoi pour l'instant.") : trUi('No saved requests. "Save" keeps the current request.', "Aucune requête enregistrée. « Enregistrer » garde la requête actuelle.")));
     add(
       listEl,
       h(
@@ -423,19 +424,19 @@ export function mount(root, ctx) {
           return h(
             'div',
             { class: 'req-line' },
-            h('button', { class: 'req', onclick: () => setDraft(JSON.parse(JSON.stringify(d))) }, h('span', { class: 'req-top' }, h('b', { class: 'method' }, d.method), it.status != null ? h('span', { class: 'status ' + sc }, String(it.status)) : it.error ? h('span', { class: 'status s-err' }, 'failed') : null, h('span', { class: 'path', title: d.url }, st.list === 'saved' && d.name ? d.name : d.url)), h('span', { class: 'req-sub' }, st.list === 'history' ? [h('span', null, new Date(it.at).toLocaleString()), it.ms != null ? h('span', null, fmtMs(it.ms)) : null] : h('span', null, d.url))),
-            st.list === 'saved' ? h('button', { class: 'icon-btn', title: 'Delete this request', 'aria-label': 'Delete this request', onclick: async () => (await store.deleteSaved(it.id), loadLists()) }, icon('trash', 14)) : null,
+            h('button', { class: 'req', onclick: () => setDraft(JSON.parse(JSON.stringify(d))) }, h('span', { class: 'req-top' }, h('b', { class: 'method' }, d.method), it.status != null ? h('span', { class: 'status ' + sc }, String(it.status)) : it.error ? h('span', { class: 'status s-err' }, trUi('failed', "échec")) : null, h('span', { class: 'path', title: d.url }, st.list === 'saved' && d.name ? d.name : d.url)), h('span', { class: 'req-sub' }, st.list === 'history' ? [h('span', null, new Date(it.at).toLocaleString()), it.ms != null ? h('span', null, fmtMs(it.ms)) : null] : h('span', null, d.url))),
+            st.list === 'saved' ? h('button', { class: 'icon-btn', title: trUi('Delete this request', "Supprimer cette requête"), 'aria-label': trUi('Delete this request', "Supprimer cette requête"), onclick: async () => (await store.deleteSaved(it.id), loadLists()) }, icon('trash', 14)) : null,
           );
         }),
       ),
-      st.list === 'saved' ? h('button', { class: 'btn', onclick: () => download('web-utils_collection.postman_collection.json', JSON.stringify(exportPostman(st.saved), null, 2), 'application/json') }, icon('download'), 'Export as a Postman collection') : null,
+      st.list === 'saved' ? h('button', { class: 'btn', onclick: () => download('web-utils_collection.postman_collection.json', JSON.stringify(exportPostman(st.saved), null, 2), 'application/json') }, icon('download'), trUi('Export as a Postman collection', "Exporter en collection Postman")) : null,
       st.list === 'history'
         ? h('button', { class: 'btn danger' + (st.confirmClear ? ' solid' : ''), onclick: async () => {
             if (!st.confirmClear) return ((st.confirmClear = true), renderList(), setTimeout(() => ((st.confirmClear = false), renderList()), 3500));
             st.confirmClear = false;
             await store.clearHistory();
             loadLists();
-          } }, icon('trash'), st.confirmClear ? 'Confirm deletion' : 'Clear history')
+          } }, icon('trash'), st.confirmClear ? trUi('Confirm deletion', "Confirmer l'effacement") : trUi('Clear history', "Effacer l'historique"))
         : null,
     );
   }

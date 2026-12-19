@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 // GDPR module: consent, cookie banner, trackers and cookies, with a "cold test" (no cookies).
 import { h } from '../../core/dom.js';
 import { hostOf, waitForLoad } from '../../core/page.js';
@@ -21,7 +22,7 @@ export function mount(root, ctx) {
   const ui = { cold: false, confirm: false };
   const tool = pageTool(root, ctx, {
     cls: 'gdpr',
-    label: 'Analyze consent',
+    label: trUi('Analyze consent', "Analyser le consentement"),
     collect: async (tab) => {
       const p = await runInPage(tab.id, collectConsent, [], 'MAIN');
       const cookies = await siteCookies(tab.url);
@@ -32,17 +33,17 @@ export function mount(root, ctx) {
     },
     render(body, d) {
       ui.cold = false;
-      add(body, statsRow(stat(d.score + '/100', 'score'), stat(d.trackers.length, 'trackers'), stat(d.trackCookies.length, 'tracking cookies'), stat(d.p.cmps.length ? 'yes' : 'no', 'manager')));
-      if (d.cold) add(body, notice('Cold test result: the page was reloaded without the site\'s cookies, before any click on the banner.'));
-      add(body, card('Findings', d.findings.length, findings(d.findings, { ctx, empty: 'Nothing to report on what can be seen automatically.' })));
-      add(body, card('Consent', null, kv([['Manager', d.p.cmps.join(', ') || 'None recognized'], ['Visible banner', d.p.banner ? 'Yes' : 'No'], ['Accept button', d.p.accept.join(', ')], ['Reject button', d.p.reject.join(', ')], ['Customize', d.p.settings.join(', ')], ['Privacy policy', d.p.privacy ? 'Link present' : 'Missing'], ['Legal notice', d.p.legal ? 'Link present' : 'Missing']])));
-      if (d.trackers.length) add(body, card('Loaded trackers', d.trackers.length, kv(d.trackers.map((t) => [t.name, t.host + ' · ' + ({ ads: 'advertising', analytics: 'analytics', session: 'session recording', tag: 'tag manager' })[t.kind]]))));
-      add(body, card('Cold test', null, h('p', null, 'Clears this site\'s cookies, reloads the page and analyzes right away, before you click the banner: this is what a new visitor sees.'),
-        btn(ui.confirm ? 'Confirm: clear and reload' : 'Run the cold test', coldTest, { kind: ui.confirm ? 'danger solid' : 'danger' }), small('You will be logged out of this site. Cookies from other (third-party) sites are not cleared.')));
-      add(body, h('div', { class: 'row' }, btn('Export (JSON)', () => downloadJson(fileStem(d.host, 'gdpr'), { url: d.p.url, cold_test: d.cold, findings: d.findings, consent: d.p, trackers: d.trackers, cookies: d.cookies.map((c) => ({ name: c.name, domain: c.domain, category: c.category })) }), { ic: 'download' })));
-      add(body, small('Automatic, indicative analysis: it does not replace a legal audit.'));
+      add(body, statsRow(stat(d.score + '/100', 'score'), stat(d.trackers.length, trUi('trackers', "traceurs")), stat(d.trackCookies.length, trUi('tracking cookies', "cookies de suivi")), stat(d.p.cmps.length ? trUi('yes', "oui") : trUi('no', "non"), trUi('manager', "gestionnaire"))));
+      if (d.cold) add(body, notice(trUi('Cold test result: the page was reloaded without the site\'s cookies, before any click on the banner.', "Résultat du test à froid : la page a été rechargée sans cookie du site, avant tout clic sur la bannière.")));
+      add(body, card(trUi('Findings', "Constats"), d.findings.length, findings(d.findings, { ctx, empty: trUi('Nothing to report on what can be seen automatically.', "Rien à signaler sur ce qui est visible automatiquement.") })));
+      add(body, card(trUi('Consent', "Consentement"), null, kv([[trUi('Manager', "Gestionnaire"), d.p.cmps.join(', ') || trUi('None recognized', "Aucun reconnu")], [trUi('Visible banner', "Bannière visible"), d.p.banner ? trUi('Yes', "Oui") : trUi('No', "Non")], [trUi('Accept button', "Bouton accepter"), d.p.accept.join(', ')], [trUi('Reject button', "Bouton refuser"), d.p.reject.join(', ')], [trUi('Customize', "Personnaliser"), d.p.settings.join(', ')], [trUi('Privacy policy', "Politique de confidentialité"), d.p.privacy ? trUi('Link present', "Lien présent") : trUi('Missing', "Absent")], [trUi('Legal notice', "Mentions légales"), d.p.legal ? trUi('Link present', "Lien présent") : trUi('Missing', "Absent")]])));
+      if (d.trackers.length) add(body, card(trUi('Loaded trackers', "Traceurs chargés"), d.trackers.length, kv(d.trackers.map((t) => [t.name, t.host + ' · ' + ({ ads: trUi('advertising', "publicité"), analytics: trUi('analytics', "mesure"), session: trUi('session recording', "enregistrement de session"), tag: trUi('tag manager', "gestionnaire de balises") })[t.kind]]))));
+      add(body, card(trUi('Cold test', "Test à froid"), null, h('p', null, trUi('Clears this site\'s cookies, reloads the page and analyzes right away, before you click the banner: this is what a new visitor sees.', "Efface les cookies de ce site, recharge la page et analyse tout de suite, avant que tu cliques sur la bannière : c'est ce que voit un nouveau visiteur.")),
+        btn(ui.confirm ? trUi('Confirm: clear and reload', "Confirmer : effacer et recharger") : trUi('Run the cold test', "Lancer le test à froid"), coldTest, { kind: ui.confirm ? 'danger solid' : 'danger' }), small(trUi('You will be logged out of this site. Cookies from other (third-party) sites are not cleared.', "Tu seras déconnecté de ce site. Les cookies d'autres sites (tiers) ne sont pas effacés."))));
+      add(body, h('div', { class: 'row' }, btn(trUi('Export (JSON)', "Exporter (JSON)"), () => downloadJson(fileStem(d.host, 'gdpr'), { url: d.p.url, cold_test: d.cold, findings: d.findings, consent: d.p, trackers: d.trackers, cookies: d.cookies.map((c) => ({ name: c.name, domain: c.domain, category: c.category })) }), { ic: 'download' })));
+      add(body, small(trUi('Automatic, indicative analysis: it does not replace a legal audit.', "Analyse automatique et indicative : elle ne remplace pas un audit juridique.")));
     },
-    foot: 'Reads the page, its resources and the site\'s cookies. Nothing is sent outside.',
+    foot: trUi('Reads the page, its resources and the site\'s cookies. Nothing is sent outside.', "Lit la page, ses ressources et les cookies du site. Rien n'est envoyé à l'extérieur."),
   });
 
   async function coldTest() {

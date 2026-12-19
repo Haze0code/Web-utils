@@ -1,11 +1,11 @@
 {
   "name": "web-utils",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Chrome extension: 42 web tools in a side panel (scraping, API, security, SEO, performance, images, videos).",
   "type": "module",
   "scripts": {
-    "test": "node tests/run.mjs && node tests/scraper-more.mjs && node tests/traffic.mjs && node tests/requests.mjs && node tests/tech.mjs && node tests/network.mjs && node tests/audit.mjs && node tests/toolbox.mjs && node tests/api.mjs && node tests/tools.mjs && node tests/tools2.mjs && node tests/tools3.mjs && node tests/tools4.mjs && node tests/tree.mjs && node tests/videos.mjs && node tests/diagnose.mjs && node --test tests/cleaner-downloads.test.mjs tests/minimum-consent.test.mjs tests/videos-010.test.mjs tests/downloads.test.mjs"
+    "test": "node tests/run.mjs && node tests/scraper-more.mjs && node tests/traffic.mjs && node tests/requests.mjs && node tests/tech.mjs && node tests/network.mjs && node tests/audit.mjs && node tests/toolbox.mjs && node tests/api.mjs && node tests/tools.mjs && node tests/tools2.mjs && node tests/tools3.mjs && node tests/tools4.mjs && node tests/tree.mjs && node tests/videos.mjs && node tests/diagnose.mjs && node --test tests/dashboard-ui.test.mjs tests/dashboard.test.mjs tests/cleaner-downloads.test.mjs tests/minimum-consent.test.mjs tests/videos-010.test.mjs tests/downloads.test.mjs"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",

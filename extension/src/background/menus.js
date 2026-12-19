@@ -1,24 +1,33 @@
+import { panelLanguage } from '../core/language.js';
 // Context menu (right click): copy the selector, capture the element, scrape the table, analyze a link.
 import { captureShot } from './shots.js';
 import { ctxInfo } from '../modules/scraper/lib/ctx.js';
 
 const ITEMS = [
-  ['wu-selector', 'Copy CSS selector', ['all']],
-  ['wu-capture', 'Capture this element', ['all']],
-  ['wu-table', 'Scrape this table or list', ['all']],
-  ['wu-clean-link', 'Copy cleaned link', ['link']],
-  ['wu-link', 'Open this link in Requests', ['link']],
-  ['wu-image', 'Edit this image', ['image']],
-  ['wu-panel', 'Open Web-utils', ['page', 'selection', 'image', 'link']],
+  ['wu-selector', 'Copy CSS selector', 'Copier le sélecteur CSS', ['all']],
+  ['wu-capture', 'Capture this element', 'Capturer cet élément', ['all']],
+  ['wu-table', 'Scrape this table or list', 'Scraper ce tableau ou cette liste', ['all']],
+  ['wu-clean-link', 'Copy cleaned link', 'Copier le lien nettoyé', ['link']],
+  ['wu-link', 'Open this link in Requests', 'Ouvrir ce lien dans Requêtes', ['link']],
+  ['wu-image', 'Edit this image', 'Retoucher cette image', ['image']],
+  ['wu-panel', 'Open Web-utils', 'Ouvrir Web-utils', ['page', 'selection', 'image', 'link']],
 ];
 
 export function setupMenus(api = globalThis.chrome, hub) {
   const c = api;
   if (!c.contextMenus) return;
-  c.runtime.onInstalled.addListener(() => {
+  c.storage.onChanged.addListener(async (changes, area) => {
+    if (area !== 'local' || !changes['panel:language']) return;
+    const lang = await panelLanguage(c);
+    for (const [id, en, fr] of ITEMS) {
+      c.contextMenus.update(id, { title: lang === 'fr' ? fr : en }).catch(() => {});
+    }
+  });
+  c.runtime.onInstalled.addListener(async () => {
+    const lang = await panelLanguage(c);
     c.contextMenus.removeAll(() => {
       c.contextMenus.create({ id: 'wu-root', title: 'Web-utils', contexts: ['all'] });
-      for (const [id, title, contexts] of ITEMS) c.contextMenus.create({ id, parentId: 'wu-root', title, contexts,
+      for (const [id, en, fr, contexts] of ITEMS) c.contextMenus.create({ id, parentId: 'wu-root', title: lang === 'fr' ? fr : en, contexts,
         ...(id === 'wu-clean-link' ? { targetUrlPatterns: ['http://*/*', 'https://*/*'] } : {}) });
     });
   });

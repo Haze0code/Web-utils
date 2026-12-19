@@ -1,7 +1,8 @@
+import { trUi } from './locale.js';
 // Score history per site (SEO, Security, Performance, Accessibility, GDPR), kept locally.
 export const HISTORY_KEY = 'history:scores';
 const MAX_PER_SITE = 200;
-export const KINDS = { seo: 'SEO', security: 'Security', perf: 'Performance', a11y: 'Accessibility', gdpr: 'GDPR' };
+export const KINDS = { seo: 'SEO', security: trUi('Security', "Sécurité"), perf: 'Performance', a11y: trUi('Accessibility', "Accessibilité"), gdpr: trUi('GDPR', "RGPD") };
 
 export function addEntry(all, host, entry, max = MAX_PER_SITE) {
   const list = (all[host] || []).concat(entry);

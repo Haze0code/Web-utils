@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 // Image studio, "Favicons" and "Share image" views: prefilled with the open page.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab, isInjectable } from '../../core/page.js';
@@ -23,7 +24,7 @@ export function pageIdentity() {
 }
 async function identity() {
   const t = await getActiveTab();
-  if (!t || !isInjectable(t.url)) throw new Error('Open an ordinary web page.');
+  if (!t || !isInjectable(t.url)) throw new Error(trUi('Open an ordinary web page.', "Ouvre une page web ordinaire."));
   return { ...(await runInPage(t.id, pageIdentity)), tabId: t.id };
 }
 
@@ -69,7 +70,7 @@ export function faviconView({ st, ctx, body, guard, dropZone, show, zipUp, bytes
   const prev = h('div', { class: 'icons-preview' });
   const redraw = debounce(guard(async () => {
     const parts = [];
-    for (const [label, size, o, cls] of [['Tab', 16, {}, ''], ['32 px', 32, {}, ''], ['iPhone', 180, { opaque: true }, 'ic-big ic-ios'], ['Android', 512, { maskable: true }, 'ic-big ic-round']]) {
+    for (const [label, size, o, cls] of [[trUi('Tab', "Onglet"), 16, {}, ''], ['32 px', 32, {}, ''], ['iPhone', 180, { opaque: true }, 'ic-big ic-ios'], ['Android', 512, { maskable: true }, 'ic-big ic-round']]) {
       const c = await iconCanvas(f, size, o);
       c.className = cls;
       parts.push(h('figure', null, c, h('figcaption', null, label)));
@@ -79,31 +80,31 @@ export function faviconView({ st, ctx, body, guard, dropZone, show, zipUp, bytes
   }), 60);
   const set = (k) => (v) => { f[k] = v; redraw(); };
   const solid = !f.src || f.fill;
-  add(body, dropZone(f.src ? 'Change logo' : 'Choose a logo', 'image/*', false),
+  add(body, dropZone(f.src ? trUi('Change logo', "Changer de logo") : trUi('Choose a logo', "Choisir un logo"), 'image/*', false),
     h('div', { class: 'row wrap' },
-      btn('Use the page\'s icon', guard(async () => { const p = await identity(); f.src = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); f.name ||= p.site; show('favicon'); }), { ic: 'refresh' }),
-      f.src ? btn('Use letters', () => { f.src = null; show('favicon'); }) : null),
+      btn(trUi('Use the page\'s icon', "Reprendre l'icône de la page"), guard(async () => { const p = await identity(); f.src = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); f.name ||= p.site; show('favicon'); }), { ic: 'refresh' }),
+      f.src ? btn(trUi('Use letters', "Utiliser des lettres"), () => { f.src = null; show('favicon'); }) : null),
     h('section', { class: 'card' }, prev,
-      f.src ? check('Add a background color', f.fill, (v) => { f.fill = v; show('favicon'); }) : null,
+      f.src ? check(trUi('Add a background color', "Ajouter un fond de couleur"), f.fill, (v) => { f.fill = v; show('favicon'); }) : null,
       h('div', { class: 'opts' },
-        f.src ? null : field('Letters', h('input', { type: 'text', maxlength: 3, value: f.text, placeholder: 'W', oninput: (e) => set('text')(e.target.value) })),
-        f.src ? null : color('Text color', f.fg, set('fg')),
-        color(solid ? 'Background' : 'Background (iPhone and Android)', f.bg, set('bg')),
-        field('Site name', h('input', { type: 'text', value: f.name, placeholder: 'My site', oninput: (e) => (f.name = e.target.value) }))),
-      solid ? range('Margin', f.pad, 0, 35, set('pad'), '%') : null,
-      solid ? range('Rounding', f.round, 0, 50, set('round'), '%') : null),
+        f.src ? null : field(trUi('Letters', "Lettres"), h('input', { type: 'text', maxlength: 3, value: f.text, placeholder: 'W', oninput: (e) => set('text')(e.target.value) })),
+        f.src ? null : color(trUi('Text color', "Couleur du texte"), f.fg, set('fg')),
+        color(solid ? trUi('Background', "Fond") : trUi('Background (iPhone and Android)', "Fond (iPhone et Android)"), f.bg, set('bg')),
+        field(trUi('Site name', "Nom du site"), h('input', { type: 'text', value: f.name, placeholder: trUi('My site', "Mon site"), oninput: (e) => (f.name = e.target.value) }))),
+      solid ? range(trUi('Margin', "Marge"), f.pad, 0, 35, set('pad'), trUi('%', " %")) : null,
+      solid ? range(trUi('Rounding', "Arrondi"), f.round, 0, 50, set('round'), trUi('%', " %")) : null),
     h('div', { class: 'row wrap' },
-      btn('Download the full set', guard(async () => {
+      btn(trUi('Download the full set', "Télécharger le jeu complet"), guard(async () => {
         const files = [], ico = [];
         for (const [name, size] of ICON_SET) {
           const b = await toPng(await iconCanvas(f, size, { maskable: /maskable/.test(name), opaque: /apple/.test(name) }));
           files.push([name, b]);
           if (size <= 48) ico.push({ size, png: await bytesOf(b) });
         }
-        await zipUp([['favicon.ico', new Blob([makeIco(ico)], { type: 'image/x-icon' })], ...files, ['site.webmanifest', manifest({ name: f.name || 'My site', color: f.bg })], ['tags.html', iconTags(f.bg)]], 'favicons');
+        await zipUp([['favicon.ico', new Blob([makeIco(ico)], { type: 'image/x-icon' })], ...files, ['site.webmanifest', manifest({ name: f.name || trUi('My site', "Mon site"), color: f.bg })], [trUi('tags.html', "balises.html"), iconTags(f.bg)]], 'favicons');
       }), { kind: 'primary', ic: 'download' }),
-      btn('Copy tags', () => copy(ctx, iconTags(f.bg), 'Tags copied'), { ic: 'copy' })),
-    small('The archive contains favicon.ico, PNGs from 16 to 512 px, the manifest and the tags to paste into <head>. Put the files at the root of the site.'));
+      btn(trUi('Copy tags', "Copier les balises"), () => copy(ctx, iconTags(f.bg), trUi('Tags copied', "Balises copiées")), { ic: 'copy' })),
+    small(trUi('The archive contains favicon.ico, PNGs from 16 to 512 px, the manifest and the tags to paste into <head>. Put the files at the root of the site.', "L'archive contient favicon.ico, les PNG de 16 à 512 px, le manifeste et les balises à coller dans <head>. Dépose les fichiers à la racine du site.")));
   redraw();
 }
 
@@ -156,7 +157,7 @@ async function drawShare(c, o) {
 
 export function shareView({ st, ctx, body, guard, dropZone, show, saveBlob, debounce, field, select, color, range }) {
   const o = st.og;
-  const c = h('canvas', { class: 'share-canvas', role: 'img', 'aria-label': 'Share image preview' });
+  const c = h('canvas', { class: 'share-canvas', role: 'img', 'aria-label': trUi('Share image preview', "Aperçu de l'image de partage") });
   // Each rendering is done aside then copied: two renderings close together cannot mix.
   let run = 0;
   const render = async () => { const t = h('canvas'); await drawShare(t, o); return t; };
@@ -175,17 +176,17 @@ export function shareView({ st, ctx, body, guard, dropZone, show, saveBlob, debo
     try { o.logo = toBlob(await loadImageBytes(p.icon, { tabId: p.tabId })); } catch { /* no icon */ }
     if (st.view === 'share') show('share');
   };
-  const imageUrl = () => { try { return new URL('/share.png', o.url).href; } catch { return 'https://example.com/share.png'; } };
+  const imageUrl = () => { try { return new URL(trUi('/share.png', "/partage.png"), o.url).href; } catch { return trUi('https://example.com/share.png', "https://exemple.fr/partage.png"); } };
   add(body, c,
     h('div', { class: 'row wrap' },
-      btn('Download (PNG)', guard(async () => saveBlob((clean(o.site) || 'site') + '-share.png', await toPng(await render()))), { kind: 'primary', ic: 'download' }),
-      btn('Copy tags', () => copy(ctx, shareTags({ ...o, image: imageUrl() }), 'Tags copied'), { ic: 'copy' }),
-      btn('Use the page', guard(prefill), { ic: 'refresh' })),
-    h('section', { class: 'card' }, text('title', 'Title'), text('desc', 'Description', true),
-      h('div', { class: 'opts' }, text('site', 'Site name'), field('Alignment', select([['left', 'Left'], ['center', 'Centered']], o.align, set('align'))), color('Background', o.bg, set('bg')), color('Text', o.fg, set('fg')))),
-    dropZone(o.photo ? 'Change background photo' : 'Add a background photo', 'image/*', false),
-    o.photo ? h('section', { class: 'card' }, range('Overlay on the photo', o.veil, 0, 90, set('veil'), '%'), btn('Remove photo', () => { o.photo = null; show('share'); })) : null,
-    small('1200 × 630 px, the size expected by Facebook, LinkedIn, X, WhatsApp and Discord. The tags assume the file is at the root of the site, named share.png.'));
+      btn(trUi('Download (PNG)', "Télécharger (PNG)"), guard(async () => saveBlob((clean(o.site) || 'site') + trUi('-share.png', "-partage.png"), await toPng(await render()))), { kind: 'primary', ic: 'download' }),
+      btn(trUi('Copy tags', "Copier les balises"), () => copy(ctx, shareTags({ ...o, image: imageUrl() }), trUi('Tags copied', "Balises copiées")), { ic: 'copy' }),
+      btn(trUi('Use the page', "Reprendre la page"), guard(prefill), { ic: 'refresh' })),
+    h('section', { class: 'card' }, text('title', trUi('Title', "Titre")), text('desc', 'Description', true),
+      h('div', { class: 'opts' }, text('site', trUi('Site name', "Nom du site")), field(trUi('Alignment', "Alignement"), select([['left', trUi('Left', "À gauche")], ['center', trUi('Centered', "Centré")]], o.align, set('align'))), color(trUi('Background', "Fond"), o.bg, set('bg')), color(trUi('Text', "Texte"), o.fg, set('fg')))),
+    dropZone(o.photo ? trUi('Change background photo', "Changer la photo de fond") : trUi('Add a background photo', "Ajouter une photo de fond"), 'image/*', false),
+    o.photo ? h('section', { class: 'card' }, range(trUi('Overlay on the photo', "Voile sur la photo"), o.veil, 0, 90, set('veil'), trUi('%', " %")), btn(trUi('Remove photo', "Retirer la photo"), () => { o.photo = null; show('share'); })) : null,
+    small(trUi('1200 × 630 px, the size expected by Facebook, LinkedIn, X, WhatsApp and Discord. The tags assume the file is at the root of the site, named share.png.', "1200 × 630 px, la taille attendue par Facebook, LinkedIn, X, WhatsApp et Discord. Les balises supposent le fichier à la racine du site, sous le nom partage.png.")));
   redraw();
-  if (!o.filled) { o.filled = true; prefill().catch(() => { o.title ||= 'Page title'; if (st.view === 'share') show('share'); }); }
+  if (!o.filled) { o.filled = true; prefill().catch(() => { o.title ||= trUi('Page title', "Titre de la page"); if (st.view === 'share') show('share'); }); }
 }

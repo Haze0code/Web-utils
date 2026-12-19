@@ -1,3 +1,7 @@
+import { languageChoice } from '../core/language.js';
+import { customize } from './customize.js';
+import { normalizeLayout, validTools, quickLaunch, shortcutTarget } from './dashboard.js';
+import { trUi } from '../core/locale.js';
 import { modules } from '../core/registry.js';
 import { h, clear, icon } from '../core/dom.js';
 import { getActiveTab, hostOf } from '../core/page.js';
@@ -46,6 +50,7 @@ const ctx = {
     return () => listeners.delete(cb);
   },
   toast,
+  reloadPanel: () => location.reload(),
   /** "Analyze automatically" setting (off by default): modules only read the page when it is on. */
   auto: readAuto,
   /** Opens another module (e.g. "Open in Requests" from Traffic). */
@@ -56,11 +61,23 @@ const ctx = {
 };
 
 // --- Favorites and last opened tools ---
-const prefs = { favs: [], recents: [] };
-const prefsReady = chrome.storage.local.get(['panel:favs', 'panel:recents']).then((s) => {
-  prefs.favs = Array.isArray(s['panel:favs']) ? s['panel:favs'] : [];
-  prefs.recents = Array.isArray(s['panel:recents']) ? s['panel:recents'] : [];
+const prefs = { favs: [], recents: [], layout: normalizeLayout() };
+const prefsReady = chrome.storage.local.get(['panel:favs', 'panel:recents', 'panel:layout', 'panel:language']).then((s) => {
+  prefs.favs = validTools(s['panel:favs']);
+  prefs.recents = validTools(s['panel:recents']).slice(0, 8);
+  prefs.layout = normalizeLayout(s['panel:layout']);
+  prefs.language = languageChoice(s['panel:language'], chrome.runtime.getManifest());
 });
+function editHome() {
+  customize(modules, prefs, async (next) => {
+    await chrome.storage.local.set({
+      'panel:layout': next.layout, 'panel:favs': next.favs, 'panel:language': next.language
+    });
+    if (next.language !== prefs.language) return location.reload();
+    Object.assign(prefs, next);
+    showHome();
+  });
+}
 function toggleFav(id) {
   prefs.favs = prefs.favs.includes(id) ? prefs.favs.filter((x) => x !== id) : [...prefs.favs, id];
   chrome.storage.local.set({ 'panel:favs': prefs.favs });
@@ -71,8 +88,8 @@ function remember(id) {
 }
 function star(m, after) {
   const on = prefs.favs.includes(m.id);
-  const label = on ? 'Remove from favorites' : 'Add to favorites';
-  return h('button', { class: 'star' + (on ? ' on' : ''), title: label, 'aria-label': label + ': ' + m.name, 'aria-pressed': String(on), onclick: () => { toggleFav(m.id); after(); } }, icon('star', 16));
+  const label = on ? trUi('Remove from favorites', "Retirer des favoris") : trUi('Add to favorites', "Ajouter aux favoris");
+  return h('button', { class: 'star' + (on ? ' on' : ''), title: label, 'aria-label': label + trUi(': ', " : ") + m.name, 'aria-pressed': String(on), onclick: () => { toggleFav(m.id); after(); } }, icon('star', 16));
 }
 
 let active = null;
@@ -89,36 +106,42 @@ async function showHome() {
   if (mine !== screen) return; // a tool was opened in the meantime
   clear(app);
   const hostEl = h('span', { class: 'host' }, '');
-  const grid = h('div', { class: 'stack' });
-  const search = h('input', { type: 'search', class: 'home-search', placeholder: 'Search for a tool…  (Ctrl+K)', 'aria-label': 'Search for a tool', oninput: () => drawGrid() });
+  const layout = prefs.layout;
+  const visible = modules.filter((m) => !layout.hidden.includes(m.id));
+  const grid = h('div', { class: layout.compact ? 'stack compact' : 'stack' });
+  const label = trUi('Customize', 'Personnaliser');
+  const settings = h('button', { class: 'btn edit-home', onclick: editHome, title: label, 'aria-label': label },
+    icon('settings', 16), h('span', null, label));
+  const search = h('input', { type: 'search', class: 'home-search', placeholder: trUi('Search for a tool…  (Ctrl+K)', "Rechercher un outil…  (Ctrl+K)"), 'aria-label': trUi('Search for a tool', "Rechercher un outil"), oninput: () => drawGrid() });
   const picker = h('input', { type: 'file', hidden: true, onchange: () => { if (picker.files[0]) propose(detectFile(picker.files[0])); picker.value = ''; } });
-  const drop = h('button', { class: 'drop slim', onclick: () => picker.click() }, icon('upload', 18), h('span', null, h('b', null, 'Drop or paste anything'), h('small', null, 'Image, JSON, link, cURL, token, table… the right tool opens with it')));
+  const drop = h('button', { class: 'drop slim', onclick: () => picker.click() }, icon('upload', 18), h('span', null, h('b', null, trUi('Drop or paste anything', "Dépose ou colle n'importe quoi")), h('small', null, trUi('Image, JSON, link, cURL, token, table… the right tool opens with it', "Image, JSON, lien, cURL, jeton, tableau… le bon outil s'ouvre avec"))));
   const found = h('div');
   const autoBox = h('input', { type: 'checkbox', id: 'auto-scan', onchange: async () => { await chrome.storage.local.set({ [AUTO_KEY]: autoBox.checked }); refresh(); } });
-  const autoRow = h('label', { class: 'auto-row', for: 'auto-scan' }, autoBox, h('span', null, h('b', null, 'Analyze automatically'), h('small', null, 'Off: tools wait for your click before reading the page or sending requests.')));
+  const autoRow = h('label', { class: 'auto-row', for: 'auto-scan' }, autoBox, h('span', null, h('b', null, trUi('Analyze automatically', "Analyser automatiquement")), h('small', null, trUi('Off: tools wait for your click before reading the page or sending requests.', "Coupé : les outils attendent que tu cliques avant de lire la page ou d'envoyer des requêtes."))));
   readAuto().then((v) => (autoBox.checked = v));
   app.append(
-    h('header', { class: 'bar' }, h('h1', null, 'Web-utils'), hostEl),
-    h('main', { class: 'view' }, search, drop, picker, found, grid, autoRow),
+    h('header', { class: 'bar home-bar' }, h('h1', null, 'Web-utils'), hostEl, settings),
+    h('main', { class: 'view home-view' }, search, layout.drop && drop, picker, found, grid, autoRow),
   );
 
   // A tool may appear twice (favorite and group): one badge per appearance, same value.
   const values = new Map();
-  const badge = (id) => { const v = values.get(id); return h('span', { class: 'badge', dataset: { id }, hidden: v == null, title: 'Items suggested on this page' }, v == null ? '' : String(v)); };
+  const badge = (id) => { const v = values.get(id); return h('span', { class: 'badge', dataset: { id }, hidden: v == null, title: trUi('Items suggested on this page', "Éléments proposés sur cette page") }, v == null ? '' : String(v)); };
   const setBadge = (id, v) => { values.set(id, v); grid.querySelectorAll('.badge[data-id="' + id + '"]').forEach((b) => { b.hidden = v == null; b.textContent = v == null ? '' : v; }); };
 
   /** Suggests the tools for what has just been dropped or pasted. */
   async function propose(promise) {
     let r;
-    try { r = await promise; } catch (e) { return toast('Could not read: ' + e.message, 'error'); }
+    try { r = await promise; } catch (e) { return toast(trUi('Could not read: ', "Lecture impossible : ") + e.message, 'error'); }
     clear(found);
     if (!r) return;
     found.append(h('section', { class: 'card', role: 'status' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Recognized: ' + r.kind), h('button', { class: 'icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => clear(found) }, icon('close', 16))),
+      h('div', { class: 'card-head' }, h('h2', null, trUi('Recognized: ', "Reconnu : ") + r.kind), h('button', { class: 'icon-btn', title: trUi('Close', "Fermer"), 'aria-label': trUi('Close', "Fermer"), onclick: () => clear(found) }, icon('close', 16))),
       h('div', { class: 'stack tight' }, r.actions.map((a, i) => h('button', { class: 'btn' + (i ? '' : ' primary'), onclick: () => { give(a.module, a.payload); ctx.open(a.module); } }, a.label)))));
     found.querySelector('.btn').focus();
   }
   const onPaste = (e) => {
+    if (document.querySelector('dialog[open]')) return;
     const d = e.clipboardData;
     if (!d) return;
     if (d.files.length) { e.preventDefault(); return void propose(detectFile(d.files[0])); }
@@ -133,6 +156,7 @@ async function showHome() {
   const onOver = (e) => { if (hasData(e)) { e.preventDefault(); drop.classList.add('over'); } };
   const onLeave = (e) => { if (!e.relatedTarget) drop.classList.remove('over'); };
   const onDrop = (e) => {
+    if (document.querySelector('dialog[open]')) return;
     drop.classList.remove('over');
     const f = e.dataTransfer.files[0], t = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
     if (!f && !t) return;
@@ -140,48 +164,67 @@ async function showHome() {
     propose(f ? detectFile(f) : Promise.resolve(detectText(t)));
   };
   const HOOKS = [['paste', onPaste], ['dragover', onOver], ['dragleave', onLeave], ['drop', onDrop]];
-  for (const [ev, fn] of HOOKS) document.addEventListener(ev, fn);
+  if (layout.drop) for (const [ev, fn] of HOOKS) document.addEventListener(ev, fn);
   const tile = (m) => {
+    const slot = quickLaunch(prefs.favs, layout).indexOf(m.id) + 1;
     const ready = m.status === 'ready';
     return h('div', { class: 'tool-line' }, h(
       'button',
       { class: 'tool' + (ready ? '' : ' soon'), disabled: !ready, onclick: () => openModule(m) },
       h('span', { class: 'tool-icon' }, icon(m.icon, 22)),
       h('span', { class: 'tool-text' }, h('span', { class: 'tool-name' }, m.name), h('span', { class: 'tool-desc' }, m.description)),
-      ready ? badge(m.id) : h('span', { class: 'chip' }, 'Coming soon'),
+      slot ? h('kbd', null, 'Alt ' + slot) : null,
+      ready ? badge(m.id) : h('span', { class: 'chip' }, trUi('Coming soon', "Bientôt")),
     ), star(m, drawGrid));
   };
   function drawGrid() {
     clear(grid);
     const q = search.value.trim();
     if (q) {
-      const found = searchModules(modules, q);
-      grid.append(found.length ? h('div', { class: 'grid' }, found.map(tile)) : h('p', { class: 'notice' }, 'No matching tool.'));
+      const found = searchModules(visible, q);
+      grid.append(found.length ? h('div', { class: 'grid' }, found.map(tile)) : h('p', { class: 'notice' }, trUi('No matching tool.', "Aucun outil ne correspond.")));
       return;
     }
-    const pick = (ids) => ids.map((id) => modules.find((m) => m.id === id)).filter(Boolean);
+    const pick = (ids) => ids.map((id) => visible.find((m) => m.id === id)).filter(Boolean);
     const favs = pick(prefs.favs), recents = pick(prefs.recents.filter((id) => !prefs.favs.includes(id))).slice(0, 5);
-    if (favs.length) grid.append(h('section', { class: 'tool-group' }, h('h2', { class: 'group-title' }, 'Favorites'), h('div', { class: 'grid' }, favs.map(tile))));
-    if (recents.length) grid.append(h('section', { class: 'tool-group' }, h('h2', { class: 'group-title' }, 'Recent'), h('div', { class: 'row wrap' }, recents.map((m) => h('button', { class: 'chip-btn recent', title: m.description, onclick: () => openModule(m) }, icon(m.icon, 14), m.name)))));
-    for (const g of GROUPS) {
-      const list = g.ids.map((id) => modules.find((m) => m.id === id)).filter(Boolean);
-      if (list.length) grid.append(h('section', { class: 'tool-group' }, h('h2', { class: 'group-title' }, g.label), h('div', { class: 'grid' }, list.map(tile))));
+    if (favs.length) grid.append(h('section', { class: 'tool-group' }, h('h2', { class: 'group-title' }, trUi('Favorites', "Favoris")), h('div', { class: 'grid' }, favs.map(tile))));
+    if (layout.recent && recents.length) grid.append(h('section', { class: 'tool-group' }, h('h2', { class: 'group-title' }, trUi('Recent', "Récents")), h('div', { class: 'row wrap' }, recents.map((m) => h('button', { class: 'chip-btn recent', title: m.description, onclick: () => openModule(m) }, icon(m.icon, 14), m.name)))));
+    if (!visible.length) grid.append(h('button', { class: 'btn', onclick: editHome }, trUi('Choose visible tools', 'Choisir les outils visibles')));
+    for (const id of layout.order) {
+      const group = GROUPS.find((g) => g.id === id);
+      const list = pick(group.ids);
+      if (!list.length) continue;
+      const body = h('div', { class: 'grid', hidden: layout.collapsed.includes(id) }, list.map(tile));
+      const toggle = h('button', { class: 'group-toggle', 'aria-expanded': String(!body.hidden), onclick: () => {
+        body.hidden = !body.hidden;
+        toggle.setAttribute('aria-expanded', String(!body.hidden));
+        layout.collapsed = layout.collapsed.filter((key) => key !== id);
+        if (body.hidden) layout.collapsed.push(id);
+        chrome.storage.local.set({ 'panel:layout': layout });
+      } }, icon('chevron', 14), group.label, h('span', { class: 'stats' }, String(list.length)));
+      grid.append(h('section', { class: 'tool-group' }, h('h2', { class: 'group-title' }, toggle), body));
     }
   }
   drawGrid();
-  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const f = searchModules(modules, search.value.trim())[0]; if (f) openModule(f); } });
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const f = searchModules(visible, search.value.trim())[0]; if (f) openModule(f); } });
 
+  let revision = 0;
   const refresh = async () => {
+    const request = ++revision;
     const tab = await getActiveTab();
-    hostEl.textContent = tab ? hostOf(tab.url) : '';
+    hostEl.textContent = tab?.url?.startsWith('http') ? hostOf(tab.url) : '';
+    hostEl.title = hostEl.textContent;
     if (!(await readAuto())) {
       for (const m of modules) setBadge(m.id, null);
       return;
     }
-    for (const m of modules.filter((x) => x.status === 'ready')) {
+    for (const m of visible.filter((x) => x.status === 'ready')) {
+      if (mine !== screen || request !== revision) return;
       try {
         const mod = await m.load();
+        if (mine !== screen || request !== revision) return;
         const r = mod.peek ? await mod.peek(ctx) : null;
+        if (mine !== screen || request !== revision) return;
         setBadge(m.id, r && r.badge != null && r.badge !== 0 ? r.badge : null);
       } catch {
         /* page cannot be analyzed: no badge */
@@ -195,7 +238,9 @@ async function showHome() {
 
 async function openModule(m) {
   teardown();
-  screen++;
+  const mine = ++screen;
+  await prefsReady;
+  if (mine !== screen) return;
   clear(app);
   remember(m.id);
   const view = h('main', { class: 'view' });
@@ -203,19 +248,27 @@ async function openModule(m) {
   const drawFav = () => { clear(fav); fav.append(star(m, drawFav)); };
   drawFav();
   app.append(
-    h('header', { class: 'bar' }, h('button', { class: 'icon-btn', title: 'Back to tools', 'aria-label': 'Back to tools', onclick: showHome }, icon('back')), h('h1', null, m.name), fav),
+    h('header', { class: 'bar' }, h('button', { class: 'icon-btn', title: trUi('Back to tools', "Retour aux outils"), 'aria-label': trUi('Back to tools', "Retour aux outils"), onclick: showHome }, icon('back')), h('h1', null, m.name), fav),
     view,
   );
   try {
     const mod = await m.load();
+    if (mine !== screen) return;
     active = { api: mod.mount(view, ctx) || {} };
   } catch (e) {
-    view.append(h('p', { class: 'notice error' }, 'Could not load the module: ' + (e && e.message ? e.message : e)));
+    view.append(h('p', { class: 'notice error' }, trUi('Could not load the module: ', "Impossible de charger le module : ") + (e && e.message ? e.message : e)));
   }
 }
 
 // Command palette: Ctrl+K (or Cmd+K) from any screen.
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  const id = shortcutTarget(e, quickLaunch(prefs.favs, prefs.layout));
+  if (id && !document.querySelector('.palette')) {
+    e.preventDefault();
+    ctx.open(id);
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     openPalette({ modules, open: (m) => openModule(m), home: showHome });

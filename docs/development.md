@@ -4,6 +4,12 @@
 
 The extension has no build step: native ES modules, no runtime dependency. `npm install` is only needed for the tests.
 
+## Panel language and layout
+
+The panel entry point resolves the stored language before importing the registry. Use the helper in `core/locale.js` for interface text, for example `trUi('Save', 'Enregistrer')`. Keep IDs, message types, selectors and user-provided values independent of the language. Functions serialized into the page cannot use imported helpers. Pass any required labels as arguments.
+
+The home screen keeps `panel:favs` and `panel:recents` separate from `panel:layout` and `panel:language`. The layout stores hidden IDs so new tools are visible by default. Run the dashboard tests when editing groups or shortcuts.
+
 ## Adding a tool
 
 1. Write a module in `extension/src/modules/<name>/` that exports `mount(el, ctx)` (and, optionally, `peek(ctx)` for the launcher badge).

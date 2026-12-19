@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 import { bgCommand } from '../../core/bg.js';
 import { h, clear } from '../../core/dom.js';
 import { take } from '../../core/handoff.js';
@@ -8,10 +9,10 @@ import { automaticCleanupEnabled, cleanupSettings } from './automatic.js';
 import { CLEANUP_HISTORY_KEY, readCleanupHistory } from './history.js';
 
 function historyView(ctx) {
-  const title = h('summary', null, 'History');
+  const title = h('summary', null, trUi('History', "Historique"));
   const list = h('ul', { class: 'plain stack tight' });
   const status = h('p', { class: 'stats', role: 'status' });
-  const remove = btn('Clear history', async () => {
+  const remove = btn(trUi('Clear history', "Effacer l’historique"), async () => {
     remove.disabled = true;
     try {
       await bgCommand('url-cleaner:history:clear');
@@ -22,21 +23,21 @@ function historyView(ctx) {
   }, { ic: 'trash', disabled: true });
 
   function render(entries) {
-    title.textContent = entries.length ? 'History (' + entries.length + ')' : 'History';
+    title.textContent = entries.length ? trUi('History (', "Historique (") + entries.length + ')' : trUi('History', "Historique");
     remove.disabled = !entries.length;
-    status.textContent = entries.length ? '' : 'Future cleanups will appear here.';
+    status.textContent = entries.length ? '' : trUi('Future cleanups will appear here.', "Les prochains nettoyages apparaîtront ici.");
     clear(list);
     for (const entry of entries) {
       const date = new Date(entry.at);
       const detail = [
-        ({ dynamic: 'Address change', link: 'Followed link', automatic: 'Navigation', copy: 'Copy selection', menu: 'Context menu', manual: 'Manual copy' })[entry.mode],
+        ({ dynamic: trUi('Address change', "Changement d’adresse"), link: trUi('Followed link', "Lien suivi"), automatic: 'Navigation', copy: trUi('Copy selection', "Copie de la sélection"), menu: trUi('Context menu', "Menu contextuel"), manual: trUi('Manual copy', "Copie manuelle") })[entry.mode],
         entry.removed.join(', '),
-        entry.unwrapped ? 'Redirect removed' : ''
+        entry.unwrapped ? trUi('Redirect removed', "Redirection retirée") : ''
       ].filter(Boolean).join(' · ');
       list.append(h('li', { class: 'stack tight' },
         h('div', { class: 'row wrap' },
           h('b', { class: 'grow' }, entry.site),
-          h('time', { class: 'stats', dateTime: date.toISOString() }, date.toLocaleString('en-US'))
+          h('time', { class: 'stats', dateTime: date.toISOString() }, date.toLocaleString(trUi('en-US', "fr-FR")))
         ),
         small(detail)
       ));
@@ -55,7 +56,7 @@ function historyView(ctx) {
   readCleanupHistory().then((entries) => {
     if (active && !updateSeen) render(entries);
   }).catch(() => {
-    if (active && !updateSeen) status.textContent = 'Could not load history.';
+    if (active && !updateSeen) status.textContent = trUi('Could not load history.', "Impossible de lire l’historique.");
   });
 
   return {
@@ -73,25 +74,25 @@ export function createUrlCleaner(ctx, initialText = '') {
   const choices = new Map();
   const input = h('textarea', {
     class: 'mono', rows: 6, spellcheck: 'false',
-    placeholder: 'Paste a URL or text containing links…',
+    placeholder: trUi('Paste a URL or text containing links…', "Colle une URL ou un texte avec des liens…"),
     oninput: () => { choices.clear(); render(); }
   });
   input.value = initialText;
   const output = h('textarea', { class: 'mono', rows: 6, readonly: true, spellcheck: 'false' });
   const profile = h('select', { onchange: () => configure({ profile: profile.value }) },
-    PROFILES.map((name) => h('option', { value: name }, name[0].toUpperCase() + name.slice(1))));
+    PROFILES.map((name) => h('option', { value: name }, trUi(name[0].toUpperCase() + name.slice(1), { light: 'Léger', standard: 'Standard', strict: 'Strict', custom: 'Personnalisé' }[name]))));
   const description = small('');
   const descriptions = {
-    light: 'Remove common tracking parameters.',
-    standard: 'Remove trackers and affiliate parameters, including site-specific tags.',
-    strict: 'Also remove generic fields like source, ref and campaign. Some links may need these fields.',
-    custom: 'Start with Standard and add up to 40 parameter names, separated by commas or spaces. Names are case-sensitive.'
+    light: trUi('Remove common tracking parameters.', "Retire les paramètres de suivi courants."),
+    standard: trUi('Remove trackers and affiliate parameters, including site-specific tags.', "Retire les traceurs et les paramètres d’affiliation, y compris ceux propres à certains sites."),
+    strict: trUi('Also remove generic fields like source, ref and campaign. Some links may need these fields.', "Retire aussi source, ref et campaign. Certains liens en ont besoin pour fonctionner."),
+    custom: trUi('Start with Standard and add up to 40 parameter names, separated by commas or spaces. Names are case-sensitive.', "Ajoute au profil standard jusqu’à 40 paramètres séparés par des virgules ou des espaces. Respecte les majuscules.")
   };
   const names = h('textarea', { rows: 2, placeholder: 'partner_id, promo', spellcheck: 'false' });
   const generic = h('input', { type: 'checkbox', onchange: () => configure({ generic: generic.checked }) });
   const custom = h('div', { class: 'stack tight' },
-    h('label', { class: 'field' }, 'Custom parameters', names),
-    btn('Save parameters', () => {
+    h('label', { class: 'field' }, trUi('Custom parameters', "Paramètres personnalisés"), names),
+    btn(trUi('Save parameters', "Enregistrer les paramètres"), () => {
       try {
         customNames(names.value);
         configure({ custom: names.value });
@@ -99,7 +100,7 @@ export function createUrlCleaner(ctx, initialText = '') {
         ctx.toast(error.message, 'error');
       }
     }),
-    h('label', { class: 'check' }, generic, 'Also remove generic parameters (source, ref, campaign…)'));
+    h('label', { class: 'check' }, generic, trUi('Also remove generic parameters (source, ref, campaign…)', "Retirer aussi les paramètres génériques (source, ref, campaign…)")));
   const copy = h('input', { type: 'checkbox', onchange: () => configure({ copy: copy.checked }) });
   const share = h('input', { type: 'checkbox', onchange: render });
   const auto = h('input', { type: 'checkbox', disabled: true, onchange: () => configure({ enabled: auto.checked }) });
@@ -108,20 +109,20 @@ export function createUrlCleaner(ctx, initialText = '') {
   const dynamic = h('input', { type: 'checkbox', onchange: () => configure({ dynamic: dynamic.checked }) });
   async function current(undo) {
     const tab = await getActiveTab().catch(() => null);
-    if (!/^https?:\/\//i.test(tab?.url || '')) return ctx.toast('Open a web page.', 'error');
+    if (!/^https?:\/\//i.test(tab?.url || '')) return ctx.toast(trUi('Open a web page.', "Ouvre une page web."), 'error');
     if (undo) await configure({ undo: true, id: tab.id });
     else await configure({ site: new URL(tab.url).hostname, exclude: true });
   }
   const config = h('fieldset', { class: 'cleaner-options stack tight', disabled: true },
-    h('label', { class: 'field' }, 'Cleaning profile', profile), description, custom,
-    h('label', { class: 'check' }, auto, 'Automatically clean URLs when visiting pages'),
-    h('label', { class: 'check' }, copy, 'Clean links in selected text when copying (Ctrl+C)'),
-    small('Right-click a web link and choose Web-utils → Copy cleaned link to clean just that link.'),
-    h('label', { class: 'check' }, dynamic, 'Replace page links and addresses changed by JavaScript'),
+    h('label', { class: 'field' }, trUi('Cleaning profile', "Profil de nettoyage"), profile), description, custom,
+    h('label', { class: 'check' }, auto, trUi('Automatically clean URLs when visiting pages', "Nettoyer automatiquement les URL à la navigation")),
+    h('label', { class: 'check' }, copy, trUi('Clean links in selected text when copying (Ctrl+C)', "Nettoyer les liens du texte sélectionné à la copie (Ctrl+C)")),
+    small(trUi('Right-click a web link and choose Web-utils → Copy cleaned link to clean just that link.', "Pour un lien cliquable, utilise le clic droit puis Web-utils → Copier le lien nettoyé.")),
+    h('label', { class: 'check' }, dynamic, trUi('Replace page links and addresses changed by JavaScript', "Remplacer les liens et les adresses modifiées par JavaScript")),
     h('div', { class: 'row wrap' },
-      btn('Exclude this site', () => current(false)),
-      btn('Restore and exclude this site', () => current(true))),
-    small('Restore reloads the last original address in this tab. Re-enable the site under exceptions.'),
+      btn(trUi('Exclude this site', "Exclure ce site"), () => current(false)),
+      btn(trUi('Restore and exclude this site', "Restaurer et exclure ce site"), () => current(true))),
+    small(trUi('Restore reloads the last original address in this tab. Re-enable the site under exceptions.', "La restauration recharge la dernière adresse nettoyée dans cet onglet. Réactive le site dans les exceptions.")),
     exceptions
   );
   let settings = { exceptions: [], profile: 'standard', custom: [] }, enabled = false, busy = true;
@@ -137,15 +138,15 @@ export function createUrlCleaner(ctx, initialText = '') {
     custom.hidden = settings.profile !== 'custom';
     generic.checked = settings.generic;
     copy.checked = settings.copy;
-    clear(exceptions).append(h('summary', null, 'Site exceptions (' + (settings.exceptions.length + (settings.excluded || []).length) + ')'),
-      small('Exceptions apply to both copied links and automatic cleanup on the exact hostname.'));
+    clear(exceptions).append(h('summary', null, trUi('Site exceptions (', "Exceptions par site (") + (settings.exceptions.length + (settings.excluded || []).length) + ')'),
+      small(trUi('Exceptions apply to both copied links and automatic cleanup on the exact hostname.', "Les paramètres conservés sur un site restent en place lors des copies et des navigations automatiques.")));
     for (const site of settings.excluded || []) {
       exceptions.append(h('div', { class: 'row wrap' }, h('b', { class: 'grow' }, site),
-        btn('Re-enable', () => configure({ site, exclude: false }))));
+        btn(trUi('Re-enable', "Réactiver"), () => configure({ site, exclude: false }))));
     }
     for (const { site, name } of settings.exceptions) {
       exceptions.append(h('div', { class: 'row wrap' }, h('span', { class: 'grow' }, site + ' · ' + name),
-        btn('Forget', () => configure({ site, name, keep: false }))));
+        btn(trUi('Forget', "Oublier"), () => configure({ site, name, keep: false }))));
     }
     render();
   }
@@ -154,7 +155,7 @@ export function createUrlCleaner(ctx, initialText = '') {
     settings = saved;
     names.value = saved.custom.join(', ');
     enabled = active;
-  }).catch(() => ctx.toast('Could not load settings.', 'error')).finally(() => {
+  }).catch(() => ctx.toast(trUi('Could not load settings.', "Lecture des réglages impossible."), 'error')).finally(() => {
     busy = false;
     updateOptions();
   });
@@ -165,8 +166,8 @@ export function createUrlCleaner(ctx, initialText = '') {
     updateOptions();
     try {
       const updated = await bgCommand(change.undo ? 'url-cleaner:undo' : 'url-cleaner:configure', change);
-      if (updated.unavailable) return ctx.toast('No original URL available for this tab.', 'error');
-      if (change.exclude || change.undo) ctx.toast('Automatic cleanup disabled on this site.');
+      if (updated.unavailable) return ctx.toast(trUi('No original URL available for this tab.', "Aucune adresse à restaurer dans cet onglet."), 'error');
+      if (change.exclude || change.undo) ctx.toast(trUi('Automatic cleanup disabled on this site.', "Nettoyage automatique désactivé sur ce site."));
       settings = updated.settings;
       if (change.profile || change.custom != null || change.generic != null) choices.clear();
       if (change.custom != null) names.value = settings.custom.join(', ');
@@ -188,11 +189,11 @@ export function createUrlCleaner(ctx, initialText = '') {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      ctx.toast('The browser blocked clipboard access.', 'error');
+      ctx.toast(trUi('The browser blocked clipboard access.', "Copie refusée par le navigateur"), 'error');
       return;
     }
 
-    ctx.toast('Copied');
+    ctx.toast(trUi('Copied', "Copié"));
     const entries = historyEntries(changed);
     if (!entries.length || chrome.extension?.inIncognitoContext) return;
 
@@ -218,7 +219,7 @@ export function createUrlCleaner(ctx, initialText = '') {
       }
     });
     if (!cleaned.links.length) {
-      result.append(small('Paste a URL starting with http:// or https://.'));
+      result.append(small(trUi('Paste a URL starting with http:// or https://.', "Colle une URL commençant par http:// ou https://.")));
       return;
     }
     const text = share.checked ? shareList(cleaned.links) : cleaned.text;
@@ -226,18 +227,18 @@ export function createUrlCleaner(ctx, initialText = '') {
     const changed = cleaned.links.filter((link) => link.from !== link.url);
     const count = text.split('\n').length;
     const status = [
-      share.checked ? count + (count === 1 ? ' unique link' : ' unique links') : '',
-      changed.length ? changed.length + (changed.length === 1 ? ' link cleaned' : ' links cleaned') : 'No changes',
-      cleaned.links.some((link) => link.signed) ? 'Protected URLs preserved' : ''
+      share.checked ? count + (count === 1 ? trUi(' unique link', " lien unique") : trUi(' unique links', " liens uniques")) : '',
+      changed.length ? changed.length + (changed.length === 1 ? trUi(' link cleaned', " lien nettoyé") : trUi(' links cleaned', " liens nettoyés")) : trUi('No changes', "Aucune modification"),
+      cleaned.links.some((link) => link.signed) ? trUi('Protected URLs preserved', "Liens signés conservés") : ''
     ].filter(Boolean).join(' · ');
     result.append(
       h('div', { class: 'row wrap' },
-        btn(share.checked ? 'Copy list' : 'Copy result', () => copyResult(text, changed), { ic: 'copy', kind: 'primary', disabled: busy }),
+        btn(share.checked ? trUi('Copy list', "Copier la liste") : trUi('Copy result', "Copier le résultat"), () => copyResult(text, changed), { ic: 'copy', kind: 'primary', disabled: busy }),
         h('span', { class: 'stats', role: 'status' }, status))
     );
-    if (changed.some((link) => link.unwrapped)) result.append(small('Recovered the destination from a redirect link.'));
+    if (changed.some((link) => link.unwrapped)) result.append(small(trUi('Recovered the destination from a redirect link.', "Destination directe récupérée depuis le lien de redirection.")));
     if (!fields.size) return;
-    result.append(small('Uncheck a parameter to restore it in this link.'));
+    result.append(small(trUi('Uncheck a parameter to restore it in this link.', "Décoche un paramètre pour le rétablir dans ce lien.")));
     let previous = -1;
     for (const [key, { site, name, field, index, keep, saved }] of fields) {
       if (index !== previous) {
@@ -250,8 +251,8 @@ export function createUrlCleaner(ctx, initialText = '') {
         result.querySelectorAll('input')[Array.from(fields.keys()).indexOf(key)]?.focus({ preventScroll: true });
       } });
       result.append(h('div', { class: 'row wrap' },
-        h('label', { class: 'check grow' }, box, 'Remove ', h('code', null, field)),
-        btn(saved ? 'Forget exception' : 'Always keep here',
+        h('label', { class: 'check grow' }, box, trUi('Remove ', "Retirer "), h('code', null, field)),
+        btn(saved ? trUi('Forget exception', "Oublier l’exception") : trUi('Always keep here', "Toujours conserver ici"),
           () => configure({ site, name, keep: !saved }), { disabled: busy, title: field + ' · ' + site })
       ));
     }
@@ -260,7 +261,7 @@ export function createUrlCleaner(ctx, initialText = '') {
   async function useTab() {
     const tab = await getActiveTab().catch(() => null);
     if (!/^https?:\/\//i.test(tab?.url || '')) {
-      ctx.toast('This tab has no web address.', 'error');
+      ctx.toast(trUi('This tab has no web address.', "Cet onglet ne contient pas d’adresse web."), 'error');
       return;
     }
     choices.clear();
@@ -272,9 +273,9 @@ export function createUrlCleaner(ctx, initialText = '') {
   return h('div', { class: 'toolbox stack' },
     h('div', { class: 'cleaner-compare' },
       h('label', { class: 'field' }, 'Original', input),
-      h('label', { class: 'field' }, 'Result', output)),
-    h('div', { class: 'row' }, btn('Use current tab URL', useTab)),
-    h('label', { class: 'check' }, share, 'Share list · one link per line, no duplicates'),
+      h('label', { class: 'field' }, trUi('Result', "Résultat"), output)),
+    h('div', { class: 'row' }, btn(trUi('Use current tab URL', "Utiliser l’adresse de cet onglet"), useTab)),
+    h('label', { class: 'check' }, share, trUi('Share list · one link per line, no duplicates', "Liste à partager · un lien par ligne, sans doublons")),
     config, result
   );
 }

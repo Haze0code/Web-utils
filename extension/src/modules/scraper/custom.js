@@ -1,3 +1,4 @@
+import { french as uiFrench, trUi } from '../../core/locale.js';
 // Scraper: extraction by custom selector (CSS or XPath) and pagination by URL pattern.
 import { h, clear, icon } from '../../core/dom.js';
 import { getActiveTab, hostOf, isInjectable } from '../../core/page.js';
@@ -52,18 +53,18 @@ export function pageUrls(pattern, from, to, step = 1) {
 }
 
 export function customScraper(ctx) {
-  const st = { item: '', fields: [{ name: 'text', sel: '', attr: 'text' }], preview: null, pages: { on: false, pattern: '', from: 1, to: 5, step: 1 }, running: false, stop: false, rows: null, progress: '', error: '', view: 'table', gallery: {}, host: 'images' };
+  const st = { item: '', fields: [{ name: trUi('text', "texte"), sel: '', attr: 'text' }], preview: null, pages: { on: false, pattern: '', from: 1, to: 5, step: 1 }, running: false, stop: false, rows: null, progress: '', error: '', view: 'table', gallery: {}, host: 'images' };
   const el = h('section', { class: 'card custom-scraper' });
 
-  async function tab() { const t = await getActiveTab(); if (!t || !isInjectable(t.url)) throw new Error('Open an ordinary web page.'); st.host = hostOf(t.url); return t; }
+  async function tab() { const t = await getActiveTab(); if (!t || !isInjectable(t.url)) throw new Error(trUi('Open an ordinary web page.', "Ouvre une page web ordinaire.")); st.host = hostOf(t.url); return t; }
   const colsOf = (rows) => Object.keys(rows[0] || {}).map((k) => ({ key: k, name: k }));
   const spec = () => ({ item: st.item.trim(), fields: st.fields.filter((f) => f.name.trim()) });
 
   async function pick() {
     try {
       const t = await tab();
-      ctx.toast('Click one of the elements to extract');
-      const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: pickElement, args: ['Click an item in the list · Esc to cancel'] });
+      ctx.toast(trUi('Click one of the elements to extract', "Clique sur un des éléments à extraire"));
+      const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: pickElement, args: [trUi('Click an item in the list · Esc to cancel', "Clique sur un élément de la liste · Échap pour annuler")] });
       const p = r && r[0] && r[0].result;
       if (!p) return;
       st.item = generalize(p.css);
@@ -74,7 +75,7 @@ export function customScraper(ctx) {
   async function test() {
     st.error = '';
     try {
-      if (!st.item.trim()) throw new Error('Enter an element selector.');
+      if (!st.item.trim()) throw new Error(trUi('Enter an element selector.', "Indique un sélecteur d'éléments."));
       const t = await tab();
       const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: extractCustom, args: [spec()] });
       st.preview = (r && r[0] && r[0].result) || [];
@@ -94,18 +95,18 @@ export function customScraper(ctx) {
         const r = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: extractCustom, args: [spec()] });
         st.rows = (r && r[0] && r[0].result) || [];
       } else {
-        if (!/\{page\}/.test(st.pages.pattern)) throw new Error('The URL pattern must contain {page}.');
+        if (!/\{page\}/.test(st.pages.pattern)) throw new Error(trUi('The URL pattern must contain {page}.', "Le motif d'URL doit contenir {page}."));
         const urls = pageUrls(st.pages.pattern, st.pages.from, st.pages.to, st.pages.step);
         for (let i = 0; i < urls.length && !st.stop; i++) {
-          st.progress = `Page ${i + 1} / ${urls.length} · ${st.rows.length} rows`;
+          st.progress = (uiFrench ? `Page ${i + 1} / ${urls.length} · ${st.rows.length} lignes` : `Page ${i + 1} / ${urls.length} · ${st.rows.length} rows`);
           render();
           try {
             const res = await fetch(urls[i], { credentials: 'include' });
             const doc = parseHtml(await res.text());
             const rows = extractCustom(spec(), doc, urls[i]).map((r) => ({ ...r, page_url: urls[i] }));
             st.rows.push(...rows);
-            if (!rows.length && i > 0) { st.progress = 'Empty page: stopping.'; break; }
-          } catch (e) { st.error = 'Page ' + urls[i] + ': ' + e.message; }
+            if (!rows.length && i > 0) { st.progress = trUi('Empty page: stopping.', "Page vide : arrêt."); break; }
+          } catch (e) { st.error = 'Page ' + urls[i] + trUi(': ', " : ") + e.message; }
           await new Promise((ok) => setTimeout(ok, 800));
         }
       }
@@ -118,41 +119,41 @@ export function customScraper(ctx) {
   function render() {
     clear(el);
     const field = (f, i) => h('div', { class: 'kvedit-row custom-field' },
-      h('input', { type: 'text', value: f.name, placeholder: 'Column', oninput: (e) => (f.name = e.target.value) }),
-      h('input', { type: 'text', class: 'mono', value: f.sel, placeholder: 'Sub-selector (empty = element)', oninput: (e) => (f.sel = e.target.value) }),
-      h('select', { onchange: (e) => (f.attr = e.target.value) }, [['text', 'Text'], ['href', 'Link (href)'], ['src', 'Image (src)'], ['html', 'HTML'], ['title', 'title'], ['alt', 'alt'], ['content', 'content'], ['datetime', 'datetime'], ['data-id', 'data-id']].map(([v, l]) => h('option', { value: v, selected: f.attr === v }, l))),
-      h('button', { class: 'icon-btn', title: 'Remove', 'aria-label': 'Remove', onclick: () => (st.fields.splice(i, 1), render()) }, '×'));
+      h('input', { type: 'text', value: f.name, placeholder: trUi('Column', "Colonne"), oninput: (e) => (f.name = e.target.value) }),
+      h('input', { type: 'text', class: 'mono', value: f.sel, placeholder: trUi('Sub-selector (empty = element)', "Sous-sélecteur (vide = élément)"), oninput: (e) => (f.sel = e.target.value) }),
+      h('select', { onchange: (e) => (f.attr = e.target.value) }, [['text', trUi('Text', "Texte")], ['href', trUi('Link (href)', "Lien (href)")], ['src', 'Image (src)'], ['html', 'HTML'], ['title', 'title'], ['alt', 'alt'], ['content', 'content'], ['datetime', 'datetime'], ['data-id', 'data-id']].map(([v, l]) => h('option', { value: v, selected: f.attr === v }, l))),
+      h('button', { class: 'icon-btn', title: trUi('Remove', "Retirer"), 'aria-label': trUi('Remove', "Retirer"), onclick: () => (st.fields.splice(i, 1), render()) }, '×'));
     el.append(
-      h('div', { class: 'card-head' }, h('h2', null, 'Custom selector')),
-      h('p', { class: 'stats' }, 'To extract exactly what you want: point to the repeated elements (cards, rows…), then the columns to read in each one. CSS or XPath.'),
-      h('div', { class: 'row' }, h('input', { type: 'text', class: 'mono grow', value: st.item, placeholder: '.product-card  or  //ul[@id="list"]/li', oninput: (e) => (st.item = e.target.value) }), h('button', { class: 'btn', onclick: pick }, icon('target', 14), 'Choose')),
-      h('div', { class: 'kvedit' }, st.fields.map(field), h('button', { class: 'link-btn', onclick: () => (st.fields.push({ name: 'column ' + (st.fields.length + 1), sel: '', attr: 'text' }), render()) }, '+ Add a column')),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.pages.on, onchange: (e) => ((st.pages.on = e.target.checked), render()) }), 'Several pages (URL pattern)'),
-      st.pages.on ? h('div', { class: 'stack' }, h('input', { type: 'text', class: 'mono', value: st.pages.pattern, placeholder: 'https://example.com/products?page={page}', oninput: (e) => (st.pages.pattern = e.target.value) }),
-        h('div', { class: 'opts3' }, ...[['from', 'From'], ['to', 'To'], ['step', 'Step']].map(([k, l]) => h('label', { class: 'field' }, l, h('input', { type: 'number', min: 0, value: st.pages[k], oninput: (e) => (st.pages[k] = +e.target.value) })))),
-        h('p', { class: 'stats' }, 'Each page is downloaded with your cookies, one every 0.8 s (200 at most). Content added by JavaScript after loading is not seen.')) : null,
+      h('div', { class: 'card-head' }, h('h2', null, trUi('Custom selector', "Sélecteur personnalisé"))),
+      h('p', { class: 'stats' }, trUi('To extract exactly what you want: point to the repeated elements (cards, rows…), then the columns to read in each one. CSS or XPath.', "Pour extraire exactement ce que tu veux : désigne les éléments répétés (cartes, lignes…), puis les colonnes à lire dans chacun. CSS ou XPath.")),
+      h('div', { class: 'row' }, h('input', { type: 'text', class: 'mono grow', value: st.item, placeholder: trUi('.product-card  or  //ul[@id="list"]/li', ".product-card  ou  //ul[@id=\"list\"]/li"), oninput: (e) => (st.item = e.target.value) }), h('button', { class: 'btn', onclick: pick }, icon('target', 14), trUi('Choose', "Choisir"))),
+      h('div', { class: 'kvedit' }, st.fields.map(field), h('button', { class: 'link-btn', onclick: () => (st.fields.push({ name: trUi('column ', "colonne ") + (st.fields.length + 1), sel: '', attr: 'text' }), render()) }, trUi('+ Add a column', "+ Ajouter une colonne"))),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.pages.on, onchange: (e) => ((st.pages.on = e.target.checked), render()) }), trUi('Several pages (URL pattern)', "Plusieurs pages (motif d'URL)")),
+      st.pages.on ? h('div', { class: 'stack' }, h('input', { type: 'text', class: 'mono', value: st.pages.pattern, placeholder: trUi('https://example.com/products?page={page}', "https://exemple.fr/produits?page={page}"), oninput: (e) => (st.pages.pattern = e.target.value) }),
+        h('div', { class: 'opts3' }, ...[['from', trUi('From', "De")], ['to', trUi('To', "À")], ['step', trUi('Step', "Pas")]].map(([k, l]) => h('label', { class: 'field' }, l, h('input', { type: 'number', min: 0, value: st.pages[k], oninput: (e) => (st.pages[k] = +e.target.value) })))),
+        h('p', { class: 'stats' }, trUi('Each page is downloaded with your cookies, one every 0.8 s (200 at most). Content added by JavaScript after loading is not seen.', "Chaque page est téléchargée avec tes cookies, une toutes les 0,8 s (200 au plus). Le contenu ajouté par JavaScript après chargement n'est pas vu."))) : null,
       st.error ? h('p', { class: 'notice error' }, icon('alert'), h('span', null, st.error)) : null,
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: test, disabled: st.running }, 'Test on this page'), st.running ? h('button', { class: 'btn danger', onclick: () => (st.stop = true) }, icon('stop'), 'Stop') : h('button', { class: 'btn primary', onclick: run }, icon('play'), 'Extract')),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: test, disabled: st.running }, trUi('Test on this page', "Tester sur cette page")), st.running ? h('button', { class: 'btn danger', onclick: () => (st.stop = true) }, icon('stop'), trUi('Stop', "Arrêter")) : h('button', { class: 'btn primary', onclick: run }, icon('play'), trUi('Extract', "Extraire"))),
       st.progress ? h('p', { class: 'stats' }, st.progress) : null,
-      st.preview && !st.rows ? table(st.preview, 5, st.preview.length + ' element(s) found on this page') : null,
+      st.preview && !st.rows ? table(st.preview, 5, st.preview.length + trUi(' element(s) found on this page', " élément(s) trouvé(s) sur cette page")) : null,
       st.rows && !st.running ? h('div', { class: 'stack' }, results(), st.rows.length ? h('div', { class: 'row' },
         h('button', { class: 'btn grow', onclick: async () => downloadCsv(fileStem(hostOf((await getActiveTab()).url), 'selection'), st.rows) }, icon('download'), 'CSV'),
         h('button', { class: 'btn grow', onclick: async () => downloadJson(fileStem(hostOf((await getActiveTab()).url), 'selection'), st.rows) }, icon('download'), 'JSON'),
-        h('button', { class: 'btn grow', onclick: () => copyTsv(st.rows).then(() => ctx.toast('Copied for a spreadsheet')) }, icon('copy'), 'Copy')) : null) : null,
+        h('button', { class: 'btn grow', onclick: () => copyTsv(st.rows).then(() => ctx.toast(trUi('Copied for a spreadsheet', "Copié pour un tableur"))) }, icon('copy'), trUi('Copy', "Copier"))) : null) : null,
     );
   }
 
   /** Results: table, or photos when a column contains some. */
   function results() {
     const imgs = st.rows.length ? imagesOfRows(st.rows, colsOf(st.rows)) : [];
-    if (!imgs.length) return table(st.rows, 20, st.rows.length + ' row(s) extracted');
-    const withFiles = (files) => [{ name: 'table.csv', content: '\ufeff' + toCsv(st.rows.map((row, i) => ({ ...row, image_file: imgs.filter((x) => x.rows.includes(i) && files.has(x.url)).map((x) => 'images/' + files.get(x.url)).join(' ') }))) }];
-    return h('div', { class: 'stack' }, seg([['table', 'Table'], ['gallery', 'Photos', imgs.length]], st.view, (v) => ((st.view = v), render())),
-      st.view === 'gallery' ? gallery(imgs, ctx, { host: st.host, extra: withFiles, state: st.gallery }) : table(st.rows, 20, st.rows.length + ' row(s) extracted'));
+    if (!imgs.length) return table(st.rows, 20, st.rows.length + trUi(' row(s) extracted', " ligne(s) extraite(s)"));
+    const withFiles = (files) => [{ name: trUi('table.csv', "tableau.csv"), content: '\ufeff' + toCsv(st.rows.map((row, i) => ({ ...row, image_file: imgs.filter((x) => x.rows.includes(i) && files.has(x.url)).map((x) => 'images/' + files.get(x.url)).join(' ') }))) }];
+    return h('div', { class: 'stack' }, seg([['table', trUi('Table', "Tableau")], ['gallery', 'Photos', imgs.length]], st.view, (v) => ((st.view = v), render())),
+      st.view === 'gallery' ? gallery(imgs, ctx, { host: st.host, extra: withFiles, state: st.gallery }) : table(st.rows, 20, st.rows.length + trUi(' row(s) extracted', " ligne(s) extraite(s)")));
   }
 
   function table(rows, limit, caption) {
-    if (!rows.length) return h('p', { class: 'notice' }, 'No matching element.');
+    if (!rows.length) return h('p', { class: 'notice' }, trUi('No matching element.', "Aucun élément ne correspond."));
     const cols = Object.keys(rows[0]);
     const pics = new Set(imageColumns(rows, colsOf(rows)).map((c) => c.key));
     const imgs = imagesOfRows(rows, colsOf(rows));

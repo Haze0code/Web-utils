@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 // Accessibility module: automatic WCAG checks, highlighting in the page, contrast tester.
 import { h, clear } from '../../core/dom.js';
 import { hostOf } from '../../core/page.js';
@@ -17,41 +18,41 @@ export async function analyseA11y(tab) {
 
 export function mount(root, ctx) {
   const ui = { view: 'issues', open: new Set(), fg: '#555555', bg: '#ffffff' };
-  const show = async (sel) => { try { const ok = await runInPage(tool.api.st.tab.id, highlight, [sel]); if (!ok) ctx.toast('Element not found (did the page change?)', 'error'); } catch (e) { ctx.toast(e.message, 'error'); } };
+  const show = async (sel) => { try { const ok = await runInPage(tool.api.st.tab.id, highlight, [sel]); if (!ok) ctx.toast(trUi('Element not found (did the page change?)', "Élément introuvable (la page a changé ?)"), 'error'); } catch (e) { ctx.toast(e.message, 'error'); } };
   const tool = pageTool(root, ctx, {
     cls: 'a11y',
-    label: 'Check accessibility',
+    label: trUi('Check accessibility', "Contrôler l'accessibilité"),
     collect: async (tab) => { const r = await analyseA11y(tab); recordScore(tab.url, 'a11y', r.score).catch(() => {}); return r; },
     render(body, r) {
       const n = (s) => r.list.filter((f) => f.sev === s).reduce((k, f) => k + Math.max(1, f.items.length), 0);
-      add(body, statsRow(stat(r.score + '/100', 'score'), stat(n('danger'), 'blocking'), stat(n('warn'), 'to fix'), stat(r.res.checkedText, 'texts tested')));
-      add(body, seg([['issues', 'Issues', r.list.length], ['contrast', 'Contrast tester']], ui.view, (v) => ((ui.view = v), tool.api.redraw())));
+      add(body, statsRow(stat(r.score + '/100', 'score'), stat(n('danger'), trUi('blocking', "bloquants")), stat(n('warn'), trUi('to fix', "à corriger")), stat(r.res.checkedText, trUi('texts tested', "textes testés"))));
+      add(body, seg([['issues', trUi('Issues', "Problèmes"), r.list.length], ['contrast', trUi('Contrast tester', "Testeur de contraste")]], ui.view, (v) => ((ui.view = v), tool.api.redraw())));
       if (ui.view === 'issues') {
-        if (!r.list.length) add(body, notice('No issues detected automatically.'));
+        if (!r.list.length) add(body, notice(trUi('No issues detected automatically.', "Aucun problème détecté automatiquement.")));
         for (const f of r.list) {
           const open = ui.open.has(f.id);
           add(body, h('section', { class: 'card finding-card sev-' + f.sev },
-            h('button', { class: 'ep-head', 'aria-expanded': String(open), onclick: () => (open ? ui.open.delete(f.id) : ui.open.add(f.id), tool.api.redraw()) }, h('span', { class: 'sev' }, { danger: 'Blocking', warn: 'To fix', info: 'Advice' }[f.sev]), h('b', { class: 'grow' }, f.title), h('span', { class: 'stats' }, f.ref)),
-            open ? h('div', { class: 'stack' }, f.fix ? small(f.fix) : null, f.items.map((it) => h('div', { class: 'a11y-item' }, h('div', { class: 'grow' }, h('code', { class: 'mono' }, trunc(it.sel, 90)), it.extra ? h('small', null, trunc(it.extra, 140)) : null), btn('Show', () => show(it.sel), { ic: 'target' })))) : null));
+            h('button', { class: 'ep-head', 'aria-expanded': String(open), onclick: () => (open ? ui.open.delete(f.id) : ui.open.add(f.id), tool.api.redraw()) }, h('span', { class: 'sev' }, { danger: trUi('Blocking', "Bloquant"), warn: trUi('To fix', "À corriger"), info: trUi('Advice', "Conseil") }[f.sev]), h('b', { class: 'grow' }, f.title), h('span', { class: 'stats' }, f.ref)),
+            open ? h('div', { class: 'stack' }, f.fix ? small(f.fix) : null, f.items.map((it) => h('div', { class: 'a11y-item' }, h('div', { class: 'grow' }, h('code', { class: 'mono' }, trunc(it.sel, 90)), it.extra ? h('small', null, trunc(it.extra, 140)) : null), btn(trUi('Show', "Voir"), () => show(it.sel), { ic: 'target' })))) : null));
         }
-        add(body, h('div', { class: 'row' }, btn('Clear highlight', () => show(''), {}), btn('Export (JSON)', () => downloadJson(fileStem(r.host, 'accessibility'), { url: r.res.url, score: r.score, findings: r.list }), { ic: 'download' })));
-        add(body, small('Automatic tests only catch about a third of issues: keyboard and screen reader testing is still needed.'));
+        add(body, h('div', { class: 'row' }, btn(trUi('Clear highlight', "Effacer la mise en évidence"), () => show(''), {}), btn(trUi('Export (JSON)', "Exporter (JSON)"), () => downloadJson(fileStem(r.host, 'accessibility'), { url: r.res.url, score: r.score, findings: r.list }), { ic: 'download' })));
+        add(body, small(trUi('Automatic tests only catch about a third of issues: keyboard and screen reader testing is still needed.', "Les tests automatiques ne repèrent qu'environ un tiers des problèmes : la navigation au clavier et au lecteur d'écran reste nécessaire.")));
       } else {
         const out = h('div', { class: 'stack' });
         const draw = () => {
           clear(out);
           let ratio;
           try { ratio = contrast(ui.fg, ui.bg); } catch { return; }
-          const ok = (min) => (ratio >= min ? 'Pass' : 'Fail');
-          add(out, h('div', { class: 'contrast-sample', style: `color:${ui.fg};background:${ui.bg}` }, h('b', null, 'Sample text'), h('span', null, 'Small demo text')),
-            statsRow(stat(ratio.toFixed(2) + ':1', 'ratio'), stat(ok(4.5), 'AA text'), stat(ok(3), 'AA large text'), stat(ok(7), 'AAA')));
+          const ok = (min) => (ratio >= min ? trUi('Pass', "Conforme") : trUi('Fail', "Insuffisant"));
+          add(out, h('div', { class: 'contrast-sample', style: `color:${ui.fg};background:${ui.bg}` }, h('b', null, trUi('Sample text', "Texte d'exemple")), h('span', null, trUi('Small demo text', "Petit texte de démonstration"))),
+            statsRow(stat(ratio.toFixed(2) + ':1', trUi('ratio', "rapport")), stat(ok(4.5), trUi('AA text', "AA texte")), stat(ok(3), trUi('AA large text', "AA grand texte")), stat(ok(7), 'AAA')));
         };
-        const pick = (k) => h('label', null, k === 'fg' ? 'Text' : 'Background', h('input', { type: 'color', value: ui[k], oninput: (e) => ((ui[k] = e.target.value), draw()) }));
-        add(body, card('Contrast of two colors', null, h('div', { class: 'row' }, pick('fg'), pick('bg')), out));
+        const pick = (k) => h('label', null, k === 'fg' ? trUi('Text', "Texte") : trUi('Background', "Fond"), h('input', { type: 'color', value: ui[k], oninput: (e) => ((ui[k] = e.target.value), draw()) }));
+        add(body, card(trUi('Contrast of two colors', "Contraste de deux couleurs"), null, h('div', { class: 'row' }, pick('fg'), pick('bg')), out));
         draw();
       }
     },
-    foot: 'Checks run on the open page. "Show" outlines the element in red.',
+    foot: trUi('Checks run on the open page. "Show" outlines the element in red.', "Contrôles faits dans la page ouverte. « Voir » encadre l'élément en rouge."),
   });
   return { unmount() { tool.unmount(); if (tool.api.st.tab) runInPage(tool.api.st.tab.id, highlight, ['']).catch(() => {}); } };
 }

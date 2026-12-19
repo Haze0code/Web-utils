@@ -17,7 +17,7 @@
   chrome.storage.local.get(key).then((values) => { if (!updated) configure(values[key]); });
 
   document.addEventListener('copy', (event) => {
-    if (!settings?.copy || settings.excluded?.includes(location.hostname) || !rules || !chrome.runtime?.id ||
+    if (window.__wuCopyingLink || !settings?.copy || settings.excluded?.includes(location.hostname) || !rules || !chrome.runtime?.id ||
         !event.isTrusted || event.defaultPrevented || !event.clipboardData) return;
     const field = event.composedPath()[0];
     if (field.type === 'password') return;

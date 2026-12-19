@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 import { h } from '../../core/dom.js';
 import { btn, small } from '../../core/ui.js';
 
@@ -35,24 +36,24 @@ export function preferredSubtitles(tracks, values, field) {
 
 export function videoPreferences(ctx, apply) {
   const values = { ...defaults };
-  const quality = h('select', null, h('option', { value: '0' }, 'Best available'),
+  const quality = h('select', null, h('option', { value: '0' }, trUi('Best available', "Meilleure disponible")),
     LIMITS.map((n) => h('option', { value: String(n) }, n + 'p')));
-  const container = h('select', null, h('option', { value: '' }, 'Automatic'),
+  const container = h('select', null, h('option', { value: '' }, trUi('Automatic', "Automatique")),
     ['mp4', 'mkv'].map((v) => h('option', { value: v }, v.toUpperCase())));
   const audio = h('input', { type: 'text', placeholder: 'fr', maxlength: 16 });
   const subs = h('input', { type: 'text', placeholder: 'fr, en', maxlength: 80 });
   const autoSize = h('input', { type: 'checkbox' });
   const fields = h('fieldset', { class: 'stack tight', disabled: true },
-    h('label', { class: 'field' }, 'Preferred resolution', quality),
-    h('label', { class: 'field' }, 'yt-dlp format with FFmpeg', container),
-    h('label', { class: 'field' }, 'HLS and DASH audio language', audio),
-    h('label', { class: 'field' }, 'Separate subtitle languages', subs),
-    small('Comma-separated language codes. Leave blank for the original selection.'),
-    h('label', { class: 'check' }, autoSize, 'Automatically estimate size with yt-dlp'),
-    small('When you open Videos, the local engine can inspect the video page without using your YouTube session.'),
-    btn('Save and apply', save, { kind: 'primary' }));
+    h('label', { class: 'field' }, trUi('Preferred resolution', "Résolution préférée"), quality),
+    h('label', { class: 'field' }, trUi('yt-dlp format with FFmpeg', "Format yt-dlp avec FFmpeg"), container),
+    h('label', { class: 'field' }, trUi('HLS and DASH audio language', "Piste audio des flux HLS et DASH"), audio),
+    h('label', { class: 'field' }, trUi('Separate subtitle languages', "Langues des sous-titres séparés"), subs),
+    small(trUi('Comma-separated language codes. Leave blank for the original selection.', "Codes de langue séparés par des virgules. Laisse vide pour conserver le choix initial.")),
+    h('label', { class: 'check' }, autoSize, trUi('Automatically estimate size with yt-dlp', "Estimer automatiquement la taille avec yt-dlp")),
+    small(trUi('When you open Videos, the local engine can inspect the video page without using your YouTube session.', "À l’ouverture de Vidéos, le moteur local peut analyser la page vidéo sans utiliser ta session YouTube.")),
+    btn(trUi('Save and apply', "Enregistrer et appliquer"), save, { kind: 'primary' }));
   const node = h('details', { class: 'foot video-defaults' },
-    h('summary', null, 'Video preferences'), fields);
+    h('summary', null, trUi('Video preferences', "Préférences vidéo")), fields);
   const ready = chrome.storage.local.get(key).then((data) => {
     const saved = data[key] || {};
     if (LIMITS.includes(saved.height)) values.height = saved.height;
@@ -71,7 +72,7 @@ export function videoPreferences(ctx, apply) {
     const codes = [...new Set(subs.value.split(/[,\s]+/).filter(Boolean).map(language))];
     const lang = language(audio.value);
     if (codes.length > 10 || [...codes, lang].some((v) => v && !/^[a-z]{2,3}(-[a-z0-9]{1,8})*$/.test(v))) {
-      return ctx.toast('Use codes such as fr, en or pt-BR. Up to ten languages.', 'error');
+      return ctx.toast(trUi('Use codes such as fr, en or pt-BR. Up to ten languages.', "Utilise des codes comme fr, en ou pt-BR. Dix langues au maximum."), 'error');
     }
     const next = { height: Number(quality.value), container: container.value,
       language: lang, subtitles: codes.join(', '), autoSize: autoSize.checked };
@@ -80,7 +81,7 @@ export function videoPreferences(ctx, apply) {
       await chrome.storage.local.set({ [key]: next });
       Object.assign(values, next);
       apply();
-      ctx.toast('Video preferences saved');
+      ctx.toast(trUi('Video preferences saved', "Préférences vidéo enregistrées"));
     } catch (e) { ctx.toast(e.message, 'error'); }
     finally { fields.disabled = false; }
   }

@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 // Capture module: visible part, full page or element, then annotation (frame, arrow, text, masking) and export.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab, hostOf, isInjectable } from '../../core/page.js';
@@ -22,7 +23,7 @@ export function mount(root, ctx) {
   add(root, h('div', { class: 'capture stack' }, tabs, el, video.el));
   function show(mode) {
     clear(tabs);
-    add(tabs, seg([['image', 'Image'], ['video', 'Video']], mode, show));
+    add(tabs, seg([['image', 'Image'], ['video', trUi('Video', "Vidéo")]], mode, show));
     el.hidden = mode !== 'image';
     video.el.hidden = mode === 'image';
   }
@@ -30,7 +31,7 @@ export function mount(root, ctx) {
 
   async function take(mode) {
     const tab = await getActiveTab();
-    if (!tab || !isInjectable(tab.url)) return ctx.toast('Open an ordinary web page', 'error');
+    if (!tab || !isInjectable(tab.url)) return ctx.toast(trUi('Open an ordinary web page', "Ouvre une page web ordinaire"), 'error');
     st.error = '';
     st.busy = mode;
     render();
@@ -40,10 +41,10 @@ export function mount(root, ctx) {
       else if (mode === 'full') {
         const r = await bgCommand('capture:shot', { tabId: tab.id, full: true });
         dataUrl = r.dataUrl;
-        if (r.truncated) note = 'Very long page: capture limited to the first 16,000 pixels.';
+        if (r.truncated) note = trUi('Very long page: capture limited to the first 16,000 pixels.', "Page très longue : capture limitée aux 16 000 premiers pixels.");
       } else {
-        ctx.toast('Click the element to capture on the page');
-        const pick = await runInPage(tab.id, pickElement, ['Click the element to capture · Esc to cancel']);
+        ctx.toast(trUi('Click the element to capture on the page', "Clique sur l'élément à capturer dans la page"));
+        const pick = await runInPage(tab.id, pickElement, [trUi('Click the element to capture · Esc to cancel', "Clique sur l'élément à capturer · Échap pour annuler")]);
         if (!pick) { st.busy = ''; return render(); }
         const r = await bgCommand('capture:shot', { tabId: tab.id, clip: pick.rect }).catch(() => null);
         if (r && r.dataUrl) dataUrl = r.dataUrl;
@@ -52,12 +53,12 @@ export function mount(root, ctx) {
           const vis = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
           const off = await runInPage(tab.id, () => [scrollX, scrollY, devicePixelRatio]);
           dataUrl = await cropDataUrl(vis, { x: pick.rect.x - off[0], y: pick.rect.y - off[1], width: pick.rect.width, height: pick.rect.height }, off[2]);
-          note = 'Debugger unavailable: element cropped from the visible area.';
+          note = trUi('Debugger unavailable: element cropped from the visible area.', "Débogueur indisponible : élément recadré depuis la partie visible.");
         }
       }
       st.shot = { dataUrl, url: tab.url, host: hostOf(tab.url), title: tab.title, note, at: new Date() };
     } catch (e) {
-      st.error = 'Capture failed: ' + ((e && e.message) || e);
+      st.error = trUi('Capture failed: ', "Capture impossible : ") + ((e && e.message) || e);
     }
     st.busy = '';
     render();
@@ -65,20 +66,20 @@ export function mount(root, ctx) {
 
   function render() {
     clear(el);
-    add(el, card('New capture', null, h('div', { class: 'row wrap' },
-      btn(st.busy === 'visible' ? 'Capturing…' : 'Visible area', () => take('visible'), { kind: 'primary', disabled: !!st.busy }),
-      btn(st.busy === 'full' ? 'Capturing…' : 'Full page', () => take('full'), { disabled: !!st.busy }),
-      btn(st.busy === 'element' ? 'Pick an element…' : 'One element', () => take('element'), { ic: 'target', disabled: !!st.busy })),
-      small('"Full page" and "One element" use Chrome\'s debugger: a banner shows during the capture.')));
+    add(el, card(trUi('New capture', "Nouvelle capture"), null, h('div', { class: 'row wrap' },
+      btn(st.busy === 'visible' ? trUi('Capturing…', "Capture…") : trUi('Visible area', "Partie visible"), () => take('visible'), { kind: 'primary', disabled: !!st.busy }),
+      btn(st.busy === 'full' ? trUi('Capturing…', "Capture…") : trUi('Full page', "Page entière"), () => take('full'), { disabled: !!st.busy }),
+      btn(st.busy === 'element' ? trUi('Pick an element…', "Choisis un élément…") : trUi('One element', "Un élément"), () => take('element'), { ic: 'target', disabled: !!st.busy })),
+      small(trUi('"Full page" and "One element" use Chrome\'s debugger: a banner shows during the capture.', "« Page entière » et « Un élément » utilisent le débogueur de Chrome : une bannière apparaît le temps de la capture."))));
     if (st.error) add(el, notice(st.error, 'error'));
     if (!st.shot) return;
     const canvas = h('canvas', { class: 'shot-canvas' });
     const toolbar = h('div', { class: 'row wrap shot-tools' });
-    add(el, card('Annotate', st.shot.at.toLocaleTimeString('en-GB'), st.shot.note ? small(st.shot.note) : null, toolbar, h('div', { class: 'shot-wrap' }, canvas),
+    add(el, card(trUi('Annotate', "Annoter"), st.shot.at.toLocaleTimeString(trUi('en-GB', "fr-FR")), st.shot.note ? small(st.shot.note) : null, toolbar, h('div', { class: 'shot-wrap' }, canvas),
       decorPanel(),
-      h('div', { class: 'row wrap' }, btn('Download', save, { kind: 'primary', ic: 'download' }),
-        h('select', { class: 'fit', 'aria-label': 'Format', onchange: (e) => (st.format = e.target.value) }, [['png', 'PNG'], ['webp', 'WebP (small)'], ['jpg', 'JPG'], ['pdf', 'PDF']].map(([v, l]) => h('option', { value: v, selected: st.format === v }, l))),
-        btn('Copy image', copyImg, { ic: 'copy' }), btn('Edit', async () => sendTo(ctx, 'studio', { files: [new File([await toBlob(finalCanvas(), 'image/png')], fileStem(st.shot.host, 'capture') + '.png', { type: 'image/png' })] }), { ic: 'studio' }), btn('Undo last addition', () => st.editor && st.editor.undo()), btn('Clear all', () => st.editor && st.editor.clear()), btn('Close', () => ((st.shot = null), render())))));
+      h('div', { class: 'row wrap' }, btn(trUi('Download', "Télécharger"), save, { kind: 'primary', ic: 'download' }),
+        h('select', { class: 'fit', 'aria-label': 'Format', onchange: (e) => (st.format = e.target.value) }, [['png', 'PNG'], ['webp', trUi('WebP (small)', "WebP (léger)")], ['jpg', 'JPG'], ['pdf', 'PDF']].map(([v, l]) => h('option', { value: v, selected: st.format === v }, l))),
+        btn(trUi('Copy image', "Copier l'image"), copyImg, { ic: 'copy' }), btn(trUi('Edit', "Retoucher"), async () => sendTo(ctx, 'studio', { files: [new File([await toBlob(finalCanvas(), 'image/png')], fileStem(st.shot.host, 'capture') + '.png', { type: 'image/png' })] }), { ic: 'studio' }), btn(trUi('Undo last addition', "Annuler le dernier ajout"), () => st.editor && st.editor.undo()), btn(trUi('Clear all', "Tout effacer"), () => st.editor && st.editor.clear()), btn(trUi('Close', "Fermer"), () => ((st.shot = null), render())))));
     loadImage(st.shot.dataUrl).then((img) => {
       st.editor = createEditor(canvas, img, () => st.redecorate && st.redecorate());
       st.redecorate();
@@ -96,13 +97,13 @@ export function mount(root, ctx) {
 
   function decorPanel() {
     const d = st.decor, prev = h('div', { class: 'decor-preview', hidden: true });
-    const draw = () => { if (!st.editor) return; prev.hidden = isPlain(d); clear(prev); if (!isPlain(d)) { const c = finalCanvas(); add(prev, h('img', { alt: 'Preview of the styled capture', src: c.toDataURL('image/webp', 0.8) })); } };
+    const draw = () => { if (!st.editor) return; prev.hidden = isPlain(d); clear(prev); if (!isPlain(d)) { const c = finalCanvas(); add(prev, h('img', { alt: trUi('Preview of the styled capture', "Aperçu de la capture habillée"), src: c.toDataURL('image/webp', 0.8) })); } };
     const set = (k, n) => (e) => { d[k] = n ? +e.target.value : e.target.value; draw(); };
     const sel = (label, list, k) => h('label', null, label, h('select', { onchange: set(k) }, list.map(([v, l]) => h('option', { value: v, selected: d[k] === v }, l))));
     const rng = (label, k, max) => h('label', null, label, h('input', { type: 'range', min: 0, max, value: d[k], onchange: set(k, true) }));
-    const box = h('details', { class: 'foot', open: !isPlain(d), ontoggle: draw }, h('summary', null, 'Style it: frame, background, rounded corners'),
-      h('div', { class: 'opts' }, sel('Frame', FRAMES, 'frame'), sel('Background', BACKGROUNDS, 'bg'), rng('Margin', 'pad', 20), rng('Rounding', 'radius', 30),
-        h('label', { class: 'check wide' }, h('input', { type: 'checkbox', checked: d.shadow, onchange: (e) => { d.shadow = e.target.checked; draw(); } }), 'Drop shadow (with a background)')), prev);
+    const box = h('details', { class: 'foot', open: !isPlain(d), ontoggle: draw }, h('summary', null, trUi('Style it: frame, background, rounded corners', "Habiller : cadre, fond, coins arrondis")),
+      h('div', { class: 'opts' }, sel(trUi('Frame', "Cadre"), FRAMES, 'frame'), sel(trUi('Background', "Fond"), BACKGROUNDS, 'bg'), rng(trUi('Margin', "Marge"), 'pad', 20), rng(trUi('Rounding', "Arrondi"), 'radius', 30),
+        h('label', { class: 'check wide' }, h('input', { type: 'checkbox', checked: d.shadow, onchange: (e) => { d.shadow = e.target.checked; draw(); } }), trUi('Drop shadow (with a background)', "Ombre portée (avec un fond)"))), prev);
     st.redecorate = draw;
     return box;
   }
@@ -120,15 +121,15 @@ export function mount(root, ctx) {
       const jpg = await toBlob(f, 'image/jpeg', 0.92);
       if (st.format === 'jpg') return download(name, jpg, 'image/jpeg');
       download(name, makePdf([{ jpeg: new Uint8Array(await jpg.arrayBuffer()), w: f.width, h: f.height }], st.shot.title || ''), 'application/pdf');
-    } catch (e) { ctx.toast('Export failed: ' + e.message, 'error'); }
+    } catch (e) { ctx.toast(trUi('Export failed: ', "Export impossible : ") + e.message, 'error'); }
   }
 
   async function copyImg() {
     try {
       const blob = await toBlob(finalCanvas(), 'image/png');
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      ctx.toast('Image copied');
-    } catch (e) { ctx.toast('Copy refused: ' + e.message, 'error'); }
+      ctx.toast(trUi('Image copied', "Image copiée"));
+    } catch (e) { ctx.toast(trUi('Copy refused: ', "Copie refusée : ") + e.message, 'error'); }
   }
 
   render();
@@ -138,7 +139,7 @@ export function mount(root, ctx) {
     if (!p) return;
     await chrome.storage.local.remove('capture:pending');
     if (Date.now() - p.at > 60000) return;
-    st.shot = { dataUrl: p.dataUrl, url: p.url, host: hostOf(p.url), title: p.title, note: 'Element captured from the right-click menu.', at: new Date(p.at) };
+    st.shot = { dataUrl: p.dataUrl, url: p.url, host: hostOf(p.url), title: p.title, note: trUi('Element captured from the right-click menu.', "Élément capturé depuis le menu clic droit."), at: new Date(p.at) };
     render();
   });
   return { unmount: video.stop };

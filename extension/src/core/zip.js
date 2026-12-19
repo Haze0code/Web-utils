@@ -1,3 +1,4 @@
+import { trUi } from './locale.js';
 // Minimal ZIP archive (no compression): enough to download text files in one go.
 const TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 
@@ -15,7 +16,7 @@ export function makeZip(files) {
   let offset = 0;
   const seen = new Set();
   for (const f of files) {
-    let name = String(f.name).replace(/^\/+/, '').replace(/\.\.\//g, '') || 'file';
+    let name = String(f.name).replace(/^\/+/, '').replace(/\.\.\//g, '') || trUi('file', "fichier");
     while (seen.has(name)) name = name.replace(/(\.[^./]*)?$/, '_$1');
     seen.add(name);
     const data = typeof f.content === 'string' ? enc.encode(f.content) : f.content;

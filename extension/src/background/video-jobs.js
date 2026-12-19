@@ -63,8 +63,12 @@ export function setupVideoJobs(watch) {
   const retries = new Map();
   let settings, heartbeat;
   const recovery = recoveryStore(chrome);
-  const ready = chrome.storage.local.get([HISTORY, SETTINGS, PENDING]).then(async (values) => {
-    settings = preferences(values[SETTINGS]);
+  const ready = chrome.storage.local.get([HISTORY, SETTINGS, PENDING, 'videos:queue-settings']).then(async (values) => {
+    const legacy = values['videos:queue-settings'];
+    settings = preferences(values[SETTINGS] ?? (legacy ? {
+      simultaneous: legacy.parallel, notifications: legacy.notify, retries: legacy.retries
+    } : {}));
+    if (legacy && !values[SETTINGS]) await chrome.storage.local.set({ [SETTINGS]: settings });
     if (Array.isArray(values[HISTORY])) jobs.push(...values[HISTORY].filter((j) => j?.state === 'done').slice(0, LIMIT));
     const restored = await recovery.restore(values[PENDING], jobs);
     for (const { job, options } of restored) {

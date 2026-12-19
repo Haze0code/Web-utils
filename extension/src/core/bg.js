@@ -1,6 +1,7 @@
+import { trUi } from './locale.js';
 // Commands to the background service, with a clear message when it does not answer
 // (extension updated without reloading, service restarted, startup error).
-export const BG_DOWN = 'The Web-utils background service is not responding. Reload the extension in chrome://extensions, then reopen the panel.';
+export const BG_DOWN = trUi('The Web-utils background service is not responding. Reload the extension in chrome://extensions, then reopen the panel.', "Le service d'arrière-plan de Web-utils ne répond pas. Recharge l'extension dans chrome://extensions, puis rouvre le panneau.");
 
 export async function bgCommand(type, payload = {}) {
   let r;

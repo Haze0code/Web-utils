@@ -1,5 +1,6 @@
+import { trUi } from '../../../core/locale.js';
 // Backup / restore of chrome.storage.local. Pure functions.
-export const LABELS = { requests: 'Requests (saved, history, variables)', settings: 'Settings', panel: 'Favorites and recent tools', mock: 'Mock rules', watch: 'Monitors', api: 'API', scraper: 'Scraper', traffic: 'Traffic (settings)', network: 'Network', audit: 'Audit', toolbox: 'Toolbox', other: 'Others' };
+export const LABELS = { requests: trUi('Requests (saved, history, variables)', "Requêtes (enregistrées, historique, variables)"), settings: trUi('Settings', "Réglages"), panel: trUi('Home, favorites and language', "Accueil, favoris et langue"), mock: trUi('Mock rules', "Règles Mock"), watch: trUi('Monitors', "Surveillances"), api: 'API', scraper: 'Scraper', traffic: trUi('Traffic (settings)', "Trafic (réglages)"), network: trUi('Network', "Réseau"), audit: 'Audit', toolbox: trUi('Toolbox', "Boîte à outils"), other: trUi('Others', "Autres") };
 const VERSION = 1;
 // Technical keys not to restore (runtime state).
 const SKIP = /^(trafficState|requests:pending|mock:pendingRule|panel:open|studio:pending|videos:pending-files)$/;
@@ -24,8 +25,8 @@ export function buildBackup(data, groups) {
 
 export function parseBackup(text) {
   let o;
-  try { o = JSON.parse(text); } catch { throw new Error('Unreadable file (invalid JSON).'); }
-  if (!o || o.app !== 'web-utils' || typeof o.data !== 'object') throw new Error('This file is not a Web-utils backup.');
+  try { o = JSON.parse(text); } catch { throw new Error(trUi('Unreadable file (invalid JSON).', "Fichier illisible (JSON invalide).")); }
+  if (!o || o.app !== 'web-utils' || typeof o.data !== 'object') throw new Error(trUi('This file is not a Web-utils backup.', "Ce fichier n'est pas une sauvegarde Web-utils."));
   const data = Object.fromEntries(Object.entries(o.data).filter(([k]) => !SKIP.test(k)));
   return { ...o, data };
 }

@@ -125,7 +125,7 @@ test('Retry transient failures and respect cancellations and access errors', () 
 
 test('Pause and requeue native downloads, retry failures and exclude private transfers', async (t) => {
   const root = 'chrome-extension://jobs/';
-  const storage = {}, ports = [], notifications = [];
+  const storage = { 'videos:queue-settings': { parallel: 3, notify: true, retries: 0 } }, ports = [], notifications = [];
   let listener;
   const previous = globalThis.chrome;
   globalThis.chrome = {
@@ -160,6 +160,8 @@ test('Pause and requeue native downloads, retry failures and exclude private tra
   const start = (title, incognito = false) => send('start', { incognito,
     options: { item: { title, engine: 'yt-dlp', url: 'https://example.org/' + title } } });
   const state = async ({ id }) => (await send('list')).jobs.find((j) => j.id === id).state;
+  assert.deepEqual((await send('list')).settings, { simultaneous: 3, retries: 0, notifications: true });
+  assert.deepEqual(storage['videos:settings'], { simultaneous: 3, retries: 0, notifications: true });
   await send('configure', { settings: { simultaneous: 1, retries: 1, notifications: true } });
   const a = await start('a'), b = await start('b'), c = await start('c');
   assert.equal(ports.length, 1);

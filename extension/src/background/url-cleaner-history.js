@@ -1,8 +1,40 @@
+import { panelLanguage } from '../core/language.js';
 import { setupPrivacy, withSite } from './privacy.js';
 import { activeCleanupRules, automaticCleanupEnabled, cleanupSettings, SETTINGS, setAutomaticCleanup, trackedRedirect } from '../modules/url-cleaner/automatic.js';
 import { createCleanupHistory } from '../modules/url-cleaner/history.js';
 
 import { cleanLink, historyEntries, customNames, PROFILES } from '../modules/url-cleaner/rules.js';
+
+// Local installations without clipboardWrite use the existing page gesture.
+async function copyCleanLink(url, changed, french) {
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    copied = true;
+  } catch {
+    const write = (event) => {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      event.clipboardData.setData('text/plain', url);
+      copied = true;
+    };
+    window.__wuCopyingLink = true;
+    window.addEventListener('copy', write, true);
+    try { document.execCommand('copy'); } finally {
+      window.removeEventListener('copy', write, true);
+      delete window.__wuCopyingLink;
+    }
+  }
+  const tip = document.createElement('div');
+  tip.setAttribute('role', 'status');
+  tip.textContent = !french
+    ? (copied ? (changed ? 'Cleaned link copied' : 'Link copied unchanged') : 'Chrome blocked copying')
+    : copied ? (changed ? 'Lien nettoyé et copié' : 'Lien copié sans modification') : 'Copie refusée par Chrome';
+  tip.style.cssText = 'position:fixed;z-index:2147483647;bottom:18px;left:50%;transform:translateX(-50%);background:#191919;color:white;font:14px system-ui;padding:9px 14px;border-radius:8px';
+  document.documentElement.append(tip);
+  setTimeout(() => tip.remove(), 2200);
+  return copied;
+}
 
 export function setupUrlCleanupHistory(api, watch) {
   const history = createCleanupHistory(api.storage.local);
@@ -54,9 +86,19 @@ export function setupUrlCleanupHistory(api, watch) {
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== 'wu-clean-link' || !/^https?:\/\//i.test(info.linkUrl)) return;
     const link = cleanLink(info.linkUrl, await cleanupSettings());
-    await watch.ensureOffscreen();
-    const result = await api.runtime.sendMessage({ type: 'offscreen:copy-link', url: link.url });
-    if (result?.copied && tab && !tab.incognito) await history.add(historyEntries([link]), 'menu');
+    let copied = false;
+    if (api.runtime.getManifest().permissions.includes('clipboardWrite')) {
+      await watch.ensureOffscreen();
+      const result = await api.runtime.sendMessage({ type: 'offscreen:copy-link', url: link.url });
+      copied = result?.copied;
+    } else if (tab?.id != null) {
+      const results = await api.scripting.executeScript({
+        target: { tabId: tab.id, frameIds: [info.frameId || 0] }, func: copyCleanLink,
+        args: [link.url, link.url !== info.linkUrl, await panelLanguage(api) === 'fr']
+      }).catch(() => []);
+      copied = results[0]?.result;
+    }
+    if (copied && tab && !tab.incognito) await history.add(historyEntries([link]), 'menu');
   });
 
   api.webRequest.onBeforeRedirect.addListener(

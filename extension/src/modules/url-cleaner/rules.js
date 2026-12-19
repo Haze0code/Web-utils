@@ -27,7 +27,9 @@ export const SETTINGS = 'url-cleaner:settings';
 export const PROFILES = ['light', 'standard', 'strict', 'custom'];
 
 export function normalizeSettings(saved = {}) {
-  const profile = PROFILES.includes(saved.profile) ? saved.profile : saved.generic ? 'strict' : 'standard';
+  // The earlier French build allowed the Standard profile plus generic keys.
+  const legacyStrict = saved.profile === 'standard' && saved.generic && 'onCopy' in saved && !('copy' in saved);
+  const profile = legacyStrict ? 'strict' : PROFILES.includes(saved.profile) ? saved.profile : saved.generic ? 'strict' : 'standard';
   return {
     enabled: !!saved.enabled, dynamic: saved.dynamic !== false, excluded: saved.excluded || [],
     profile, copy: !!(saved.copy ?? saved.onCopy), generic: !!saved.generic,

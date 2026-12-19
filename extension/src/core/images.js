@@ -1,3 +1,4 @@
+import { trUi } from './locale.js';
 import { saveContent } from './downloads.js';
 // Images: address recognition, file names, original version, reading bytes. No interface.
 import { runInPage } from './ui.js';
@@ -152,7 +153,7 @@ async function direct(url) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const bytes = new Uint8Array(await r.arrayBuffer());
   const type = sniff(bytes);
-  if (!type) throw new Error('this is not an image');
+  if (!type) throw new Error(trUi('this is not an image', "ce n'est pas une image"));
   return { bytes, type, url };
 }
 
@@ -169,7 +170,7 @@ export async function loadImageBytes(url, { tabId = null, original = false } = {
       if (type) return { bytes, type, url };
     } catch { /* the page cannot do it either */ }
   }
-  throw new Error('Unreadable image: ' + why.message);
+  throw new Error(trUi('Unreadable image: ', "Image illisible : ") + why.message);
 }
 
 export const toBlob = (r) => new Blob([r.bytes], { type: r.type });
@@ -239,7 +240,7 @@ export async function encodeCanvas(canvas, type = 'image/png', quality) {
     const cut = url.indexOf(',');
     if (cut > 0 && url.length > 10) return new Blob([Uint8Array.from(atob(url.slice(cut + 1)), (c) => c.charCodeAt(0))], { type: /^data:([^;,]+)/.exec(url)[1] });
   }
-  return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('could not encode (image too large?)'))), type, quality));
+  return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error(trUi('could not encode (image too large?)', "encodage impossible (image trop grande ?)")))), type, quality));
 }
 
 /** Draws a Blob (SVG included) on a canvas at its real size. */
@@ -247,7 +248,7 @@ export async function drawBlob(blob) {
   const url = URL.createObjectURL(blob);
   try {
     const img = new Image();
-    await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('unreadable image')); img.src = url; });
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error(trUi('unreadable image', "image illisible"))); img.src = url; });
     const canvas = document.createElement('canvas');
     canvas.width = img.naturalWidth || 512;
     canvas.height = img.naturalHeight || 512;

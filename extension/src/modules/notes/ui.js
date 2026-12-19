@@ -1,3 +1,4 @@
+import { trUi } from '../../core/locale.js';
 // Notes module: notes and bookmarks attached to each site, with search and Markdown export.
 import { h, clear } from '../../core/dom.js';
 import { getActiveTab } from '../../core/page.js';
@@ -33,20 +34,20 @@ export function mount(root, ctx) {
     clear(el);
     if (st.host) {
       const n = st.all[st.host] || { text: '', links: [] };
-      const ta = h('textarea', { rows: 8, placeholder: 'Notes on ' + st.host + ': access, contacts, ideas, things to check… (Markdown accepted)', oninput: (e) => { cur().text = e.target.value; cur().updated = Date.now(); save(); } }, n.text || '');
-      add(el, card(st.host, n.updated ? 'changed on ' + new Date(n.updated).toLocaleDateString('en-GB') : null, ta,
-        h('div', { class: 'row wrap' }, btn('Add this page to bookmarks', () => {
+      const ta = h('textarea', { rows: 8, placeholder: trUi('Notes on ', "Notes sur ") + st.host + trUi(': access, contacts, ideas, things to check… (Markdown accepted)', " : accès, contacts, idées, choses à vérifier… (Markdown accepté)"), oninput: (e) => { cur().text = e.target.value; cur().updated = Date.now(); save(); } }, n.text || '');
+      add(el, card(st.host, n.updated ? trUi('changed on ', "modifié le ") + new Date(n.updated).toLocaleDateString(trUi('en-GB', "fr-FR")) : null, ta,
+        h('div', { class: 'row wrap' }, btn(trUi('Add this page to bookmarks', "Ajouter cette page aux repères"), () => {
           const c = cur();
-          if (c.links.some((l) => l.url === st.tab.url)) return ctx.toast('Already bookmarked');
+          if (c.links.some((l) => l.url === st.tab.url)) return ctx.toast(trUi('Already bookmarked', "Déjà dans les repères"));
           c.links.unshift({ url: st.tab.url, title: st.tab.title || st.tab.url, at: Date.now() });
           c.updated = Date.now(); save(); render();
-        }, { kind: 'primary' }), btn('Copy as Markdown', () => copy(ctx, toMarkdown({ [st.host]: cur() }), 'Notes copied'), { ic: 'copy' })),
-        n.links && n.links.length ? h('ul', { class: 'plain bookmarks' }, n.links.map((l) => h('li', null, h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, trunc(l.title, 80)), h('small', { class: 'stats' }, ' · ' + new Date(l.at).toLocaleDateString('en-GB') + ' '), h('button', { class: 'link-btn', onclick: () => { cur().links = cur().links.filter((x) => x.url !== l.url); save(); render(); } }, 'remove')))) : null));
-    } else add(el, notice('Open a site to attach notes to it.'));
+        }, { kind: 'primary' }), btn(trUi('Copy as Markdown', "Copier en Markdown"), () => copy(ctx, toMarkdown({ [st.host]: cur() }), trUi('Notes copied', "Notes copiées")), { ic: 'copy' })),
+        n.links && n.links.length ? h('ul', { class: 'plain bookmarks' }, n.links.map((l) => h('li', null, h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, trunc(l.title, 80)), h('small', { class: 'stats' }, ' · ' + new Date(l.at).toLocaleDateString(trUi('en-GB', "fr-FR")) + ' '), h('button', { class: 'link-btn', onclick: () => { cur().links = cur().links.filter((x) => x.url !== l.url); save(); render(); } }, trUi('remove', "retirer"))))) : null));
+    } else add(el, notice(trUi('Open a site to attach notes to it.', "Ouvre un site pour y attacher des notes.")));
     const others = searchNotes(st.all, st.q).filter((x) => x.host !== st.host);
-    add(el, card('All sites', Object.keys(st.all).length, h('input', { type: 'search', placeholder: 'Search all notes…', value: st.q, oninput: (e) => { st.q = e.target.value; render(); refocus(); } }),
-      others.length ? h('div', { class: 'reqs' }, others.slice(0, 100).map((x) => h('div', { class: 'req' }, h('span', { class: 'req-top' }, h('b', null, x.host), h('span', { class: 'stats grow-right' }, (x.note.links || []).length + ' bookmark(s)')), x.excerpt ? h('span', { class: 'req-sub' }, x.excerpt) : null))) : small(st.q ? 'No results.' : 'No other notes.'),
-      Object.keys(st.all).length ? btn('Export all (Markdown)', () => download('web-utils_notes.md', toMarkdown(st.all), 'text/markdown'), { ic: 'download' }) : null));
+    add(el, card(trUi('All sites', "Tous les sites"), Object.keys(st.all).length, h('input', { type: 'search', placeholder: trUi('Search all notes…', "Chercher dans toutes les notes…"), value: st.q, oninput: (e) => { st.q = e.target.value; render(); refocus(); } }),
+      others.length ? h('div', { class: 'reqs' }, others.slice(0, 100).map((x) => h('div', { class: 'req' }, h('span', { class: 'req-top' }, h('b', null, x.host), h('span', { class: 'stats grow-right' }, (x.note.links || []).length + trUi(' bookmark(s)', " repère(s)"))), x.excerpt ? h('span', { class: 'req-sub' }, x.excerpt) : null))) : small(st.q ? trUi('No results.', "Aucun résultat.") : trUi('No other notes.', "Pas d'autres notes.")),
+      Object.keys(st.all).length ? btn(trUi('Export all (Markdown)', "Tout exporter (Markdown)"), () => download('web-utils_notes.md', toMarkdown(st.all), 'text/markdown'), { ic: 'download' }) : null));
   }
 
   const off = ctx.onTabChange(load);

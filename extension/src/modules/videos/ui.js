@@ -1,3 +1,4 @@
+import { french as uiFrench, trUi } from '../../core/locale.js';
 // Videos module: finds the page's videos (files and streams), offers the qualities, downloads to a single file.
 import { h, clear, icon } from '../../core/dom.js';
 import { getActiveTab, isInjectable } from '../../core/page.js';
@@ -45,9 +46,9 @@ const inFrames = async (tabId, quick) => (
 
 const weight = (n) => (
   n >= 1e9
-    ? (n / 1024 ** 3).toFixed(1) + ' GB'
+    ? (n / 1024 ** 3).toFixed(1) + trUi(' GB', " Go")
     : n >= 1e6
-      ? Math.round(n / 1024 ** 2) + ' MB'
+      ? Math.round(n / 1024 ** 2) + trUi(' MB', " Mo")
       : fmtBytes(n)
 );
 
@@ -72,7 +73,7 @@ function report(d, ctx, { retry = null } = {}) {
 
     v.todo.length
       ? h('div', { class: 'stack tight' },
-          h('b', null, v.blocked ? 'What to do' : 'Tip'),
+          h('b', null, v.blocked ? trUi('What to do', "Que faire") : trUi('Tip', "Conseil")),
           h('ul', { class: 'diag-todo' },
             v.todo.map((t) => h('li', null, t))
           )
@@ -80,19 +81,19 @@ function report(d, ctx, { retry = null } = {}) {
       : null,
 
     h('details', { class: 'foot' },
-      h('summary', null, 'Diagnostic details'),
+      h('summary', null, trUi('Diagnostic details', "Détails du diagnostic")),
       kv(facts(d)),
       d.url ? h('p', { class: 'mono' }, safeUrl(d.url)) : null
     ),
 
     h('div', { class: 'row wrap' },
       v.code === 'live'
-        ? btn('Open Capture', () => ctx.open('capture'), { ic: 'capture' })
+        ? btn(trUi('Open Capture', "Ouvrir Captures"), () => ctx.open('capture'), { ic: 'capture' })
         : null,
-      retry ? btn('Retry', retry, { ic: 'refresh' }) : null,
+      retry ? btn(trUi('Retry', "Réessayer"), retry, { ic: 'refresh' }) : null,
       btn(
-        'Copy report',
-        () => copy(ctx, toText(d), 'Report copied with sensitive URL details removed'),
+        trUi('Copy report', "Copier le rapport"),
+        () => copy(ctx, toText(d), trUi('Report copied with sensitive URL details removed', "Rapport copié, sans jeton ni adresse complète")),
         { ic: 'copy' }
       )
     )
@@ -135,7 +136,7 @@ function videoHeading({ poster, title }, info) {
         })
       : empty(),
     h('div', { class: 'grow' },
-      h('b', null, trunc(title || 'Video', 90)),
+      h('b', null, trunc(title || trUi('Video', "Vidéo"), 90)),
       info ? h('small', null, info) : null
     )
   );
@@ -143,7 +144,7 @@ function videoHeading({ poster, title }, info) {
 
 function subtitleChoices(tracks, selected) {
   return h('details', { class: 'foot' },
-    h('summary', null, 'Separate subtitle files'),
+    h('summary', null, trUi('Separate subtitle files', "Sous-titres séparés")),
     h('div', { class: 'video-subtitles' },
       tracks.map(({ id, label }) => h('label', null,
         h('input', {
@@ -196,10 +197,10 @@ export function mount(root, ctx) {
   const retries = h('select', null, [0, 1, 2, 3].map((n) => h('option', null, n)));
   const notifications = h('input', { type: 'checkbox' });
   const preferences = h('fieldset', { class: 'stack tight', disabled: true },
-    h('label', { class: 'row wrap' }, 'Simultaneous downloads', simultaneous),
-    h('label', { class: 'row wrap' }, 'Retries after network errors', retries),
-    h('label', { class: 'check' }, notifications, 'Notify me when a download finishes or fails'),
-    small('Pausing frees a slot. Resume joins the queue when all slots are busy.'));
+    h('label', { class: 'row wrap' }, trUi('Simultaneous downloads', "Téléchargements simultanés"), simultaneous),
+    h('label', { class: 'row wrap' }, trUi('Retries after network errors', "Nouvelles tentatives après une erreur réseau"), retries),
+    h('label', { class: 'check' }, notifications, trUi('Notify me when a download finishes or fails', "Me prévenir à la fin d’un téléchargement ou en cas d’échec")),
+    small(trUi('Pausing frees a slot. Resume joins the queue when all slots are busy.', "Une pause libère une place. Si toutes les places sont prises, la reprise passe par la file.")));
   let savingPreferences = false;
   preferences.onchange = async () => {
     savingPreferences = preferences.disabled = true;
@@ -216,14 +217,14 @@ export function mount(root, ctx) {
   };
 
   add(root, h('div', { class: 'videos stack' },
-    h('details', { class: 'foot' }, h('summary', null, 'Download settings'), preferences), queue, list,
-    small('Save to Downloads')
+    h('details', { class: 'foot' }, h('summary', null, trUi('Download settings', "Réglages des téléchargements")), preferences), queue, list,
+    small(trUi('Save to Downloads', "Enregistrer dans Téléchargements"))
   ));
 
   /** Starts the examination of an address and shows the report in box. */
   async function examine(box, item, tabId, opts = {}) {
     clear(box);
-    add(box, small('Running diagnostics…'));
+    add(box, small(trUi('Running diagnostics…', "Diagnostic en cours…")));
 
     const d = await diagnose(
       item,
@@ -261,12 +262,12 @@ export function mount(root, ctx) {
     const { qualities, poster, children, sounds, subtitles, ...item } = options.item;
     try {
       const { id, duplicate } = await command('start', { options: { ...options, item }, checkDuplicate: true, force });
-      if (duplicate === 'active') return ctx.toast('This video is already in the queue.');
+      if (duplicate === 'active') return ctx.toast(trUi('This video is already in the queue.', "Cette vidéo est déjà dans la file."));
       if (duplicate === 'done') {
-        const warning = h('div', { class: 'stack tight' }, small('Already in history · ' + trunc(item.title, 80)),
+        const warning = h('div', { class: 'stack tight' }, small(trUi('Already in history · ', "Déjà dans l’historique · ") + trunc(item.title, 80)),
           h('div', { class: 'row wrap' },
-            btn('Download again', () => { warning.remove(); startJob(options, true); }),
-            btn('Skip', () => warning.remove())));
+            btn(trUi('Download again', "Télécharger à nouveau"), () => { warning.remove(); startJob(options, true); }),
+            btn(trUi('Skip', "Ignorer"), () => warning.remove())));
         warnings.append(warning);
         return;
       }
@@ -280,8 +281,8 @@ export function mount(root, ctx) {
     clear(past);
     const completed = jobs.filter((job) => job.state === 'done');
     if (completed.length) {
-      historyTitle.textContent = 'Download history (' + completed.length + ')';
-      past.append(btn('Clear history', () => command('clear').catch(fail), { ic: 'trash' }));
+      historyTitle.textContent = trUi('Download history (', "Historique des téléchargements (") + completed.length + ')';
+      past.append(btn(trUi('Clear history', "Effacer l’historique"), () => command('clear').catch(fail), { ic: 'trash' }));
     }
 
     const rank = { run: 0, save: 0, paused: 1, queued: 2, retrying: 3, stopped: 4, error: 4, done: 5 };
@@ -303,31 +304,31 @@ export function mount(root, ctx) {
             j.total
               ? `${p} % · ${weight(j.bytes)}${
                   left > 5
-                    ? ' · about ' + (
+                    ? trUi(' · about ', " · encore ") + (
                         left > 90
                           ? Math.round(left / 60) + ' min'
                           : Math.round(left) + ' s'
                       )
                     : ''
                 }`
-              : 'Preparing…'
+              : trUi('Preparing…', "Préparation…")
           )
         : j.state === 'save'
-          ? 'Saving the file…'
+          ? trUi('Saving the file…', "Enregistrement du fichier…")
           : j.state === 'done'
             ? [
-                j.videoCount > 1 ? j.videoCount + ' videos' : j.filename,
-                j.audio ? 'Audio only' : j.heights?.length ? j.heights.map((height) => height + 'p').join(', ') : 'Unknown resolution',
-                j.size ? weight(j.size) + ' (' + j.size.toLocaleString('en-US') + ' bytes)' : 'Unknown size'
+                j.videoCount > 1 ? j.videoCount + trUi(' videos', " vidéos") : j.filename,
+                j.audio ? trUi('Audio only', "Audio seul") : j.heights?.length ? j.heights.map((height) => height + 'p').join(', ') : trUi('Unknown resolution', "Résolution inconnue"),
+                j.size ? weight(j.size) + ' (' + j.size.toLocaleString(trUi('en-US', "fr-FR")) + trUi(' bytes)', " octets)") : trUi('Unknown size', "Taille inconnue")
               ].filter(Boolean).join(' · ')
             : j.state === 'stopped'
-              ? j.restart ? 'Chrome interrupted this transfer. Restarting will download it from the beginning.' : 'Stopped.'
+              ? j.restart ? trUi('Chrome interrupted this transfer. Restarting will download it from the beginning.', "Chrome a interrompu ce transfert. Il faudra recommencer le téléchargement depuis le début.") : trUi('Stopped.', "Arrêté.")
               : j.error;
 
-      if (j.state === 'queued') line = 'Queue position ' + j.position;
-      if (j.state === 'paused') line = 'Paused' + (j.total ? ' · ' + p + ' %' : '');
-      if (j.state === 'retrying') line = 'Network error · waiting for retry ' + j.attempt;
-      if (j.state === 'run' && j.attempt) line = 'Retry ' + j.attempt + ' · ' + line;
+      if (j.state === 'queued') line = trUi('Queue position ', "Position dans la file ") + j.position;
+      if (j.state === 'paused') line = trUi('Paused', "En pause") + (j.total ? ' · ' + p + ' %' : '');
+      if (j.state === 'retrying') line = trUi('Network error · waiting for retry ', "Erreur réseau · en attente de la tentative ") + j.attempt;
+      if (j.state === 'run' && j.attempt) line = trUi('Retry ', "Tentative ") + j.attempt + ' · ' + line;
 
       const source = sources.get(j.id);
       if (j.state === 'done') sources.delete(j.id);
@@ -340,22 +341,22 @@ export function mount(root, ctx) {
             ),
 
             j.pausable && ['paused', 'run'].includes(j.state)
-              ? btn(j.state === 'paused' ? 'Resume' : 'Pause', () =>
+              ? btn(j.state === 'paused' ? trUi('Resume', "Reprendre") : 'Pause', () =>
                 command(j.state === 'paused' ? 'resume' : 'pause', { id: j.id }).catch(fail))
               : null,
             ['error', 'stopped'].includes(j.state)
-              ? btn(j.restart ? 'Restart from beginning' : 'Retry', () => command('retry', { id: j.id }).catch(fail))
+              ? btn(j.restart ? trUi('Restart from beginning', "Recommencer depuis le début") : trUi('Retry', "Réessayer"), () => command('retry', { id: j.id }).catch(fail))
               : null,
             run
-              ? btn(j.state === 'queued' ? 'Cancel' : 'Stop', () => command('stop', { id: j.id }).catch(fail), {
+              ? btn(j.state === 'queued' ? trUi('Cancel', "Annuler") : trUi('Stop', "Arrêter"), () => command('stop', { id: j.id }).catch(fail), {
                   kind: 'danger',
                   ic: 'stop',
                   disabled: j.state === 'save'
                 })
               : h('button', {
                   class: 'icon-btn',
-                  title: 'Remove from list',
-                  'aria-label': 'Remove from list',
+                  title: trUi('Remove from list', "Retirer de la liste"),
+                  'aria-label': trUi('Remove from list', "Retirer de la liste"),
                   onclick: () => command('forget', { id: j.id }).catch(fail)
                 }, icon('close', 14))
           ),
@@ -376,21 +377,21 @@ export function mount(root, ctx) {
           }, line),
 
           j.state === 'done' && j.downloadId != null
-            ? btn('Show in folder', () => chrome.downloads.show(j.downloadId), { ic: 'external' })
+            ? btn(trUi('Show in folder', "Afficher dans le dossier"), () => chrome.downloads.show(j.downloadId), { ic: 'external' })
             : null,
 
           j.finished ? small(new Date(j.finished).toLocaleString('en-US')) : null,
           j.subtitleFiles?.length
-            ? small('Subtitles · ' + j.subtitleFiles.join(' · '))
+            ? small(trUi('Subtitles · ', "Sous-titres · ") + j.subtitleFiles.join(' · '))
             : j.subtitleCount
-              ? small(j.subtitleCount + (j.subtitleCount === 1 ? ' subtitle file' : ' subtitle files'))
+              ? small(j.subtitleCount + (j.subtitleCount === 1 ? trUi(' subtitle file', " fichier de sous-titres") : trUi(' subtitle files', " fichiers de sous-titres")))
               : null,
 
           j.warn ? h('small', null, j.warn) : null,
 
           j.state === 'error' && j.native &&
             /\[youtube\].*sign in to confirm/i.test(j.error)
-            ? btn('YouTube sign-in help', () => openUrl(
+            ? btn(trUi('YouTube sign-in help', "Aide à la connexion YouTube"), () => openUrl(
                 'https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies'
               ), { ic: 'external' })
             : null,
@@ -398,7 +399,7 @@ export function mount(root, ctx) {
           j.state === 'error' && !j.native && source
             ? (
                 source.diag ||= h('div', null,
-                  btn('Why?', () => examine(source.diag, source.item, source.tabId), {
+                  btn(trUi('Why?', "Pourquoi ?"), () => examine(source.diag, source.item, source.tabId), {
                     ic: 'search'
                   })
                 )
@@ -408,7 +409,7 @@ export function mount(root, ctx) {
       );
     }
 
-    if (jobs.some(running)) add(queue, small('You can close the panel. Keep Chrome open until the download finishes.'));
+    if (jobs.some(running)) add(queue, small(trUi('You can close the panel. Keep Chrome open until the download finishes.', "Tu peux fermer le panneau. Garde Chrome ouvert pendant le téléchargement.")));
     if (completed.length) queue.append(history);
   };
 
@@ -452,13 +453,13 @@ export function mount(root, ctx) {
     const show = h('div', { class: 'stack tight' });
     const status = h('small', { role: 'status', hidden: true });
     const select = h('select', { onchange: () => { reset(); schedule(); } },
-      h('option', { value: '' }, 'Best available'),
+      h('option', { value: '' }, trUi('Best available', "Meilleure disponible")),
       LIMITS.map((height) => h('option', { value: String(height) }, height + 'p'))
     );
-    const verify = btn('Check file size', () => prepare(false), { kind: 'primary', ic: 'search' });
+    const verify = btn(trUi('Check file size', "Vérifier la taille"), () => prepare(false), { kind: 'primary', ic: 'search' });
     const node = h('div', { class: 'stack tight' },
       h('div', { class: 'row wrap video-download' },
-        h('label', { class: 'grow' }, 'Maximum quality', select),
+        h('label', { class: 'grow' }, trUi('Maximum quality', "Qualité maximale"), select),
         verify
       ),
       status,
@@ -505,14 +506,14 @@ export function mount(root, ctx) {
     async function prepare(automatic = false) {
       const source = controls.readSource();
       const url = httpUrl(source.url);
-      if (!url) return ctx.toast('Enter an HTTP or HTTPS address.', 'error');
+      if (!url) return ctx.toast(trUi('Enter an HTTP or HTTPS address.', "Saisis une adresse HTTP ou HTTPS."), 'error');
 
       reset();
       scheduled = true;
       const controller = new AbortController();
       pending = controller;
       verify.disabled = true;
-      setStatus('Checking file size and subtitles…');
+      setStatus(trUi('Checking file size and subtitles…', "Vérification de la taille et des sous-titres…"));
       const maxHeight = Number(select.value) || null;
 
       try {
@@ -525,8 +526,8 @@ export function mount(root, ctx) {
         });
         if (pending !== controller) return;
 
-        const label = result.videoCount > 1 ? 'Total video size' : 'Video size';
-        setStatus(result.size ? label + ' : ' + (result.estimated ? 'about ' : '') + weight(result.size) : label + ' unavailable.');
+        const label = result.videoCount > 1 ? trUi('Total video size', "Taille des vidéos") : trUi('Video size', "Taille de la vidéo");
+        setStatus(result.size ? label + ' : ' + (result.estimated ? trUi('about ', "environ ") : '') + weight(result.size) : label + trUi(' unavailable.', " indisponible."));
 
         clearSizes();
         for (const opt of select.options) {
@@ -536,14 +537,14 @@ export function mount(root, ctx) {
         const chosen = preferredSubtitles(result.subtitles || [], defaults.values, 'language');
         const tracks = (result.subtitles || []).map((track) => ({
           id: track.language,
-          label: (langName(track.language) || track.name || track.language) + (track.automatic ? ' (automatic)' : '')
+          label: (langName(track.language) || track.name || track.language) + (track.automatic ? trUi(' (automatic)', " (automatique)") : '')
         }));
         add(show,
-          tracks.length ? subtitleChoices(tracks, chosen) : small('No subtitles available.'),
-          btn('Download with yt-dlp', () => {
+          tracks.length ? subtitleChoices(tracks, chosen) : small(trUi('No subtitles available.', "Aucun sous-titre disponible.")),
+          btn(trUi('Download with yt-dlp', "Télécharger avec yt-dlp"), () => {
             startJob({
               item: {
-                url, kind: 'external', engine: 'yt-dlp', title: source.title || 'Video',
+                url, kind: 'external', engine: 'yt-dlp', title: source.title || trUi('Video', "Vidéo"),
                 maxHeight, container: defaults.values.container, subtitleLanguages: [...chosen], useYouTubeSession: result.usedYouTubeSession
               },
               tabId,
@@ -554,7 +555,7 @@ export function mount(root, ctx) {
         );
       } catch (error) {
         if (pending === controller) setStatus(automatic === true
-          ? 'Automatic estimate unavailable. Choose “Check file size” to retry.'
+          ? trUi('Automatic estimate unavailable. Choose “Check file size” to retry.', "Estimation automatique indisponible. Utilise « Vérifier la taille » pour réessayer.")
           : error.message);
       } finally {
         if (pending === controller) {
@@ -571,19 +572,19 @@ export function mount(root, ctx) {
     const box = h('section', { class: 'card video-card' });
 
     const links = (x) => h('details', { class: 'foot' },
-      h('summary', null, 'Address'),
+      h('summary', null, trUi('Address', "Adresse")),
       h('p', { class: 'mono' }, trunc(x.url, 300)),
 
       h('div', { class: 'row wrap' },
-        btn('Copy', () => copy(ctx, x.url, 'Address copied'), {
+        btn(trUi('Copy', "Copier"), () => copy(ctx, x.url, trUi('Address copied', "Adresse copiée")), {
           ic: 'copy'
         }),
 
         x.kind === 'file'
-          ? btn('Open', () => openUrl(x.url), { ic: 'external' })
+          ? btn(trUi('Open', "Ouvrir"), () => openUrl(x.url), { ic: 'external' })
           : null,
 
-        btn('Diagnose', (e) => {
+        btn(trUi('Diagnose', "Diagnostiquer"), (e) => {
           const b = e.target.closest('button');
           const out = h('div');
           b.closest('details').append(out);
@@ -593,7 +594,7 @@ export function mount(root, ctx) {
       )
     );
 
-    add(box, videoHeading(item, 'Checking available qualities…'));
+    add(box, videoHeading(item, trUi('Checking available qualities…', "Lecture des qualités…")));
 
     const net = makeNet({
       tabId,
@@ -607,8 +608,8 @@ export function mount(root, ctx) {
 
       const checked = preferredSubtitles(tracks, defaults.values, 'url');
       const kind = x.kind === 'file'
-        ? 'File'
-        : 'Stream ' + (x.kind === 'hls' ? 'HLS' : 'DASH');
+        ? trUi('File', "Fichier")
+        : trUi('Stream ', "Flux ") + (x.kind === 'hls' ? 'HLS' : 'DASH');
 
       const base = [
         x.duration ? fmtTime(x.duration) : '',
@@ -623,7 +624,7 @@ export function mount(root, ctx) {
 
           add(
             box,
-            videoHeading(x, x.live ? 'Live' : base),
+            videoHeading(x, x.live ? trUi('Live', "En direct") : base),
             out
           );
 
@@ -647,7 +648,7 @@ export function mount(root, ctx) {
             tabId,
             subtitles: mode === 'video' ? tracks.filter((track) => checked.has(track.url)) : [],
             label: mode === 'audio'
-              ? 'audio'
+              ? trUi('audio', "son")
               : selected
                 ? qualityLabel(selected)
                 : ''
@@ -664,8 +665,8 @@ export function mount(root, ctx) {
         const updateSize = () => {
           const bytes = x.kind === 'file' ? x.size : estimate(x, x.qualities?.[state.q], state.lang);
           size.textContent = bytes
-            ? 'Size: ' + (x.kind === 'file' ? '' : 'about ') + weight(bytes)
-            : 'Size unavailable.';
+            ? trUi('Size: ', "Taille : ") + (x.kind === 'file' ? '' : trUi('about ', "environ ")) + weight(bytes)
+            : trUi('Size unavailable.', "Taille indisponible.");
         };
         updateSize();
 
@@ -685,7 +686,7 @@ export function mount(root, ctx) {
                 ? h('label', {
                     class: x.langs.length > 1 ? '' : 'wide'
                   },
-                    'Quality',
+                    trUi('Quality', "Qualité"),
                     h('select', {
                       onchange: (e) => {
                         state.q = +e.target.value;
@@ -701,7 +702,7 @@ export function mount(root, ctx) {
                           selected: i === state.q
                         },
                           qualityLabel(v) +
-                          (s ? ' · about ' + weight(s) : '')
+                          (s ? trUi(' · about ', " · env. ") + weight(s) : '')
                         );
                       })
                     )
@@ -710,7 +711,7 @@ export function mount(root, ctx) {
 
               x.langs.length > 1
                 ? h('label', null,
-                    'Audio',
+                    trUi('Audio', "Son"),
                     h('select', {
                       onchange: (e) => {
                         state.lang = e.target.value;
@@ -728,7 +729,7 @@ export function mount(root, ctx) {
                               ? l.role
                               : ''
                           )
-                        ].filter(Boolean).join(' · ') || 'Audio track'
+                        ].filter(Boolean).join(' · ') || trUi('Audio track', "Piste son")
                       ))
                     )
                   )
@@ -739,19 +740,19 @@ export function mount(root, ctx) {
 
         add(box,
           size,
-          pick ? h('label', { class: 'check' }, pick, 'Include in batch') : null,
+          pick ? h('label', { class: 'check' }, pick, trUi('Include in batch', "Inclure dans le lot")) : null,
           tracks.length ? subtitleChoices(tracks.map((track) => ({ id: track.url, label: track.label })), checked) : null,
           h('div', { class: 'row wrap' },
             btn(
-              x.soundOnly ? 'Download audio' : 'Download',
+              x.soundOnly ? trUi('Download audio', "Télécharger le son") : trUi('Download', "Télécharger"),
               () => go('video'),
               { kind: 'primary', ic: 'download' }
             ),
 
             q && !x.soundOnly
-              ? btn('Audio only', () => go('audio'), {
+              ? btn(trUi('Audio only', "Son seulement"), () => go('audio'), {
                   ic: 'sound',
-                  title: 'M4A file'
+                  title: trUi('M4A file', "Fichier M4A")
                 })
               : null
           ),
@@ -765,7 +766,7 @@ export function mount(root, ctx) {
       const out = h('div');
 
       clear(box);
-      add(box, videoHeading(item, 'Unreadable'), out);
+      add(box, videoHeading(item, trUi('Unreadable', "Illisible")), out);
 
       examine(out, item, tabId, {
         retry: () => {
@@ -791,7 +792,7 @@ export function mount(root, ctx) {
     return {
       tabId: tab.id,
       pageUrl,
-      pageTitle: main?.title || tab.title || 'Video',
+      pageTitle: main?.title || tab.title || trUi('Video', "Vidéo"),
       poster: main?.hasVideo ? main.poster : items.find((item) => item.poster)?.poster,
       hasVideo: Boolean(main?.hasVideo || items.length),
       embeds: [...new Map(frames.flatMap(({ frameId, data }) => {
@@ -831,7 +832,7 @@ export function mount(root, ctx) {
   }
 
   const tool = pageTool(list, { ...ctx, auto: () => true }, {
-    label: 'Find videos',
+    label: trUi('Find videos', "Chercher les vidéos"),
 
     collect: async (tab, api) => {
       clearTimeout(refreshTimer);
@@ -846,7 +847,7 @@ export function mount(root, ctx) {
 
     render(body, d) {
       const pageExtractorCard = () => h('section', { class: 'card video-card' },
-        videoHeading({ title: d.pageTitle, poster: d.poster }, d.hasVideo ? 'Video on this page' : 'Extract from this page'),
+        videoHeading({ title: d.pageTitle, poster: d.poster }, d.hasVideo ? trUi('Video on this page', "Vidéo de la page") : trUi('Extract from this page', "Extraire depuis la page")),
         nativeControls(d.pageUrl, () => ({ url: d.pageUrl, title: d.pageTitle, tabId: d.tabId }), null, d.hasVideo && !d.embeds.length)
       );
 
@@ -854,7 +855,7 @@ export function mount(root, ctx) {
       if (d.pageUrl && !locked) add(body, pageExtractorCard());
 
       if (d.embeds.length) {
-        add(body, card('Embedded players', null,
+        add(body, card(trUi('Embedded players', "Lecteurs intégrés"), null,
           h('div', { class: 'stack' }, d.embeds.map(({ url, title, poster }) =>
             h('div', { class: 'stack' },
               videoHeading({ poster, title: title || new URL(url).hostname }),
@@ -878,8 +879,8 @@ export function mount(root, ctx) {
 
         add(body, notice(
           hasPlayer
-            ? 'Start playback to detect streams loaded by the player.'
-            : 'No video detected on this page.'
+            ? trUi('Start playback to detect streams loaded by the player.', "Lance la lecture pour détecter les flux chargés par le lecteur.")
+            : trUi('No video detected on this page.', "Aucune vidéo détectée sur cette page.")
         ));
 
         return;
@@ -891,7 +892,7 @@ export function mount(root, ctx) {
         for (const pick of entries.keys()) pick.checked = selectAll.checked;
         update();
       } });
-      const submit = btn('Download batch', () => {
+      const submit = btn(trUi('Download batch', "Télécharger le lot"), () => {
         submit.disabled = true;
         for (const [pick, { go }] of entries) {
           if (!pick.checked) continue;
@@ -901,7 +902,7 @@ export function mount(root, ctx) {
         update();
       }, { kind: 'primary', ic: 'download' });
       const batchBox = h('div', { class: 'stack tight video-batch', hidden: true },
-        h('div', { class: 'row wrap' }, h('label', { class: 'check grow' }, selectAll, 'Select all'), submit), summary);
+        h('div', { class: 'row wrap' }, h('label', { class: 'check grow' }, selectAll, trUi('Select all', "Tout sélectionner")), submit), summary);
       function update() {
         batchBox.hidden = entries.size < 2;
         const selected = [...entries].filter(([pick]) => pick.checked);
@@ -911,7 +912,7 @@ export function mount(root, ctx) {
         const sizes = selected.map(([, entry]) => entry.size());
         const bytes = sizes.reduce((n, size) => n + (size || 0), 0);
         summary.textContent = selected.length + ' / ' + entries.size +
-          (bytes ? ' · ≈ ' + weight(bytes) : '') + (sizes.some((size) => !size) ? ' · some unknown sizes' : '');
+          (bytes ? ' · ≈ ' + weight(bytes) : '') + (sizes.some((size) => !size) ? trUi(' · some unknown sizes', " · certaines tailles inconnues") : '');
       }
       const batch = d.items.length > 1 ? { entries, update } : null;
       const cards = d.items.slice(0, 20).map((it) => videoCard(it, d.tabId, batch));
@@ -930,7 +931,7 @@ export function mount(root, ctx) {
         body,
         shown,
         d.items.length > 20
-          ? small(`${d.items.length - 20} more addresses hidden.`)
+          ? small((uiFrench ? `${d.items.length - 20} autre(s) adresse(s) non affichée(s).` : `${d.items.length - 20} more addresses hidden.`))
           : null,
         rest
       );
@@ -953,7 +954,7 @@ export function mount(root, ctx) {
         if (dead.length && dead.length < cards.length) {
           add(
             rest,
-            h('summary', null, `${dead.length} unreadable addresses`),
+            h('summary', null, (uiFrench ? `${dead.length} adresse(s) illisible(s)` : `${dead.length} unreadable addresses`)),
             dead.map((c) => c.box)
           );
 
@@ -964,7 +965,7 @@ export function mount(root, ctx) {
       if (d.subs.length) {
         add(body,
           card(
-            'Subtitles',
+            trUi('Subtitles', "Sous-titres"),
             d.subs.length,
             h('ul', { class: 'plain' },
               d.subs.map((s) =>
@@ -972,7 +973,7 @@ export function mount(root, ctx) {
                   h('button', {
                     class: 'link-btn',
                     onclick: () => downloadSubtitle(s, d.pageTitle).then(
-                      () => ctx.toast('Subtitles downloaded'),
+                      () => ctx.toast(trUi('Subtitles downloaded', "Sous-titres téléchargés")),
                       (e) => ctx.toast(e.message, 'error')
                     )
                   }, s.label)
@@ -984,7 +985,7 @@ export function mount(root, ctx) {
       }
     },
 
-    foot: 'Download only content you are authorized to save. DRM-protected and encrypted streams are unsupported.'
+    foot: trUi('Download only content you are authorized to save. DRM-protected and encrypted streams are unsupported.', "Utilise les téléchargements uniquement pour les contenus que tu es autorisé à enregistrer. Les protections DRM et les flux chiffrés ne sont pas contournés.")
   });
 
   // ---------- Address given by hand ----------
@@ -994,7 +995,7 @@ export function mount(root, ctx) {
     url = httpUrl(url);
 
     if (!url) {
-      return ctx.toast('Enter an HTTP or HTTPS address.', 'error');
+      return ctx.toast(trUi('Enter an HTTP or HTTPS address.', "Saisis une adresse HTTP ou HTTPS."), 'error');
     }
 
     clear(found);
@@ -1025,23 +1026,23 @@ export function mount(root, ctx) {
   const inp = h('input', {
     type: 'text',
     class: 'mono',
-    placeholder: 'https://…/page or .m3u8, .mpd, .mp4 address',
-    'aria-label': 'Video address',
+    placeholder: trUi('https://…/page or .m3u8, .mpd, .mp4 address', "https://…/page ou adresse .m3u8, .mpd, .mp4"),
+    'aria-label': trUi('Video address', "Adresse de la vidéo"),
     onkeydown: (e) => e.key === 'Enter' && fromUrl(inp.value)
   });
 
   const det = h('details', { class: 'foot' },
-    h('summary', null, 'I have the video or page address'),
+    h('summary', null, trUi('I have the video or page address', "J'ai l'adresse de la vidéo ou de la page")),
 
     h('div', { class: 'row' },
       h('div', { class: 'grow' }, inp),
-      btn('Inspect', () => fromUrl(inp.value), { ic: 'play' })
+      btn(trUi('Inspect', "Lire"), () => fromUrl(inp.value), { ic: 'play' })
     ),
-    nativeControls('adresse', () => ({ url: inp.value, title: 'Video' }), inp),
+    nativeControls('adresse', () => ({ url: inp.value, title: trUi('Video', "Vidéo") }), inp),
     found
   );
 
-  queue.before(defaults.node, btn('All downloads', () => ctx.open('downloads'), { ic: 'download' }));
+  queue.before(defaults.node, btn(trUi('All downloads', "Tous les téléchargements"), () => ctx.open('downloads'), { ic: 'download' }));
   add(manual, det);
   root.firstChild.append(manual);
 

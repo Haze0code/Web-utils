@@ -14,6 +14,15 @@ The extension is not on the Chrome Web Store. It needs Chrome 125 or later.
 
 The browser extension needs no build. The optional [Windows yt-dlp host](extension/native-host/README.md) handles downloads from sites supported by yt-dlp.
 
+## Customize the home screen
+
+Choose **Customize** beside the title to switch between English, French and the browser language. The panel defaults to English when the browser language is unsupported. **Apply** saves locally. Changing language reloads the panel. Some diagnostic output and external service messages retain their original language.
+
+- Hide tools, reorder sections, collapse groups, switch to a compact list or hide the recent tools and drop area. Hiding the drop area also stops home-screen paste detection.
+- Star a tool to pin it. Reorder favorites with the arrows. **Alt+1** through **Alt+9** open the first nine visible favorites while the panel has focus. Shortcuts ignore text fields and can be turned off.
+- Hidden tools do not appear in home search or automatic home previews. **Ctrl+K** still opens them. Background features keep their own settings.
+- Resetting the layout preserves favorites and language. Settings backups include these preferences when the home group is selected.
+
 ## The tools
 
 `Ctrl+K` opens the search from any screen. On the home screen, drop a file or paste some text: the extension suggests the right tool.
