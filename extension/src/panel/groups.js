@@ -9,6 +9,16 @@ export const GROUPS = [
   { id: 'tools', label: trUi('Tools', "Outils"), ids: ['url-cleaner', 'studio', 'toolbox', 'notes', 'settings'] },
 ];
 
+const INTENTS = {
+  studio: 'alleger une photo reduire la taille d une image compresser convertir en webp compress a picture resize an image',
+  downloads: 'comparer deux fichiers verifier une empreinte trouver les doublons compare two files verify checksum',
+  'url-cleaner': 'retirer le suivi nettoyer un lien partager sans tracking remove tracking clean a link',
+  videos: 'enregistrer une video recuperer les sous titres save a video download subtitles',
+  gdpr: 'refuser les cookies minimum reject cookie banners',
+  notes: 'prendre des notes sur un site remember a page',
+  markdown: 'copier une page en texte copy page as text'
+};
+
 const KEYWORDS = {
   downloads: 'telecharger fichiers downloads queue historique transfert hash sha256 doublons duplicates folder manager',
   report: 'pdf summary overview print', tech: 'stack wappalyzer framework cms', seo: "search engine google meta opengraph sitemap robots schema referencement", perf: "speed lcp cls inp web vitals lighthouse weight vitesse poids",
@@ -32,7 +42,7 @@ export function searchModules(modules, q) {
   if (!words.length) return modules;
   return modules
     .map((m) => {
-      const name = norm(m.name), hay = name + ' ' + norm(m.description) + ' ' + (KEYWORDS[m.id] || '') + ' ' + m.id;
+      const name = norm(m.name), hay = name + ' ' + norm(m.description) + ' ' + (KEYWORDS[m.id] || '') + ' ' + (INTENTS[m.id] || '') + ' ' + m.id;
       if (!words.every((w) => hay.includes(w))) return null;
       const score = words.reduce((s, w) => s + (name.startsWith(w) ? 10 : name.includes(w) ? 5 : 1), 0);
       return { m, score };

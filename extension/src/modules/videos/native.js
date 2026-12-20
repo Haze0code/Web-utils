@@ -17,12 +17,23 @@ const isYouTubeUrl = (url) => {
 
 export const inspectWithYtDlp = (job) => downloadWithYtDlp({ ...job, inspect: true });
 
+export const engineInfo = () => chrome.runtime.sendNativeMessage(HOST, { action: 'diagnostic' });
+
+async function sessionAllowed(job) {
+  if (job.automatic || job.incognito || chrome.extension?.inIncognitoContext || job.tabId == null) return false;
+  try {
+    const tab = await chrome.tabs.get(job.tabId);
+    return !tab.incognito && isYouTubeUrl(tab.url) && (await chrome.storage.local.get('videos:session'))['videos:session'] === true;
+  } catch { return false; }
+}
+
 export async function downloadWithYtDlp({ onProgress = () => {}, ...job }) {
   try {
+    if (job.useYouTubeSession && !await sessionAllowed(job)) job.useYouTubeSession = false;
     return await runYtDlp({ ...job, onProgress });
   } catch (error) {
     if (job.automatic || job.useYouTubeSession || job.signal?.aborted || !isYouTubeUrl(job.url) ||
-        !YOUTUBE_SIGN_IN.test(error.message)) throw error;
+        !YOUTUBE_SIGN_IN.test(error.message) || !await sessionAllowed(job)) throw error;
     onProgress({ total: 0, done: 0, bytes: 0, note: 'Retrying with the YouTube session from Chrome…' });
     const result = await runYtDlp({ ...job, onProgress, useYouTubeSession: true });
     return { ...result, usedYouTubeSession: true };

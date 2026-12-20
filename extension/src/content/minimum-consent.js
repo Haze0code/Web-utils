@@ -27,7 +27,13 @@
         schedule();
       } else {
         if (!chrome.extension.inIncognitoContext) {
-          chrome.runtime.sendMessage({ type: 'consent:decision', action: step.action }).catch(() => {});
+          // A click is observable, the site's actual decision is not.
+          setTimeout(() => {
+            if (!chrome.runtime?.id) return;
+            const pending = root.isConnected && root.getClientRects().length > 0 &&
+              getComputedStyle(root).visibility !== 'hidden';
+            chrome.runtime.sendMessage({ type: 'consent:decision', action: step.action, pending }).catch(() => {});
+          }, 900);
         }
         // Never repeat a decision if the site ignores an untrusted click.
         finished = true;

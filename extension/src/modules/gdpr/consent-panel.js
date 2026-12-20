@@ -31,12 +31,12 @@ export function consentPanel(root, ctx) {
     const active = h('input', { type: 'checkbox', checked: enabled, onchange: () => set({ enabled: active.checked, pause: false }) });
     const details = h('details', { open: !!box.querySelector('details[open]') },
       h('summary', null, trUi('Recent actions (', "Historique des actions (") + entries.length + '/100)'));
-    const names = { reject: trUi('Rejected', "Refus"), necessary: trUi('Necessary only', "Nécessaires uniquement"), save: trUi('Minimum preferences', "Préférences minimales") };
+    const names = { reject: trUi('Rejection requested', 'Refus demandé'), necessary: trUi('Necessary only requested', 'Nécessaires demandés'), save: trUi('Minimum requested', 'Minimum demandé') };
     if (entries.length) details.append(small(Object.entries(names)
       .map(([key, name]) => name + ' · ' + entries.filter((entry) => entry.action === key).length).join('   /   ')));
     for (const entry of entries) {
       details.append(h('div', { class: 'stack tight' }, h('b', null, entry.site),
-        small(names[entry.action] + ' · ' + new Date(entry.at).toLocaleString())));
+        small(names[entry.action] + (entry.pending ? trUi(' · Check banner', ' · À vérifier') : '') + ' · ' + new Date(entry.at).toLocaleString())));
     }
     if (entries.length) details.append(btn(trUi('Clear history', "Effacer l’historique"), () => send('clear')));
     const exceptions = h('details', null, h('summary', null, trUi('Excluded sites (', "Sites exclus (") + excluded.length + ')'));

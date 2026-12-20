@@ -413,6 +413,11 @@ def download(
 
 def process(message: dict, gate: threading.Event | None = None) -> None:
     action = message.get("action")
+    if action == "diagnostic":
+        version = getattr(getattr(yt_dlp, "version", None), "__version__", None)
+        send({"type": "result", "ok": True, "host": "0.14.0", "ytDlp": version,
+              "ffmpeg": bool(shutil.which("ffmpeg")), "ffprobe": bool(shutil.which("ffprobe"))})
+        return
     if not isinstance(action, str) or action not in ACTIONS:
         send({"type": "result", "ok": False, "error": "Unknown action."})
         return

@@ -35,6 +35,16 @@ export function createCleanupHistory(storage) {
         await storage.set({ [CLEANUP_HISTORY_KEY]: history });
       });
     },
+    forget(item) {
+      return enqueue(async () => {
+        const items = await readCleanupHistory(storage);
+        const index = items.findIndex(x => JSON.stringify(x) === JSON.stringify(item));
+        if (index !== -1) {
+          items.splice(index, 1);
+          await storage.set({ [CLEANUP_HISTORY_KEY]: items });
+        }
+      });
+    },
     clear() {
       return enqueue(() => storage.remove(CLEANUP_HISTORY_KEY));
     }

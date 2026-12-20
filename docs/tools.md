@@ -56,7 +56,15 @@ Tools are grouped by use. **Ctrl+K** opens a command palette from any screen. Sh
 
 ## Automatic analysis
 
-An "Analyze automatically" setting is on the home screen, **off by default**. When it is off, the analysis tools show an "Analyze this page" card and wait for a click. URL cleanup and automatic cookie choices have independent switches and can run while the side panel is closed. When it is on, they start when opened and whenever the active tab or its address changes.
+**Analyze automatically** is off by default. Videos can follow this choice, always scan or wait for a manual request. The size estimate has a separate switch. Automatic URL cleanup and cookie choices can run while the side panel is closed.
+
+## Profiles, activity and backups
+
+The home profile selector saves the previous layout and favorites before switching. Recent tools, language, permissions and privacy controls are shared. **Activity** shows download and checksum progress, alerts and notification status. Its history combines up to 50 saved videos, 100 URL cleanups and 100 consent attempts. Search and forget entries independently of Chrome’s history. A persistent banner is marked for review. A requested rejection records an attempted click.
+
+**Settings** estimates local storage by group, excluding IndexedDB and downloaded files. Preview added, changed and removed keys before replacing. Replacement removes omitted groups. Merge combines favorites, site exceptions and note versions. Settings imports keep a temporary recovery journal until the active services have applied the changes. Keep a separate backup before replacing data.
+
+Pause cleanup on the source domain to preserve outgoing links and selections. Exclude it to protect links to that destination too. Chrome navigation rules for outgoing clicks also match subdomains of the initiating domain.
 
 ## Where are the problems?
 
@@ -139,10 +147,14 @@ Open **Extract → Downloads** or choose **All downloads** in Videos. The manage
 - Under **File organization**, enable type-specific subfolders such as `Web-utils/Images` and `Web-utils/Documents`. This applies only to future downloads. Existing relative folders are preserved within each category. Update the Windows host to 0.11 for yt-dlp videos and their accompanying subtitles.
 - **Possible duplicates** flags matching names and sizes, including Chrome’s numbered copies. **Verify files** compares SHA-256 digests for files you select locally. Optionally enter an expected digest. Version 0.13 removes the old 128 MiB cap. The extension reads one file at a time in 4 MiB blocks using a dedicated worker. No file is deleted or uploaded.
 
-Keep Downloads open while checking files. Cancelling stops the remaining work and preserves completed results in the open view. You can copy a digest or change the expected value to compare again without rereading the files. Closing the panel or switching tools stops verification and discards on-screen results. Background transfers are independent.
+Keep the panel open while checking files. Switching tools preserves the computation, selected files and results. Clear the selection to release them. Closing the panel ends verification. Background transfers are independent.
+
+The displayed total is historical. Chrome can report a file as present or missing. Native files have unknown availability. Incomplete videos, missing subtitles and other warnings have separate filters and CSV labels. While sources remain in memory, retry a partial video or just the failed browser-managed subtitle tracks. Reopen the source after a restart. Native and segmented transfers require a fresh start.
 - **Show in folder** is available for files managed by Chrome. The extension records the source hostname for new video jobs and uses the existing Chrome history for other downloads.
 
 ## Videos: good to know
+
+YouTube session access is off by default. In **Videos → Video preferences**, you can allow a manual check or download from a YouTube tab to retry after a sign-in request. This gives the local yt-dlp host access to your session cookies in memory. Automatic estimates and private tabs are excluded. The permission and cookies are excluded from settings backups.
 
 - Image and sound are copied as is, without re-encoding: fast and lossless. The assembler (`modules/videos/lib`) reads MPEG-TS (H.264, AAC) and fragmented MP4, and writes a classic MP4. A rare format is kept as `.ts`, which VLC can read.
 - The extension assembles segments in temporary storage and removes the temporary file afterward. Downloads continue with the side panel closed. Keep Chrome running. Some sites need the source tab to remain open.

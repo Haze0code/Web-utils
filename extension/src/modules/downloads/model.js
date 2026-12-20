@@ -1,3 +1,4 @@
+import { outcome } from '../videos/status.js';
 import { category, extensionOf } from '../../core/downloads.js';
 
 export const active = (row) => ['queued', 'run', 'save', 'paused', 'retry'].includes(row.state);
@@ -18,7 +19,7 @@ export function fileRow(file, owner, incognito) {
     received: Math.max(0, file.bytesReceived || 0),
     size: Math.max(0, file.fileSize > 0 ? file.fileSize : file.totalBytes > 0
       ? file.totalBytes : state === 'done' ? file.bytesReceived || 0 : 0),
-    canResume: !!file.canResume, pausable: state === 'run', exists: file.exists !== false,
+    canResume: !!file.canResume, pausable: state === 'run', exists: file.exists !== false, available: file.exists ?? null,
     error: file.error || '', kind: category(name), ext: extensionOf(name)
   };
 }
@@ -34,6 +35,8 @@ function jobRow(job, file) {
     title: job.title, site: job.site || file?.site || '', kind: job.audio ? 'audio' : 'video',
     date: job.finished || job.created || job.t0 || file?.date || 0, ext: extensionOf(name),
     subtitleFiles: job.subtitleFiles, heights: job.heights, native: job.native, restart: job.restart,
+    available: file?.available ?? null, missingSegments: job.missingSegments, missingSubtitles: job.missingSubtitles,
+    canRedownload: job.canRedownload, canRetryTracks: job.canRetryTracks,
     error: job.error, warn: job.warn, exists: file?.exists !== false, position: job.position,
     pausable: job.canPause || job.pausable, fraction, rate: job.speed || 0
   };
@@ -65,7 +68,7 @@ export function filterRows(rows, { query = '', kind, state, since, min, format, 
     if (kind && row.kind !== kind || since && row.date < since || min && row.size < min ||
         format && row.ext !== format || site && row.site !== site) return false;
     if (state === 'active' ? !active(row) : state === 'duplicate' ? !row.duplicate :
-        state === 'failed' ? !['error', 'stopped'].includes(row.state) : state && row.state !== state) return false;
+        state === 'failed' ? !['error', 'stopped'].includes(row.state) : state && outcome(row) !== state) return false;
     const text = [row.name, row.title, row.site, row.ext, ...(row.subtitleFiles || [])].join(' ').toLowerCase();
     return tokens.every((word) => text.includes(word));
   });

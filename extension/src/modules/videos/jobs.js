@@ -67,7 +67,7 @@ export function downloadSubtitle(track, title, group) {
   }, group);
 }
 
-async function saveSubtitles(job, subtitles) {
+export async function saveSubtitles(job, subtitles) {
   if (!subtitles.length) return;
   const title = job.filename?.replace(/\.[^.]+$/, '') || job.title;
   const results = await Promise.allSettled(subtitles.map(async (track) => {
@@ -77,8 +77,10 @@ async function saveSubtitles(job, subtitles) {
   job.subtitleFiles = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
   job.subtitleCount = job.subtitleFiles.length;
   if (job.subtitleCount < subtitles.length) {
-    job.warn = [job.warn, 'Some subtitles could not be saved.'].filter(Boolean).join(' ');
+    job.missingSubtitles = subtitles.length - job.subtitleCount;
+    return results.flatMap((r, i) => r.status === 'fulfilled' && r.value ? [] : [subtitles[i]]);
   }
+  return [];
 }
 const EXT = {
   'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
@@ -100,7 +102,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
   };
   if (item.engine === 'yt-dlp') {
     const result = await downloadWithYtDlp({
-      url: item.url, tabId, maxHeight: item.maxHeight, container: item.container,
+      url: item.url, tabId, incognito: j.private, maxHeight: item.maxHeight, container: item.container,
       subtitleLanguages: item.subtitleLanguages, useYouTubeSession: item.useYouTubeSession,
       signal, onProgress, onControl: control.nativeControl
     });
@@ -110,7 +112,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
     j.heights = result.heights || [];
     j.subtitleFiles = result.subtitleFiles || [];
     j.subtitleCount = result.subtitleCount;
-    if (item.subtitleLanguages?.length > j.subtitleCount) j.warn = 'Some requested subtitles are unavailable.';
+    if (item.subtitleLanguages?.length > (j.subtitleCount || 0)) j.missingSubtitles = item.subtitleLanguages.length - (j.subtitleCount || 0);
     return;
   }
 
@@ -159,6 +161,7 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
       handle = await media({ blob, measure: !height && !j.audio });
       height ||= handle.height;
     }
+    if (missing) j.missingSegments = missing;
     if (missing) j.warn = missing + ' missing segment(s) in the file.';
     signal.throwIfAborted();
     j.downloadId = recovered != null ? await reconnect(recovered, signal) : await saveFile({
@@ -183,8 +186,8 @@ export async function runJob(j, { item, quality, lang, mode, tabId, subtitles = 
       height = item.measuredHeight || (recovered == null && (await media({ url: item.url, measure: true }).catch(() => null))?.height);
     }
     j.heights = height ? [height] : [];
-    if (missingSubs) j.warn = 'Video recovered. Download subtitles again from the source page.';
-    await saveSubtitles(j, subtitles);
+    if (missingSubs) j.missingSubtitles = true;
+    control.failedTracks = await saveSubtitles(j, subtitles);
   } finally {
     handle?.release();
     if (sink) await sink.discard().catch(() => {});

@@ -1,3 +1,4 @@
+import { outcome, advice } from '../videos/status.js';
 import { h, clear } from '../../core/dom.js';
 import { add, btn, card, fmtBytes, small } from '../../core/ui.js';
 import { bgCommand } from '../../core/bg.js';
@@ -7,7 +8,8 @@ import { active, fileRow, mergeRows, filterRows, snapshot } from './model.js';
 import { labels as l } from './labels.js';
 
 const size = (n) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' ' + l.gb : fmtBytes(Math.round(n));
-const status = (row) => row.state === 'done' ? l.complete : l[row.state];
+const status = (row) => outcome(row) === 'done' ? l.complete : l[outcome(row)];
+const availability = (row) => row.available == null ? l.unknown : row.available ? l.confirmed : l.missing;
 const join = (...values) => values.filter(Boolean).join(' · ');
 const option = (value, label) => h('option', { value }, label);
 const select = (name, choices = []) => h('select', { 'aria-label': name },
@@ -17,6 +19,8 @@ const duration = (s) => s > 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s /
 const meter = (value) => h('progress', { max: '100', value: value == null ? null : String(Math.round(100 * value)),
   'aria-label': l.active });
 
+let verifier;
+export const checksumStatus = () => verifier?.status.textContent || '';
 function verification(ctx) {
   const input = h('input', { type: 'file', multiple: true, 'aria-label': l.hash });
   const expected = h('input', { placeholder: l.expect, 'aria-label': l.expect, spellcheck: 'false' });
@@ -121,8 +125,9 @@ function verification(ctx) {
   expected.oninput = validate;
   cancel.hidden = true;
   const node = h('details', { class: 'foot dl-verify' }, h('summary', null, l.hash),
-    h('div', { class: 'stack tight' }, small(l.local), input, expected, warning, run, status, bar, cancel, output));
-  return { node, dispose: () => stop() };
+    h('div', { class: 'stack tight' }, small(l.local), input, expected, warning, run, status, bar, cancel, output,
+      btn(l.clearCheck, () => { stop(); input.value = expected.value = ''; reset(); })));
+  return { node, status, dispose: () => stop() };
 }
 
 export async function peek() { return null; }
@@ -131,7 +136,10 @@ export function mount(root, ctx) {
   let closed = false, busy = false, dirty = false, timer, limit = 30;
   let privateWindow = false, rows = [], visible = [], samples = new Map(), current = new Map();
   const api = chrome.downloads;
-  const verifier = verification(ctx);
+  if (!verifier) {
+    verifier = verification(ctx);
+    window.addEventListener('pagehide', () => { verifier?.dispose(); verifier = null; }, { once: true });
+  }
   const fail = (error) => { if (!closed) ctx.toast(error?.message || l.unavailable, 'error'); };
   const command = (name, id) => bgCommand('videos:' + name, { incognito: privateWindow, id });
   const top = h('div', { class: 'dl-summary' });
@@ -139,7 +147,7 @@ export function mount(root, ctx) {
   const list = h('div', { class: 'dl-list' });
   const search = h('input', { type: 'search', placeholder: l.search, 'aria-label': l.search });
   const kind = select(l.types, ['video', 'audio', 'image', 'document', 'archive', 'subtitle', 'other']);
-  const state = select(l.all, ['active', 'done', 'failed', 'duplicate']);
+  const state = select(l.all, ['active', 'done', 'incomplete', 'subtitles', 'warning', 'failed', 'duplicate']);
   const domain = select(l.sites), format = select(l.formats);
   const since = h('input', { type: 'date' }), minimum = h('input', { type: 'number', min: '0', step: 'any', placeholder: '0' });
   const filters = [search, kind, state, domain, format, since, minimum];
@@ -154,6 +162,8 @@ export function mount(root, ctx) {
   const more = btn(l.more, () => { limit += 30; render(); });
   const csv = btn(l.csv, () => downloadCsv('web-utils-downloads', visible.map((r) => ({
     [l.name]: r.name, [l.type]: l[r.kind], [l.domain]: r.site, [l.state]: status(r),
+    [l.availability]: r.state === 'done' ? availability(r) : '', [l.segments]: r.missingSegments || '',
+    [l.subtitles]: r.missingSubtitles || '', [l.details]: r.error || r.warn || '',
     [l.size]: r.size || '', [l.time]: r.date ? new Date(r.date).toISOString() : ''
   }))));
   const help = small('');
@@ -192,6 +202,8 @@ export function mount(root, ctx) {
       }, { kind: danger ? 'danger' : '' }));
     }
     const running = active(row);
+    if (row.canRedownload) action(l.again, 'redownload');
+    if (row.canRetryTracks) action(l.tracks, 'tracks');
     if (row.position > 1) action(l.priority, 'first');
     if (row.state === 'run' && row.pausable) action(l.pause, 'pause');
     if (row.state === 'paused' || (!row.jobId && row.canResume && !running)) action(l.resume, 'resume');
@@ -217,10 +229,10 @@ export function mount(root, ctx) {
       h('div', { class: 'row wrap' }, h('span', { class: 'grow' }, text), rate ? small(size(rate) + '/s') : null),
       running && row.state !== 'queued' ? meter(progress) : null,
       row.subtitleFiles?.length ? small(l.subtitle + ' · ' + row.subtitleFiles.join(', ')) : null,
-      row.warn ? small(row.warn) : null,
+      advice(row) ? small(advice(row)) : null,
       row.duplicate ? h('span', { title: l.duplicateHelp, class: 'stats' }, l.duplicate) : null,
-      row.state === 'done' && !row.exists ? small(l.missing) : null,
-      row.state === 'error' && row.error ? h('span', { class: 'danger-text' }, row.error) : null,
+      row.state === 'done' && !row.available ? small(availability(row)) : null,
+      row.state === 'error' && row.error ? h('details', null, h('summary', null, l.details), small(row.error)) : null,
       actions.childElementCount ? actions : null);
   }
 
@@ -233,6 +245,9 @@ export function mount(root, ctx) {
     const completed = visible.filter((r) => r.state === 'done');
     clear(saved).append(h('strong', { class: 'grow' }, visible.length + ' / ' + rows.length + ' · ' +
       size(completed.reduce((n, r) => n + r.size, 0)) + ' ' + l.volume.toLowerCase()), reset);
+    if (completed.length) saved.append(small(join(
+      l.confirmed + ' · ' + size(completed.reduce((n, r) => n + (r.available ? r.size : 0), 0)),
+      l.unknown + ' · ' + completed.filter(r => r.available == null).length)));
     if (state.value === 'duplicate') saved.append(small(l.duplicateHelp));
     const shown = visible.slice(0, limit);
     const next = new Map();
@@ -346,7 +361,6 @@ export function mount(root, ctx) {
   }).catch(fail);
   return { unmount() {
     closed = true;
-    verifier.dispose();
     clearTimeout(timer);
     api.onCreated.removeListener(created);
     api.onChanged.removeListener(changed);

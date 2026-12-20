@@ -31,7 +31,7 @@ export function normalizeSettings(saved = {}) {
   const legacyStrict = saved.profile === 'standard' && saved.generic && 'onCopy' in saved && !('copy' in saved);
   const profile = legacyStrict ? 'strict' : PROFILES.includes(saved.profile) ? saved.profile : saved.generic ? 'strict' : 'standard';
   return {
-    enabled: !!saved.enabled, dynamic: saved.dynamic !== false, excluded: saved.excluded || [],
+    enabled: !!saved.enabled, dynamic: saved.dynamic !== false, excluded: saved.excluded || [], pausedPages: saved.pausedPages || [],
     profile, copy: !!(saved.copy ?? saved.onCopy), generic: !!saved.generic,
     custom: saved.custom || [], exceptions: saved.exceptions || []
   };
@@ -110,6 +110,8 @@ export function cleanLink(input, options = {}) {
   if (!parsed) return { url: link, removed, unwrapped };
 
   for (let depth = 0; ; depth++) {
+    // Preserve the original wrapper as well when it leads to an excluded host.
+    if (settings.excluded.includes(parsed.hostname)) return { url: input, removed: [], unwrapped: false };
     const fragmentKeys = new URLSearchParams(parsed.hash.slice(1)).keys();
     if ([...parsed.searchParams.keys(), ...fragmentKeys].some((name) => PROTECTED.includes(name.toLowerCase()))) {
       return { url: link, removed, unwrapped, signed: true };

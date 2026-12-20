@@ -746,3 +746,9 @@ figcaption { font-size: 11px; color: var(--muted); }
   .edit-home > span:last-child { display: none; }
   .tool { gap: 6px; }
 }
+
+.home-actions select { min-width: 0; width: auto; flex: 1; }
+.activity-tabs { padding: 10px 12px; justify-content: space-between; }
+.activity-tabs .btn[aria-pressed="true"] { font-weight: bold; text-decoration: underline; text-underline-offset: 4px; }
+.activity .layout-body { overflow-wrap: anywhere; min-height: 110px; }
+.activity .layout-body > * { flex-shrink: 0; }

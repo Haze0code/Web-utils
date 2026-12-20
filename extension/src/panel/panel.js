@@ -1,3 +1,6 @@
+import { profiles, profileKey, switchProfile } from './profiles.js';
+import { openActivity } from './activity.js';
+import { dataLock } from '../core/data-lock.js';
 import { languageChoice } from '../core/language.js';
 import { customize } from './customize.js';
 import { normalizeLayout, validTools, quickLaunch, shortcutTarget } from './dashboard.js';
@@ -62,10 +65,11 @@ const ctx = {
 
 // --- Favorites and last opened tools ---
 const prefs = { favs: [], recents: [], layout: normalizeLayout() };
-const prefsReady = chrome.storage.local.get(['panel:favs', 'panel:recents', 'panel:layout', 'panel:language']).then((s) => {
+const prefsReady = chrome.storage.local.get(['panel:favs', 'panel:recents', 'panel:layout', 'panel:language', 'panel:profile']).then((s) => {
   prefs.favs = validTools(s['panel:favs']);
   prefs.recents = validTools(s['panel:recents']).slice(0, 8);
   prefs.layout = normalizeLayout(s['panel:layout']);
+  prefs.profile = profileKey(s['panel:profile']);
   prefs.language = languageChoice(s['panel:language'], chrome.runtime.getManifest());
 });
 function editHome() {
@@ -113,15 +117,35 @@ async function showHome() {
   const settings = h('button', { class: 'btn edit-home', onclick: editHome, title: label, 'aria-label': label },
     icon('settings', 16), h('span', null, label));
   const search = h('input', { type: 'search', class: 'home-search', placeholder: trUi('Search for a tool…  (Ctrl+K)', "Rechercher un outil…  (Ctrl+K)"), 'aria-label': trUi('Search for a tool', "Rechercher un outil"), oninput: () => drawGrid() });
+  const profile = h('select', { class: 'grow', 'aria-label': trUi('Home profile', 'Profil d’accueil') },
+    Object.entries(profiles).map(([value, [name]]) => h('option', { value }, name)));
+  profile.value = prefs.profile;
+  profile.onchange = async () => {
+    profile.disabled = true;
+    try {
+      await dataLock(async () => {
+        const data = await chrome.storage.local.get(['panel:profile','panel:profiles','panel:favs','panel:layout']);
+        const next = switchProfile(data, profile.value);
+        await chrome.storage.local.set(next);
+        prefs.profile = next['panel:profile'];
+        prefs.favs = next['panel:favs'];
+        prefs.layout = next['panel:layout'];
+      });
+      if (mine === screen) showHome();
+    } catch (e) { profile.value = prefs.profile; toast(e.message, 'error'); }
+    finally { profile.disabled = false; }
+  };
+  const tools = h('div', { class: 'row home-actions' }, profile,
+    h('button', { class: 'btn activity-open', onclick: () => openActivity(ctx) }, trUi('Activity', 'Activité')));
   const picker = h('input', { type: 'file', hidden: true, onchange: () => { if (picker.files[0]) propose(detectFile(picker.files[0])); picker.value = ''; } });
   const drop = h('button', { class: 'drop slim', onclick: () => picker.click() }, icon('upload', 18), h('span', null, h('b', null, trUi('Drop or paste anything', "Dépose ou colle n'importe quoi")), h('small', null, trUi('Image, JSON, link, cURL, token, table… the right tool opens with it', "Image, JSON, lien, cURL, jeton, tableau… le bon outil s'ouvre avec"))));
   const found = h('div');
   const autoBox = h('input', { type: 'checkbox', id: 'auto-scan', onchange: async () => { await chrome.storage.local.set({ [AUTO_KEY]: autoBox.checked }); refresh(); } });
-  const autoRow = h('label', { class: 'auto-row', for: 'auto-scan' }, autoBox, h('span', null, h('b', null, trUi('Analyze automatically', "Analyser automatiquement")), h('small', null, trUi('Off: tools wait for your click before reading the page or sending requests.', "Coupé : les outils attendent que tu cliques avant de lire la page ou d'envoyer des requêtes."))));
+  const autoRow = h('label', { class: 'auto-row', for: 'auto-scan' }, autoBox, h('span', null, h('b', null, trUi('Analyze automatically', "Analyser automatiquement")), h('small', null, trUi('When off, tools wait for a click unless Videos is set to always scan.', 'Si désactivé, les outils attendent un clic sauf si Vidéos est réglé sur « Toujours détecter ».'))));
   readAuto().then((v) => (autoBox.checked = v));
   app.append(
     h('header', { class: 'bar home-bar' }, h('h1', null, 'Web-utils'), hostEl, settings),
-    h('main', { class: 'view home-view' }, search, layout.drop && drop, picker, found, grid, autoRow),
+    h('main', { class: 'view home-view' }, search, tools, layout.drop && drop, picker, found, grid, autoRow),
   );
 
   // A tool may appear twice (favorite and group): one badge per appearance, same value.
@@ -141,14 +165,11 @@ async function showHome() {
     found.querySelector('.btn').focus();
   }
   const onPaste = (e) => {
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, [contenteditable], .palette')) return;
     const d = e.clipboardData;
     if (!d) return;
     if (d.files.length) { e.preventDefault(); return void propose(detectFile(d.files[0])); }
     const t = d.getData('text');
-    // In the search, a short word remains a search.
-    if (e.target.closest && e.target.closest('.palette')) return;
-    if (e.target === search && t.trim().length < 12) return;
     e.preventDefault();
     propose(Promise.resolve(detectText(t)));
   };

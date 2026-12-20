@@ -109,10 +109,12 @@ export function pageTool(root, ctx, { cls = '', label = trUi('Analyze this page'
     st.idle = false;
     const run = ++st.run;
     const tab = await getActiveTab();
+    if (run !== st.run) return;
     st.tab = tab;
     st.error = '';
     if (needsPage && (!tab || !isInjectable(tab.url))) {
       st.data = null;
+      st.loading = false;
       st.error = trUi('This page cannot be analyzed. Open an ordinary website (http or https).', "Cette page ne peut pas être analysée. Ouvre un site web ordinaire (http ou https).");
       return draw();
     }
@@ -143,14 +145,17 @@ export function pageTool(root, ctx, { cls = '', label = trUi('Analyze this page'
 
   const api = { st, analyse, redraw: draw, ctx };
   const start = async () => {
-    if (!manual && (await ctx.auto())) return analyse();
-    st.run++;
+    const run = ++st.run;
+    const automatic = !manual && await ctx.auto();
+    if (run !== st.run) return;
+    if (automatic) return analyse();
     st.data = null;
     st.error = '';
     st.loading = false;
     st.idle = true;
     draw();
   };
+  api.start = start;
   const off = ctx.onTabChange(start);
   start();
   return { api, unmount() { st.run++; off(); } };

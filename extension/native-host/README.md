@@ -18,7 +18,9 @@ The installer needs Python 3.10 or later with the Python Launcher. It installs y
 
 ## Downloads
 
-Videos searches the active page and its frames when you open the tool. A preview appears when the page or player provides one.
+Videos follows the general analysis preference. Choose **Always scan** or **Manual only** in Video preferences to override it. A preview appears when the page or player provides one.
+
+Use **Activity → Diagnostics → Check local engine** to check the 0.14 host, yt-dlp, FFmpeg and FFprobe without sending any URL or cookies.
 
 Choose **Maximum quality** or **Best available**, then select **Check file size**. The panel shows the exact size or an estimate when the source provides enough information. Open **Separate subtitle files** to select languages, then choose **Download with yt-dlp**. Videos and subtitle files go directly to `%USERPROFILE%\Downloads`. Chrome-managed downloads use the location configured in Chrome.
 
@@ -53,7 +55,7 @@ The updated host reports saved subtitle filenames and the size of the final vide
 
 ## YouTube sign-in
 
-If YouTube requests sign-in after you start a size check or download, the extension retries once with your YouTube session from Chrome. The local host handles those cookies in memory. YouTube can still restrict downloads from authenticated accounts. [yt-dlp YouTube guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
+YouTube session access is off by default. In **Videos → Video preferences**, you can allow a manual check or download from a YouTube tab to retry after a sign-in request. This gives the local yt-dlp host access to your session cookies in memory. Automatic estimates and private tabs are excluded. The permission and cookies are excluded from settings backups.
 
 Download only media you are authorized to save.
 

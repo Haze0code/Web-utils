@@ -1,3 +1,4 @@
+import { advice, explain as explainDownload } from './status.js';
 import { french as uiFrench, trUi } from '../../core/locale.js';
 // Videos module: finds the page's videos (files and streams), offers the qualities, downloads to a single file.
 import { h, clear, icon } from '../../core/dom.js';
@@ -44,6 +45,16 @@ const inFrames = async (tabId, quick) => (
   data: r.result
 })).filter((f) => f.data);
 
+function progressNote(note) {
+  if (!uiFrench || !note) return note;
+  return note.replace('Assembling the file…', 'Assemblage du fichier…')
+    .replace('Downloading with Chrome…', 'Téléchargement dans Chrome…')
+    .replace('Saving with Chrome…', 'Enregistrement dans Chrome…')
+    .replace('Downloading…', 'Téléchargement…')
+    .replace('Retrying with the YouTube session from Chrome…', 'Nouvel essai avec la session YouTube de Chrome…')
+    .replace(' MB/s', ' Mo/s').replace(' s left', ' s restantes');
+}
+
 const weight = (n) => (
   n >= 1e9
     ? (n / 1024 ** 3).toFixed(1) + trUi(' GB', " Go")
@@ -54,7 +65,7 @@ const weight = (n) => (
 
 const langName = (l) => {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(l);
+    return new Intl.DisplayNames([trUi('en','fr')], { type: 'language' }).of(l);
   } catch {
     return l;
   }
@@ -172,7 +183,10 @@ export function mount(root, ctx) {
       if (key === 'adresse') controls.apply();
       else nativeOptions.delete(key);
     }
-    tool.api.analyse();
+    clearTimeout(refreshTimer);
+    refreshGeneration++;
+    network.stop();
+    tool.api.start();
   });
   let firstScan = true;
   let refreshTimer;
@@ -300,7 +314,7 @@ export function mount(root, ctx) {
       const run = running(j);
 
       let line = j.state === 'run'
-        ? j.note || (
+        ? progressNote(j.note) || (
             j.total
               ? `${p} % · ${weight(j.bytes)}${
                   left > 5
@@ -323,7 +337,7 @@ export function mount(root, ctx) {
               ].filter(Boolean).join(' · ')
             : j.state === 'stopped'
               ? j.restart ? trUi('Chrome interrupted this transfer. Restarting will download it from the beginning.', "Chrome a interrompu ce transfert. Il faudra recommencer le téléchargement depuis le début.") : trUi('Stopped.', "Arrêté.")
-              : j.error;
+              : advice(j);
 
       if (j.state === 'queued') line = trUi('Queue position ', "Position dans la file ") + j.position;
       if (j.state === 'paused') line = trUi('Paused', "En pause") + (j.total ? ' · ' + p + ' %' : '');
@@ -380,14 +394,17 @@ export function mount(root, ctx) {
             ? btn(trUi('Show in folder', "Afficher dans le dossier"), () => chrome.downloads.show(j.downloadId), { ic: 'external' })
             : null,
 
-          j.finished ? small(new Date(j.finished).toLocaleString('en-US')) : null,
+          j.finished ? small(new Date(j.finished).toLocaleString(trUi('en-US', 'fr-FR'))) : null,
           j.subtitleFiles?.length
             ? small(trUi('Subtitles · ', "Sous-titres · ") + j.subtitleFiles.join(' · '))
             : j.subtitleCount
               ? small(j.subtitleCount + (j.subtitleCount === 1 ? trUi(' subtitle file', " fichier de sous-titres") : trUi(' subtitle files', " fichiers de sous-titres")))
               : null,
 
-          j.warn ? h('small', null, j.warn) : null,
+          j.state === 'done' && advice(j) ? h('small', { class: 'danger-text' }, advice(j)) : null,
+          j.canRedownload ? btn(trUi('Download again', 'Télécharger à nouveau'), () => command('redownload', { id: j.id }).catch(fail)) : null,
+          j.canRetryTracks ? btn(trUi('Retry missing subtitles', 'Relancer les sous-titres manquants'), () => command('tracks', { id: j.id }).catch(fail)) : null,
+          j.error ? h('details', null, h('summary', null, trUi('Technical details', 'Détails techniques')), small(j.error)) : null,
 
           j.state === 'error' && j.native &&
             /\[youtube\].*sign in to confirm/i.test(j.error)
@@ -409,6 +426,9 @@ export function mount(root, ctx) {
       );
     }
 
+    if (jobs.some(running)) add(queue, small(trUi(
+      'After restarting Chrome, only compatible direct files can resume. Reopen the source for streams, yt-dlp and separate subtitles.',
+      'Après redémarrage de Chrome, seuls certains fichiers directs peuvent reprendre. Rouvre la source pour les flux, yt-dlp et les sous-titres séparés.')));
     if (jobs.some(running)) add(queue, small(trUi('You can close the panel. Keep Chrome open until the download finishes.', "Tu peux fermer le panneau. Garde Chrome ouvert pendant le téléchargement.")));
     if (completed.length) queue.append(history);
   };
@@ -520,8 +540,9 @@ export function mount(root, ctx) {
         const tabId = source.tabId ?? (await getActiveTab().catch(() => null))?.id;
         const result = await inspectWithYtDlp({
           url, tabId, maxHeight, automatic: automatic === true, signal: controller.signal,
+          incognito: !!(chrome.extension?.inIncognitoContext || (await chrome.windows.getCurrent()).incognito),
           onProgress: (progress) => {
-            if (pending === controller) setStatus(progress.note);
+            if (pending === controller) setStatus(progressNote(progress.note));
           }
         });
         if (pending !== controller) return;
@@ -556,7 +577,9 @@ export function mount(root, ctx) {
       } catch (error) {
         if (pending === controller) setStatus(automatic === true
           ? trUi('Automatic estimate unavailable. Choose “Check file size” to retry.', "Estimation automatique indisponible. Utilise « Vérifier la taille » pour réessayer.")
-          : error.message);
+          : explainDownload(error.message));
+        if (pending === controller && !automatic) show.append(h('details', null,
+          h('summary', null, trUi('Technical details', 'Détails techniques')), small(error.message)));
       } finally {
         if (pending === controller) {
           pending = null;
@@ -831,7 +854,11 @@ export function mount(root, ctx) {
     }, delay);
   }
 
-  const tool = pageTool(list, { ...ctx, auto: () => true }, {
+  const tool = pageTool(list, { ...ctx, auto: async () => {
+    await defaults.ready;
+    return defaults.values.scan === 'always' || (defaults.values.scan === 'global' && await ctx.auto());
+  } }, {
+    idleText: trUi('Automatic detection is off for this page.', 'La détection automatique est désactivée pour cette page.'),
     label: trUi('Find videos', "Chercher les vidéos"),
 
     collect: async (tab, api) => {

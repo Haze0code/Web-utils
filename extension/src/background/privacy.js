@@ -50,11 +50,20 @@ export function setupPrivacy(api, history, configure) {
       const values = await local.get([consent, log]);
       const settings = values[consent] || {};
       if (settings.history === false || settings.enabled === false || settings.until > Date.now() || settings.excluded?.includes(site)) return {};
-      const entries = [{ site, action: msg.action, at: Date.now() }, ...(values[log] || [])].slice(0, 100);
+      const entries = [{ site, action: msg.action, at: Date.now(), ...(msg.pending ? { pending: true } : {}) }, ...(values[log] || [])].slice(0, 100);
       await local.set({ [log]: entries });
       return {};
     }
     if (!sender.url?.startsWith(origin)) return {};
+    if (msg.type === 'consent:forget') {
+      const rows = (await local.get(log))[log] || [];
+      const index = rows.findIndex(row => JSON.stringify(row) === JSON.stringify(msg.item));
+      if (index !== -1) {
+        rows.splice(index, 1);
+        await local.set({ [log]: rows });
+      }
+      return {};
+    }
     if (msg.type === 'consent:clear') {
       await local.remove(log);
       return {};
@@ -83,7 +92,7 @@ export function setupPrivacy(api, history, configure) {
 
   api.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== api.runtime.id || !['url-cleaner:replaced', 'url-cleaner:undo',
-      'consent:site', 'consent:decision', 'consent:configure', 'consent:clear'].includes(msg?.type)) return false;
+      'consent:site', 'consent:decision', 'consent:configure', 'consent:forget', 'consent:clear'].includes(msg?.type)) return false;
     const action = pending.then(() => handle(msg, sender));
     pending = action.catch(() => {});
     action.then(reply, () => reply({ error: 'Action unavailable in this tab.' }));

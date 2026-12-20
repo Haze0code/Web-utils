@@ -4,7 +4,7 @@ import { btn, small } from '../../core/ui.js';
 
 export const LIMITS = [2160, 1440, 1080, 720, 480, 360, 240];
 const key = 'videos:defaults';
-const defaults = { height: 0, language: '', subtitles: '', container: '', autoSize: true };
+const defaults = { height: 0, language: '', subtitles: '', container: '', autoSize: true, scan: 'global' };
 const language = (value) => String(value || '').trim().toLowerCase().replaceAll('_', '-');
 
 export function bestTrack(tracks, lang) {
@@ -43,7 +43,19 @@ export function videoPreferences(ctx, apply) {
   const audio = h('input', { type: 'text', placeholder: 'fr', maxlength: 16 });
   const subs = h('input', { type: 'text', placeholder: 'fr, en', maxlength: 80 });
   const autoSize = h('input', { type: 'checkbox' });
+  const scan = h('select', null,
+    h('option', { value: 'global' }, trUi('Follow general setting', 'Suivre le réglage général')),
+    h('option', { value: 'always' }, trUi('Always scan', 'Toujours détecter')),
+    h('option', { value: 'manual' }, trUi('Manual only', 'Sur demande')));
+  const session = h('input', { type: 'checkbox' });
+  const summary = h('summary');
+  function describe() {
+    summary.textContent = [trUi('Video preferences', 'Préférences vidéo'), scan.selectedOptions[0].text,
+      autoSize.checked ? trUi('Auto estimate', 'Taille auto') : trUi('Manual estimate', 'Taille manuelle'),
+      session.checked ? trUi('YouTube session allowed', 'Session YouTube autorisée') : trUi('No session', 'Sans session')].join(' · ');
+  }
   const fields = h('fieldset', { class: 'stack tight', disabled: true },
+    h('label', { class: 'field' }, trUi('Page detection', 'Détection sur la page'), scan),
     h('label', { class: 'field' }, trUi('Preferred resolution', "Résolution préférée"), quality),
     h('label', { class: 'field' }, trUi('yt-dlp format with FFmpeg', "Format yt-dlp avec FFmpeg"), container),
     h('label', { class: 'field' }, trUi('HLS and DASH audio language', "Piste audio des flux HLS et DASH"), audio),
@@ -51,14 +63,19 @@ export function videoPreferences(ctx, apply) {
     small(trUi('Comma-separated language codes. Leave blank for the original selection.', "Codes de langue séparés par des virgules. Laisse vide pour conserver le choix initial.")),
     h('label', { class: 'check' }, autoSize, trUi('Automatically estimate size with yt-dlp', "Estimer automatiquement la taille avec yt-dlp")),
     small(trUi('When you open Videos, the local engine can inspect the video page without using your YouTube session.', "À l’ouverture de Vidéos, le moteur local peut analyser la page vidéo sans utiliser ta session YouTube.")),
+    h('label', { class: 'check' }, session, trUi('Allow my YouTube session for manual requests', 'Autoriser ma session YouTube pour mes demandes manuelles')),
+    small(trUi('When YouTube requires sign-in, Chrome can send session cookies to local yt-dlp. These give access to your account. Never used for automatic estimates or private tabs.',
+      'Si YouTube exige une connexion, Chrome peut transmettre les cookies de session à yt-dlp en local. Ils donnent accès à ton compte. Jamais pour les estimations automatiques ni en navigation privée.')),
     btn(trUi('Save and apply', "Enregistrer et appliquer"), save, { kind: 'primary' }));
   const node = h('details', { class: 'foot video-defaults' },
-    h('summary', null, trUi('Video preferences', "Préférences vidéo")), fields);
-  const ready = chrome.storage.local.get(key).then((data) => {
+    summary, fields);
+  const ready = chrome.storage.local.get([key, 'videos:session']).then((data) => {
     const saved = data[key] || {};
     if (LIMITS.includes(saved.height)) values.height = saved.height;
     if (['mkv', 'mp4'].includes(saved.container)) values.container = saved.container;
     for (const k of ['language', 'subtitles']) if (typeof saved[k] === 'string') values[k] = saved[k];
+    if (['manual', 'always'].includes(saved.scan)) values.scan = saved.scan;
+    session.checked = data['videos:session'] === true;
     values.autoSize = saved.autoSize !== false;
   }).catch((e) => ctx.toast(e.message, 'error')).finally(() => {
     quality.value = String(values.height);
@@ -66,6 +83,8 @@ export function videoPreferences(ctx, apply) {
     audio.value = values.language;
     subs.value = values.subtitles;
     autoSize.checked = values.autoSize;
+    scan.value = values.scan;
+    describe();
     fields.disabled = false;
   });
   async function save() {
@@ -74,11 +93,12 @@ export function videoPreferences(ctx, apply) {
     if (codes.length > 10 || [...codes, lang].some((v) => v && !/^[a-z]{2,3}(-[a-z0-9]{1,8})*$/.test(v))) {
       return ctx.toast(trUi('Use codes such as fr, en or pt-BR. Up to ten languages.', "Utilise des codes comme fr, en ou pt-BR. Dix langues au maximum."), 'error');
     }
-    const next = { height: Number(quality.value), container: container.value,
+    const next = { scan: scan.value, height: Number(quality.value), container: container.value,
       language: lang, subtitles: codes.join(', '), autoSize: autoSize.checked };
     fields.disabled = true;
     try {
-      await chrome.storage.local.set({ [key]: next });
+      await chrome.storage.local.set({ [key]: next, 'videos:session': session.checked });
+      describe();
       Object.assign(values, next);
       apply();
       ctx.toast(trUi('Video preferences saved', "Préférences vidéo enregistrées"));

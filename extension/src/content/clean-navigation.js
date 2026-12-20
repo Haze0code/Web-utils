@@ -92,7 +92,7 @@
     }
     clean = last = null;
     excluded = new Set(settings?.excluded || []);
-    if (!settings?.enabled || settings.dynamic === false || excluded.has(location.hostname)) return;
+    if (!settings?.enabled || settings.dynamic === false || excluded.has(location.hostname) || settings.pausedPages?.includes(location.hostname)) return;
     const rules = await import(chrome.runtime.getURL('src/modules/url-cleaner/rules.js'));
     if (version !== current) return;
     const options = settings;

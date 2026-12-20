@@ -1,3 +1,4 @@
+import { setupRestore } from './restore.js';
 import { setupVideoCache } from './video-cache.js';
 import { setupVideoJobs } from './video-jobs.js';
 import { setupUrlCleanupHistory } from './url-cleaner-history.js';
@@ -30,7 +31,8 @@ const mock = new MockEngine(hub);
 safe('mock', () => mock.listen());
 const watch = new WatchService();
 safe('monitoring', () => watch.listen());
-safe('video downloads', () => setupVideoJobs(watch));
+const syncVideos = safe('video downloads', () => setupVideoJobs(watch));
+safe('restore', () => setupRestore(syncVideos));
 safe('URL cleanup history', () => setupUrlCleanupHistory(chrome, watch));
 const emulate = new EmulateService(hub);
 const sites = new SiteStyles();

@@ -86,6 +86,10 @@ export function cleanupRules(settings = {}) {
     const host = site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     rules.push({ ...allow(id++, '^https?://' + host + '(?::[0-9]+)?/'), priority: 7 });
   }
+  // Preserve outgoing clicks too. Chrome matches initiatorDomains including subdomains.
+  const paused = [...new Set([...(settings.pausedPages || []), ...(settings.excluded || [])])];
+  if (paused.length) rules.push({ id: id++, priority: 8, action: { type: 'allow' },
+    condition: { ...NAVIGATION, initiatorDomains: paused } });
   if (id > 8000) throw new Error('Too many site-specific rules.');
   return rules;
 }
@@ -99,7 +103,7 @@ export function trackedRedirect(from, to, rules = cleanupRules()) {
         source.hash !== target.hash) return null;
 
     const rule = [...rules].sort((a, b) => b.priority - a.priority).find(({ condition }) =>
-      (!condition.requestDomains || matches(source.hostname, condition.requestDomains)) &&
+      !condition.initiatorDomains && (!condition.requestDomains || matches(source.hostname, condition.requestDomains)) &&
       new RegExp(condition.regexFilter, condition.isUrlFilterCaseSensitive ? '' : 'i').test(source.href)
     );
     if (rule?.action.type !== 'redirect') return null;

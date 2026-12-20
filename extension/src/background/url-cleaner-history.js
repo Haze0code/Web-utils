@@ -41,13 +41,14 @@ export function setupUrlCleanupHistory(api, watch) {
   const origin = api.runtime.getURL('');
   let pending = Promise.resolve();
 
-  async function configure({ enabled, dynamic, exclude, profile, copy, custom, generic, site, name, keep }) {
+  async function configure({ enabled, dynamic, exclude, pausePage, profile, copy, custom, generic, site, name, keep }) {
     const previous = await cleanupSettings();
     const settings = { ...previous };
     const active = await automaticCleanupEnabled();
     settings.enabled = enabled ?? active;
     if (typeof dynamic === 'boolean') settings.dynamic = dynamic;
     if (typeof exclude === 'boolean') settings.excluded = withSite(previous.excluded, site, exclude);
+    if (typeof pausePage === 'boolean') settings.pausedPages = withSite(previous.pausedPages, site, pausePage);
     if (PROFILES.includes(profile)) settings.profile = profile;
     if (typeof copy === 'boolean') settings.copy = copy;
     if (typeof custom === 'string') settings.custom = customNames(custom);
@@ -85,7 +86,11 @@ export function setupUrlCleanupHistory(api, watch) {
 
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== 'wu-clean-link' || !/^https?:\/\//i.test(info.linkUrl)) return;
-    const link = cleanLink(info.linkUrl, await cleanupSettings());
+    const settings = await cleanupSettings();
+    const source = info.frameUrl || info.pageUrl || tab?.url;
+    const host = /^https?:/.test(source || '') ? new URL(source).hostname : '';
+    const link = settings.pausedPages.includes(host) || settings.excluded.includes(host)
+      ? { url: info.linkUrl, removed: [] } : cleanLink(info.linkUrl, settings);
     let copied = false;
     if (api.runtime.getManifest().permissions.includes('clipboardWrite')) {
       await watch.ensureOffscreen();
@@ -135,6 +140,7 @@ export function setupUrlCleanupHistory(api, watch) {
     if (message?.type === 'url-cleaner:history:add') {
       action = sender.tab?.incognito ? Promise.resolve() : history.add(message.entries, 'manual');
     }
+    else if (message?.type === 'url-cleaner:history:forget') action = history.forget(message.item);
     else if (message?.type === 'url-cleaner:history:clear') action = history.clear();
     else return false;
 

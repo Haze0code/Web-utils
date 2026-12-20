@@ -3,6 +3,13 @@
 A Chrome extension that brings 42 web tools together in a side panel: analyze a page, extract its data, follow its
 requests, edit its images, download its videos.
 
+## What's new in 0.14.0
+
+- Choose Developer, Privacy, Media or Office on the home screen. Each profile keeps its own layout and favorites. Personal restores your starting layout. Try searching for “compare two files” or “compress a picture”.
+- Open **Activity** for tasks, alerts, searchable history and diagnostics. Check the updated Windows host, yt-dlp, FFmpeg and FFprobe without submitting a link. Forget an individual entry without deleting files.
+- Notes preserve conflicting versions across panels. **Settings** shows storage by group, previews imports and rolls back failed restores. Imported cleanup rules and queue limits take effect immediately.
+- Video detection, automatic estimates and optional YouTube sign-in are separate settings. Downloads distinguish missing segments and subtitles, including in CSV exports. SHA-256 checks continue when switching tools while the panel stays open.
+
 ## Install
 
 The extension is not on the Chrome Web Store. It needs Chrome 125 or later.
@@ -117,8 +124,8 @@ You can close the side panel while downloads run. Keep Chrome open and leave the
 - New installs enable Strict cleanup for navigation, dynamic page links, address changes and copied selections. Existing settings are preserved. Use **Restore and exclude this site** to reopen a matching original URL and disable automatic cleanup on that hostname. Copy cleanup processes selected text locally during a copy event. The context menu uses the clipboard write permission. The extension does not request clipboard read access.
 - The last 100 cleanups store the hostname, removed field names, method and time locally. The cleanup history omits paths and parameter values. Undo temporarily keeps original and cleaned addresses in Chrome session storage until the tab closes. Cookie automation is on by default and stores up to 100 local actions without page paths or cookie values. You can turn off its history.
 - Video history keeps the last 50 completed videos locally, including the final size, resolution when known and saved subtitle filenames. Private browsing is excluded from both histories.
-- Automatic cleanup and cookie handling run on supported pages even when the panel is closed. Other tools read a page when you ask or enable "Analyze automatically". Video network responses are cached in session memory per tab outside private browsing. Opening Videos scans the page and may trigger an automatic size check through the local yt-dlp host. Private transfers skip history and recovery. Direct downloads can reconnect through their Chrome download IDs. A small script remembers the last element you right-clicked for the extension menu.
-- When you start a size check or download for a YouTube video and YouTube asks for sign-in, the extension can retry once with the YouTube session from your Chrome profile. The optional yt-dlp host processes those cookies locally in memory.
+- Automatic cleanup and cookie handling run on supported pages even when the panel is closed. Other tools read a page when you ask or enable "Analyze automatically". Video network responses are cached in session memory per tab outside private browsing. Video detection follows the general setting by default. Always scan and Manual only override it. Automatic size checks via the local yt-dlp host are a separate choice. Private transfers skip history and recovery. Direct downloads can reconnect through their Chrome download IDs. A small script remembers the last element you right-clicked for the extension menu.
+- YouTube session access is off by default. In **Videos → Video preferences**, you can allow a manual check or download from a YouTube tab to retry after a sign-in request. This gives the local yt-dlp host access to your session cookies in memory. Automatic estimates and private tabs are excluded. The permission and cookies are excluded from settings backups.
 - A few tools (Network, Audit, Archive…) query public services such as DNS, crt.sh or the Wayback Machine, when you run them.
 - The extension asks for broad permissions (all pages, debugger, cookies, downloads) because its tools need them. The code is here so you can check what it does with them.
 

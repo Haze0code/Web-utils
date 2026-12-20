@@ -107,11 +107,11 @@ export function createUrlCleaner(ctx, initialText = '') {
   const result = h('div', { class: 'stack tight' });
   const exceptions = h('details', { class: 'cleaner-exceptions' });
   const dynamic = h('input', { type: 'checkbox', onchange: () => configure({ dynamic: dynamic.checked }) });
-  async function current(undo) {
+  async function current(undo, pausePage = false) {
     const tab = await getActiveTab().catch(() => null);
     if (!/^https?:\/\//i.test(tab?.url || '')) return ctx.toast(trUi('Open a web page.', "Ouvre une page web."), 'error');
     if (undo) await configure({ undo: true, id: tab.id });
-    else await configure({ site: new URL(tab.url).hostname, exclude: true });
+    else await configure({ site: new URL(tab.url).hostname, ...(pausePage ? { pausePage: true } : { exclude: true }) });
   }
   const config = h('fieldset', { class: 'cleaner-options stack tight', disabled: true },
     h('label', { class: 'field' }, trUi('Cleaning profile', "Profil de nettoyage"), profile), description, custom,
@@ -120,7 +120,8 @@ export function createUrlCleaner(ctx, initialText = '') {
     small(trUi('Right-click a web link and choose Web-utils → Copy cleaned link to clean just that link.', "Pour un lien cliquable, utilise le clic droit puis Web-utils → Copier le lien nettoyé.")),
     h('label', { class: 'check' }, dynamic, trUi('Replace page links and addresses changed by JavaScript', "Remplacer les liens et les adresses modifiées par JavaScript")),
     h('div', { class: 'row wrap' },
-      btn(trUi('Exclude this site', "Exclure ce site"), () => current(false)),
+      btn(trUi('Pause on this page’s domain', 'Suspendre sur les pages de ce domaine'), () => current(false, true)),
+      btn(trUi('Also preserve links to this domain', 'Exclure ce domaine et les liens vers lui'), () => current(false)),
       btn(trUi('Restore and exclude this site', "Restaurer et exclure ce site"), () => current(true))),
     small(trUi('Restore reloads the last original address in this tab. Re-enable the site under exceptions.', "La restauration recharge la dernière adresse nettoyée dans cet onglet. Réactive le site dans les exceptions.")),
     exceptions
@@ -138,8 +139,13 @@ export function createUrlCleaner(ctx, initialText = '') {
     custom.hidden = settings.profile !== 'custom';
     generic.checked = settings.generic;
     copy.checked = settings.copy;
-    clear(exceptions).append(h('summary', null, trUi('Site exceptions (', "Exceptions par site (") + (settings.exceptions.length + (settings.excluded || []).length) + ')'),
+    clear(exceptions).append(h('summary', null, trUi('Site exceptions (', "Exceptions par site (") + (settings.exceptions.length + (settings.pausedPages || []).length + (settings.excluded || []).length) + ')'),
       small(trUi('Exceptions apply to both copied links and automatic cleanup on the exact hostname.', "Les paramètres conservés sur un site restent en place lors des copies et des navigations automatiques.")));
+    for (const site of settings.pausedPages || []) {
+      exceptions.append(h('div', { class: 'row wrap' },
+        h('b', { class: 'grow' }, site + trUi(' · page only', ' · page seule')),
+        btn(trUi('Re-enable', 'Réactiver'), () => configure({ site, pausePage: false }))));
+    }
     for (const site of settings.excluded || []) {
       exceptions.append(h('div', { class: 'row wrap' }, h('b', { class: 'grow' }, site),
         btn(trUi('Re-enable', "Réactiver"), () => configure({ site, exclude: false }))));
