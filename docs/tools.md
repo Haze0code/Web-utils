@@ -137,7 +137,9 @@ Open **Extract → Downloads** or choose **All downloads** in Videos. The manage
 - The summary displays combined progress, speed and estimated remaining time where available. Unknown sizes or paused transfers can prevent a reliable estimate. Pause, resume and stop are available where supported. **Move to front** prioritizes a queued video without interrupting running transfers.
 - Filter by name, domain, state, category, extension, date and minimum size. The saved volume and CSV export reflect the filtered list. The export excludes full source URLs and local paths. Domain information can be missing for generated files.
 - Under **File organization**, enable type-specific subfolders such as `Web-utils/Images` and `Web-utils/Documents`. This applies only to future downloads. Existing relative folders are preserved within each category. Update the Windows host to 0.11 for yt-dlp videos and their accompanying subtitles.
-- **Possible duplicates** flags matching names and sizes, including Chrome’s numbered copies. **Verify files** compares SHA-256 digests for files you select locally. Optionally enter an expected digest. Each file is limited to 128 MiB. No file is deleted or uploaded.
+- **Possible duplicates** flags matching names and sizes, including Chrome’s numbered copies. **Verify files** compares SHA-256 digests for files you select locally. Optionally enter an expected digest. Version 0.13 removes the old 128 MiB cap. The extension reads one file at a time in 4 MiB blocks using a dedicated worker. No file is deleted or uploaded.
+
+Keep Downloads open while checking files. Cancelling stops the remaining work and preserves completed results in the open view. You can copy a digest or change the expected value to compare again without rereading the files. Closing the panel or switching tools stops verification and discards on-screen results. Background transfers are independent.
 - **Show in folder** is available for files managed by Chrome. The extension records the source hostname for new video jobs and uses the existing Chrome history for other downloads.
 
 ## Videos: good to know

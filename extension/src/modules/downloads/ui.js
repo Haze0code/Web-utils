@@ -3,7 +3,7 @@ import { add, btn, card, fmtBytes, small } from '../../core/ui.js';
 import { bgCommand } from '../../core/bg.js';
 import { downloadCsv } from '../../core/export.js';
 import { organizeEnabled, SORT_KEY } from '../../core/downloads.js';
-import { active, fileRow, mergeRows, filterRows, snapshot, checksum, MAX_HASH } from './model.js';
+import { active, fileRow, mergeRows, filterRows, snapshot } from './model.js';
 import { labels as l } from './labels.js';
 
 const size = (n) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' ' + l.gb : fmtBytes(Math.round(n));
@@ -17,35 +17,112 @@ const duration = (s) => s > 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s /
 const meter = (value) => h('progress', { max: '100', value: value == null ? null : String(Math.round(100 * value)),
   'aria-label': l.active });
 
-function verification() {
+function verification(ctx) {
   const input = h('input', { type: 'file', multiple: true, 'aria-label': l.hash });
   const expected = h('input', { placeholder: l.expect, 'aria-label': l.expect, spellcheck: 'false' });
-  const output = h('div', { class: 'stack tight', role: 'status' });
-  const run = btn(l.check, async () => {
-    const wanted = expected.value.trim().toLowerCase();
+  const warning = h('span', { class: 'danger-text', role: 'alert', hidden: true }, l.invalid);
+  const output = h('div', { class: 'stack tight' });
+  const status = h('span', { class: 'stats', role: 'status' });
+  const bar = h('progress', { max: '1', value: '0', 'aria-label': l.hash, hidden: true });
+  const run = btn(l.check, start, { disabled: true, kind: 'primary' });
+  const cancel = btn(l.cancelCheck, () => stop(l.checkStopped));
+  const wanted = () => expected.value.trim().toLowerCase();
+  const seen = new Map();
+  let worker = null;
+
+  function validate() {
+    const ref = wanted();
+    const invalid = ref && !/^[a-f0-9]{64}$/.test(ref);
+    warning.hidden = !invalid;
+    expected.setAttribute('aria-invalid', String(!!invalid));
+    run.disabled = !!worker || !input.files.length || !!invalid;
+    for (const result of output.querySelectorAll('[data-digest]')) {
+      const match = result.dataset.digest === ref;
+      result.hidden = !ref || !!invalid;
+      result.className = match ? '' : 'danger-text';
+      result.textContent = match ? l.match : l.mismatch;
+    }
+  }
+
+  function reset() {
     clear(output);
-    if (wanted && !/^[a-f0-9]{64}$/.test(wanted)) return output.append(small(l.invalid));
-    const seen = new Map();
-    input.disabled = expected.disabled = run.disabled = true;
+    status.textContent = '';
+    seen.clear();
+    validate();
+  }
+
+  function stop(message = '') {
+    worker?.terminate();
+    worker = null;
+    status.textContent = message;
+    input.disabled = expected.disabled = false;
+    bar.hidden = cancel.hidden = true;
+    run.hidden = false;
+    validate();
+  }
+
+  function addResult(file, digest) {
+    const row = h('div', { class: 'dl-digest stack tight' },
+      h('b', null, file.name), small(size(file.size)));
+    output.append(row);
+    if (!digest) return row.append(small(l.unavailable));
+    const copy = btn(l.copyDigest, async () => {
+      try {
+        await navigator.clipboard.writeText(digest);
+        ctx.toast(l.copied);
+      } catch { ctx.toast(l.copyError, 'error'); }
+    }, { ic: 'copy' });
+    const ref = wanted();
+    row.append(h('code', null, digest),
+      h('div', { class: 'row wrap' }, copy,
+        h('span', { dataset: { digest }, hidden: !ref, class: ref === digest ? '' : 'danger-text' },
+          ref === digest ? l.match : l.mismatch)));
+    if (seen.has(digest)) row.append(small(l.same + ' ' + seen.get(digest)));
+    else seen.set(digest, file.name);
+  }
+
+  function start() {
+    if (run.disabled) return;
+    reset();
+    const files = Array.from(input.files);
+    let index = 0;
+    function update(bytes) {
+      const file = files[index];
+      bar.value = file.size ? bytes / file.size : 0;
+      status.textContent = join((index + 1) + '/' + files.length, file.name,
+        Math.floor(100 * bar.value) + '%', size(bytes) + ' / ' + size(file.size));
+    }
+    function next() {
+      if (index === files.length) return stop();
+      update(0);
+      try { worker.postMessage(files[index]); }
+      catch { stop(l.checkError); }
+    }
     try {
-      for (const file of input.files) {
-        const name = h('b', null, file.name);
-        output.append(name);
-        if (file.size > MAX_HASH) { output.append(small(l.tooBig)); continue; }
-        try {
-          const hash = await checksum(file);
-          output.append(h('code', null, hash));
-          if (wanted) output.append(h('span', { class: wanted === hash ? '' : 'danger-text' }, wanted === hash ? l.match : l.mismatch));
-          if (seen.has(hash)) output.append(small(l.same + ' ' + seen.get(hash)));
-          else seen.set(hash, file.name);
-        } catch { output.append(small(l.unavailable)); }
-      }
-    } finally { input.disabled = expected.disabled = run.disabled = false; }
-  }, { disabled: true });
-  input.onchange = () => { clear(output); run.disabled = !input.files.length; };
-  expected.oninput = () => clear(output);
-  return h('details', { class: 'foot dl-verify' }, h('summary', null, l.hash),
-    h('div', { class: 'stack tight' }, small(l.local), input, expected, run, output));
+      worker = new Worker(new URL('./checksum-worker.js', import.meta.url), { type: 'module' });
+    } catch { return stop(l.checkError); }
+    const current = worker;
+    worker.onerror = worker.onmessageerror = () => {
+      if (worker === current) stop(l.checkError);
+    };
+    worker.onmessage = ({ data }) => {
+      if (worker !== current) return;
+      if (data.bytes != null) return update(data.bytes);
+      addResult(files[index], data.digest);
+      index++;
+      next();
+    };
+    run.hidden = input.disabled = expected.disabled = true;
+    bar.hidden = cancel.hidden = false;
+    next();
+  }
+
+  input.onchange = reset;
+  expected.oninput = validate;
+  cancel.hidden = true;
+  const node = h('details', { class: 'foot dl-verify' }, h('summary', null, l.hash),
+    h('div', { class: 'stack tight' }, small(l.local), input, expected, warning, run, status, bar, cancel, output));
+  return { node, dispose: () => stop() };
 }
 
 export async function peek() { return null; }
@@ -54,6 +131,7 @@ export function mount(root, ctx) {
   let closed = false, busy = false, dirty = false, timer, limit = 30;
   let privateWindow = false, rows = [], visible = [], samples = new Map(), current = new Map();
   const api = chrome.downloads;
+  const verifier = verification(ctx);
   const fail = (error) => { if (!closed) ctx.toast(error?.message || l.unavailable, 'error'); };
   const command = (name, id) => bgCommand('videos:' + name, { incognito: privateWindow, id });
   const top = h('div', { class: 'dl-summary' });
@@ -90,7 +168,7 @@ export function mount(root, ctx) {
     h('div', { class: 'row wrap' }, csv, btn(l.start, () => ctx.open('videos'))),
     h('details', { class: 'foot' }, h('summary', null, l.organize),
       h('label', { class: 'check' }, organize, l.folder), small(l.folderHint)),
-    verification(), help));
+    verifier.node, help));
 
   async function act(row, name) {
     if (row.jobId && name !== 'show') return command(name, row.jobId);
@@ -268,6 +346,7 @@ export function mount(root, ctx) {
   }).catch(fail);
   return { unmount() {
     closed = true;
+    verifier.dispose();
     clearTimeout(timer);
     api.onCreated.removeListener(created);
     api.onChanged.removeListener(changed);

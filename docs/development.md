@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-The extension has no build step: native ES modules, no runtime dependency. `npm install` is only needed for the tests.
+The extension uses native ES modules without a build step. The Downloads worker includes [vendored SHA-256 modules](../extension/src/vendor/noble-hashes/README.md) under the [MIT license](../extension/src/vendor/noble-hashes/LICENSE). No dependency download is required at runtime. Use `npm install` for the tests.
 
 ## Panel language and layout
 

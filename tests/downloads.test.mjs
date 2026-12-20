@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { category, organizedName, saveFile } from '../extension/src/core/downloads.js';
-import { checksum, MAX_HASH, fileRow, mergeRows, filterRows, snapshot } from '../extension/src/modules/downloads/model.js';
+import { createHash } from 'node:crypto';
+import { checksum, BLOCK_BYTES } from '../extension/src/modules/downloads/checksum.js';
+import { fileRow, mergeRows, filterRows, snapshot } from '../extension/src/modules/downloads/model.js';
 
 const sample = { id: 21, byExtensionId: 'demo', filename: 'C:\\Downloads\\example.mp4', fileSize: 1024,
   state: 'complete', startTime: '2026-01-01T12:00:00Z', url: 'https://example.org/movie?secret=1' };
@@ -82,7 +84,47 @@ test('Combined throughput and ETA skip incomplete totals and paused transfers', 
   assert.equal(snapshot(rows, first.samples, 2000).seconds, null);
 });
 
-test('Local verification uses SHA-256 and rejects large files before reading', async () => {
+test('Local verification matches the known SHA-256 for abc and an empty file', async () => {
   assert.equal(await checksum(new Blob(['abc'])), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-  await assert.rejects(() => checksum({ size: MAX_HASH + 1 }), RangeError);
+  assert.equal(await checksum(new Blob([])), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+});
+
+test('Verification reads one bounded slice at a time and matches Node beyond 128 MiB', async () => {
+  const total = 128 * 1024 ** 2 + 77;
+  const reference = createHash('sha256');
+  let position = 0, progress = 0, reads = 0;
+  const file = {
+    size: total,
+    slice(start, end) {
+      assert.equal(start, position);
+      assert.equal(progress, start);
+      assert.equal(end, Math.min(total, start + BLOCK_BYTES));
+      const data = new Uint8Array(end - start).fill(++reads);
+      reference.update(data);
+      position = end;
+      return { arrayBuffer: async () => data.buffer };
+    }
+  };
+  const result = await checksum(file, (bytes) => {
+    assert.equal(bytes, position);
+    progress = bytes;
+  });
+  assert.equal(progress, total);
+  assert.equal(reads, Math.ceil(total / BLOCK_BYTES));
+  assert.equal(result, reference.digest('hex'));
+});
+
+test('Verification handles an exact block and a non-aligned view of a file', async () => {
+  const data = Buffer.alloc(BLOCK_BYTES + 2, 129);
+  data[0] = 20;
+  data[data.length - 1] = 42;
+  const file = new Blob([data]).slice(1, -1);
+  const progress = [];
+  assert.equal(await checksum(file, (n) => progress.push(n)), createHash('sha256').update(data.subarray(1, -1)).digest('hex'));
+  assert.deepEqual(progress, [BLOCK_BYTES]);
+});
+
+test('A short or failed read cannot produce a partial digest', async () => {
+  await assert.rejects(checksum({ size: 9, slice: () => new Blob(['abc']) }), /Incomplete/);
+  await assert.rejects(checksum({ size: 2, slice: () => { throw Error('unavailable'); } }), /unavailable/);
 });

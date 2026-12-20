@@ -97,10 +97,3 @@ export function snapshot(rows, previous = new Map(), now = Date.now()) {
     seconds: rate && !unknown && total > received && rows.every((r) => !active(r) || r.state === 'run')
       ? Math.ceil((total - received) / rate) : null };
 }
-
-export const MAX_HASH = 128 * 1024 ** 2;
-export async function checksum(file) {
-  if (file.size > MAX_HASH) throw new RangeError('128 MiB');
-  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return [...new Uint8Array(hash)].map((n) => n.toString(16).padStart(2, '0')).join('');
-}

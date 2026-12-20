@@ -704,6 +704,9 @@ figcaption { font-size: 11px; color: var(--muted); }
 .dl-manager .dl-type { flex: none; font-size: 10px; font-weight: 600; letter-spacing: .04em; background: var(--surface); padding: 3px 6px; border-radius: 4px; }
 .dl-manager .foot { color: var(--text); }
 .dl-manager .foot summary { font-weight: 550; }
+.dl-verify .dl-digest { border-top: 1px solid var(--border); padding: 10px 0; }
+.dl-verify :is(b, .stats) { overflow-wrap: anywhere; }
+.dl-verify :is([role=status]:empty, .stack:empty) { display: none; }
 .dl-verify code { display: block; overflow-wrap: anywhere; padding: 7px; background: var(--surface); border-radius: var(--radius); user-select: all; }
 
 /* Home and layout editor */

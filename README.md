@@ -47,7 +47,7 @@ Choose **Customize** beside the title to switch between English, French and the 
 - **Scraper**: extract lists, tables and structured data from the page
 - **Markdown**: the page as clean Markdown
 - **Media**: player, picture-in-picture, images, videos, SVG, downloads
-- **Downloads** tracks transfers, filters history, organizes new files and checks local SHA-256 digests.
+- **Downloads** tracks transfers, filters history, organizes new files and checks SHA-256 digests locally, including large videos. You can track progress, cancel a check and copy the result.
 - **Videos** detects videos and queues downloads with quality, audio and subtitle options.
 - **Links**: broken links, redirects and tree view
 - **Forms**: fields, hidden fields, test data filling
